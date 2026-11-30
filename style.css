@@ -568,25 +568,7 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   background: rgba(62, 207, 110, 0.26);
   border-color: #3ecf6e;
 }
-/* Afficher/Masquer archives (à gauche de "+ Dossier", Bingo) : neutre, comme le bouton de tri du menu Chemin */
-.fp-tree-frame-btn-archives {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: var(--radius);
-  background: var(--surface-3);
-  border: 1px solid var(--border);
-  color: var(--text-dim);
-  font-size: 0.78rem;
-  font-weight: 700;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.fp-tree-frame-btn-archives:hover { color: var(--text); border-color: var(--text-dim); }
-.fp-tree-frame-btn-archives [data-lucide] { width: 14px; height: 14px; }
-/* Dossier/bingo archivé affiché (archives visibles) : ligne à moitié transparente */
+/* Dossier/bingo/template archivé (toujours affiché) : ligne à moitié transparente */
 .fp-folder-row.is-archived,
 .tl-path-menu-row.is-archived { opacity: 0.5; }
 .folders-panel-tree {
@@ -772,6 +754,27 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 .fp-folder-row:hover .fp-folder-ctx-btn { opacity: 1; }
 .fp-folder-ctx-btn:hover { color: var(--text); background: var(--surface-3); opacity: 1; }
 .fp-folder-ctx-btn [data-lucide] { width: 14px; height: 14px; margin-right: 0; vertical-align: middle; }
+/* Ligne template (cadre Dossiers Tier List) : nom à sa largeur, puis un bouton par liste + "+ Tier list"
+   vert (cf _tlBuildTemplateListsBar), qui passent à la ligne s'ils sont trop nombreux. */
+.fp-tpl-row .fp-folder-name { flex: 0 1 auto; max-width: 45%; }
+.fp-tpl-lists { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.fp-tpl-list-btn {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radius);
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.fp-tpl-list-btn:hover { color: var(--text); border-color: var(--text-dim); }
+.fp-tpl-list-btn.active { color: #93c5fd; border-color: #3b82f6; }
+.fp-tpl-list-add { background: rgba(62, 207, 110, 0.14); border-color: rgba(62, 207, 110, 0.45); color: #3ecf6e; font-weight: 900; }
+.fp-tpl-list-add:hover { background: rgba(62, 207, 110, 0.26); border-color: #3ecf6e; color: #3ecf6e; }
 
 
 /* Modal déplacer dossier — radios */
@@ -850,13 +853,14 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   color: #b49a7e;
   padding: 0 2px;
 }
-/* Sans limite en JS (cf _renderRecentFolderPaths/_tlRenderRecentFolderPaths) : 5 lignes visibles à
-   la fois (hauteur de ligne fixe), scroll interne pour les plus anciennes. */
+/* Sans limite en JS (cf _renderRecentFolderPaths/_tlRenderRecentFolderPaths) : hauteur FIXE de 3
+   lignes (même avec moins d'éléments, ou aucun), scroll interne pour les autres. */
 .fp-recent-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: calc(5 * 30px + 4 * 6px);
+  height: calc(3 * 30px + 2 * 6px);
+  flex-shrink: 0;
   overflow-y: auto;
 }
 .fp-recent-row {
@@ -2215,8 +2219,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
 .tl-path-menu-row:hover { background: var(--surface-3); }
 .tl-path-menu-row.active { background: rgba(59,130,246,0.18); color: #93c5fd; }
 /* Petit bouton de tri en haut du menu Chemin (cf _ensurePathMenuSortBtn). */
-.path-menu-sort-btn,
-.path-menu-archives-btn {
+.path-menu-sort-btn {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -2232,22 +2235,19 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   cursor: pointer;
   white-space: nowrap;
 }
-.path-menu-sort-btn:hover,
-.path-menu-archives-btn:hover { color: var(--text); border-color: var(--text-dim); }
-.path-menu-sort-btn [data-lucide],
-.path-menu-archives-btn [data-lucide] { width: 12px; height: 12px; margin-right: 0; }
-/* Rangée du haut du menu Chemin Bingo : Afficher/Masquer archives + tri, à droite */
+.path-menu-sort-btn:hover { color: var(--text); border-color: var(--text-dim); }
+.path-menu-sort-btn [data-lucide] { width: 12px; height: 12px; margin-right: 0; }
+/* Rangée du haut du menu Chemin Bingo : tri, à droite */
 .path-menu-top-row { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin: 0 8px 4px; }
-.path-menu-top-row .path-menu-sort-btn,
-.path-menu-top-row .path-menu-archives-btn { margin: 0; }
+.path-menu-top-row .path-menu-sort-btn { margin: 0; }
 /* "Trier par" + bouton de tri en haut des menus Chemin (cf _ensurePathMenuSortBtn). */
 .path-menu-sort { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin: 0 8px 4px; }
 .path-menu-sort .sort-label { font-size: 0.72rem; }
 .path-menu-sort .path-menu-sort-btn,
 .path-menu-top-row .path-menu-sort { margin: 0; }
-/* Bingos récents du menu Chemin Bingo : entre séparateurs, 5 lignes visibles puis scroll */
+/* Bingos/Templates à venir des menus Chemin : entre séparateurs, 3 lignes visibles max puis scroll */
 .path-menu-sep { height: 1px; background: var(--border); margin: 4px 0; }
-.path-menu-recent-list { max-height: calc(5 * 28px); overflow-y: auto; }
+.path-menu-recent-list { max-height: calc(3 * 28px); overflow-y: auto; }
 .path-menu-recent-list .tl-path-menu-row { height: 28px; padding-top: 0; padding-bottom: 0; }
 .tl-path-menu-icon { font-size: 0.85rem; flex-shrink: 0; }
 .tl-path-menu-icon [data-lucide] { margin-right: 0; }

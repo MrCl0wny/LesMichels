@@ -1069,6 +1069,8 @@ function _tlGoToTierlistFromAnyPage(id) {
 // listes (template affiché "(Template)", son nom est déjà sur le bouton), puis une barre de texte pour
 // créer une nouvelle liste (Entrée = créer et l'ouvrir).
 // Re-clic sur le même bouton = fermer.
+// Même menu au clic sur un template (cadre Dossiers, "Templates à venir", menu Chemin Tier List) : sous la
+// ligne cliquée, ou à côté du menu Chemin quand la ligne en fait partie (sous-menu, cf _tlMakeCtxMenu).
 function _tlOpenCeChoiceMenu(anchorBtn, root) {
   if (_tlActiveCtxMenu && _tlActiveCtxMenu._ceAnchor === anchorBtn && _tlActiveCtxMenu.isConnected) {
     _tlActiveCtxMenu._close();
@@ -1099,7 +1101,7 @@ function _tlOpenCeChoiceMenu(anchorBtn, root) {
     _tlGoToTierlistFromAnyPage(created.id);
   });
   menu.appendChild(input);
-  _positionMenuBelow(menu, anchorBtn);
+  if (!anchorBtn.closest('.path-menu')) _positionMenuBelow(menu, anchorBtn);
   setTimeout(() => input.focus(), 0);
 }
 
@@ -1324,10 +1326,11 @@ async function deleteFolder(id) {
 }
 
 // Archiver / Désarchiver un dossier ou un bingo (menu d'options). Simple état (folder.archived, champ
-// d'index) : il ne fait que masquer le dossier des listes tant que "Masquer archives" est actif (cf
-// _bingoFolderShown). Archiver archive aussi tous ses sous-dossiers/bingos ; désarchiver désarchive
+// d'index) : ligne affichée en grisé, absente de "Bingos à venir". Archiver archive aussi tous ses
+// sous-dossiers/bingos, et retire la soirée en cours si elle en fait partie ; désarchiver désarchive
 // lui et ses dossiers parents archivés, mais pas son contenu (choix de l'utilisateur). Ne touche ni
 // aux grilles, ni au dossier actif, ni à la date de modification — aucun noeud bingo/data/<id> à réécrire.
+// Les dossiers sans plus aucun élément non archivé s'archivent ensuite tout seuls (_bingoAutoArchiveFolders).
 function archiveFolder(id) {
   const folder = findFolderById(state.folders, id);
   if (!folder) return;
@@ -1336,9 +1339,26 @@ function archiveFolder(id) {
   } else {
     const archiveAll = f => { f.archived = true; (f.folders || []).forEach(archiveAll); };
     archiveAll(folder);
+    if (state.currentEventFolderId && findFolderById([folder], state.currentEventFolderId)) state.currentEventFolderId = null;
   }
   _bingoSaveIndex();
   renderAllFolders();
+  _homeRenderHero();
+}
+
+// Archivage automatique PERMANENT (demandé 2026-11-30) : tout dossier conteneur (pas un bingo) dont aucun
+// sous-dossier/bingo n'est non archivé — vide compris — est archivé, en remontant l'arbre (un parent
+// dont c'est le dernier élément non archivé s'archive aussi). Appelé avant chaque écriture de l'index
+// (_bingoSaveIndex) et à la réception de l'index (réécrit si réparé). N'écrit rien. Renvoie true si changé.
+function _bingoAutoArchiveFolders() {
+  let changed = false;
+  const visit = f => {
+    (f.folders || []).forEach(visit);
+    if (_isFolderBingo(f) || f.archived) return;
+    if ((f.folders || []).every(c => c.archived)) { f.archived = true; changed = true; }
+  };
+  (state.folders || []).forEach(visit);
+  return changed;
 }
 
 // Désarchive un dossier et tous ses dossiers parents archivés (pas son contenu) — appelé aussi quand
@@ -1413,6 +1433,20 @@ async function duplicateFolder(id, name, explicitNumbering) {
     f.children = [...(f.grids || []).map(g => ({ type: 'grid', id: g.id })), ...(f.folders || []).map(sf => ({ type: 'folder', id: sf.id }))];
   }
   remapIds(copy);
+  // Grilles (non archivées) de la copie générées d'office quand le bingo a assez de cases actives pour
+  // leur taille (demandé 2026-11-30) — même tirage que Générer (generateOneGrid), cases décochées ;
+  // sinon elles restent vides, à générer à la main comme avant.
+  (function fillGrids(f) {
+    const archivedIds = f.archivedElementIds || [];
+    const active = (f.elements || []).filter(e => !archivedIds.includes(e.id));
+    (f.grids || []).forEach(g => {
+      const cellCount = (g.gridSize || 4) * (g.gridSize || 4);
+      if (g.archived || active.length < cellCount) return;
+      const pool = shuffle(active).slice(0, cellCount);
+      for (let i = 0; i < cellCount; i++) g.grid[i] = { elementId: pool[i].id, checked: false, color: null };
+    });
+    (f.folders || []).forEach(fillGrids);
+  })(copy);
   if (explicitNumbering) {
     copy.numbering = explicitNumbering;
     copy.name = formatNumberedFolderName(copy.numbering);
@@ -1727,6 +1761,7 @@ function _bingoBuildFolderPayload(folderId) {
 
 function _bingoSaveIndex() {
   if (_bingoRemoteUpdate || !_firebaseReady) return;
+  _bingoAutoArchiveFolders();
   _dbBingoIndex.set(sanitizeForFirebase(_bingoBuildIndexPayload())).catch(e => console.warn('Bingo index save error:', e));
 }
 
@@ -2443,19 +2478,8 @@ function renderGridsBreadcrumb() {
   pathLabel.textContent = path.length ? path.map(f => f.name).join(' \\ ') : 'Racine';
 }
 
-// ── Afficher/Masquer archives (dossiers et bingos archivés, cf archiveFolder) : un seul réglage
-// commun au cadre Dossiers de la page Dossiers et au menu Chemin, mémorisé dans le navigateur,
-// archives masquées par défaut. "Bingos récents" et les fenêtres Emplacement ne le suivent pas.
-function _bingoShowArchives() { return localStorage.getItem('bingoShowArchives') === '1'; }
-function _bingoFolderShown(f) { return !f.archived || _bingoShowArchives(); }
-function _bingoArchivesToggleLabel() {
-  return _bingoShowArchives() ? '<i data-lucide="eye-off"></i> Masquer archives' : '<i data-lucide="eye"></i> Afficher archives';
-}
-function _toggleBingoShowArchives() {
-  localStorage.setItem('bingoShowArchives', _bingoShowArchives() ? '0' : '1');
-  renderFoldersPanelTree();
-  if (_pathDropdownMenu && !_pathDropdownMenu.classList.contains('hidden')) _renderPathMenuRows(_pathDropdownMenu, state.folders);
-}
+// Dossiers et bingos archivés (cf archiveFolder) : toujours affichés, en grisé (classe is-archived) —
+// plus de réglage Afficher/Masquer archives (supprimé 2026-11-30).
 
 // ── Bouton Chemin (mode normal) : arborescence pliable/dépliable des dossiers, même comportement
 // que le bouton Chemin de la partie Tier List (voir _tlRenderPathMenuRows/_tlGoToFolder). Les
@@ -2463,23 +2487,17 @@ function _toggleBingoShowArchives() {
 function _renderPathMenuRows(menu, rootFolders, resetPathExpansion) {
   menu.querySelectorAll('.tl-path-menu-row').forEach(el => el.remove());
   const sortMode = _ensurePathMenuSortBtn(menu, 'bingoPathSortMode', () => _renderPathMenuRows(menu, state.folders));
-  // Rangée du haut : bouton Afficher/Masquer archives à gauche du bouton de tri (créée une seule fois).
+  // Rangée du haut : bouton de tri seul (créée une seule fois ; le bouton Afficher/Masquer archives a été supprimé).
   let topRow = menu.querySelector('.path-menu-top-row');
   if (!topRow) {
     topRow = document.createElement('div');
     topRow.className = 'path-menu-top-row';
-    const archBtn = document.createElement('button');
-    archBtn.type = 'button';
-    archBtn.className = 'path-menu-archives-btn'; // pas .path-menu-sort-btn : _ensurePathMenuSortBtn le confondrait avec le tri
-    archBtn.addEventListener('click', ev => { ev.stopPropagation(); _toggleBingoShowArchives(); });
-    topRow.appendChild(archBtn);
     topRow.appendChild(menu.querySelector('.path-menu-sort'));
     menu.prepend(topRow);
   }
-  topRow.querySelector('.path-menu-archives-btn').innerHTML = _bingoArchivesToggleLabel();
 
-  // Bingos récents (chemins complets, comme sur la page Dossiers) entre les boutons et les dossiers,
-  // encadrés de séparateurs ; 5 lignes visibles puis scroll (CSS .path-menu-recent-list).
+  // Bingos à venir (non archivés, chemins complets, comme sur la page Dossiers) entre les boutons et les
+  // dossiers, encadrés de séparateurs ; 3 lignes visibles puis scroll (CSS .path-menu-recent-list).
   menu.querySelector('.path-menu-recent-block')?.remove();
   const recent = _bingoRecentFolders();
   if (recent.length) {
@@ -2523,7 +2541,7 @@ function _renderPathMenuRows(menu, rootFolders, resetPathExpansion) {
   if (resetPathExpansion) currentPathIds.forEach(id => sessionStorage.removeItem('bingo_folder_open_' + id));
 
   const buildRow = (folder, depth) => {
-    const children = _sortFoldersList((folder.folders || []).filter(_bingoFolderShown), sortMode);
+    const children = _sortFoldersList(folder.folders || [], sortMode);
     const hasChildren = children.length > 0;
     const key = 'bingo_folder_open_' + folder.id;
     const isOnCurrentPath = currentPathIds.includes(folder.id);
@@ -2568,7 +2586,7 @@ function _renderPathMenuRows(menu, rootFolders, resetPathExpansion) {
     if (hasChildren && isOpen) children.forEach(f => buildRow(f, depth + 1));
   };
 
-  const roots = _sortFoldersList((rootFolders || []).filter(_bingoFolderShown), sortMode);
+  const roots = _sortFoldersList(rootFolders || [], sortMode);
   roots.forEach(f => buildRow(f, 0));
 
   if (roots.length === 0) {
@@ -2732,12 +2750,12 @@ function _dedupeAncestorFolders(sorted, getAncestorIds) {
   return kept;
 }
 
-// Bingos récents (page Dossiers et menu Chemin) : seuls les dossiers-bingo (au moins une grille non
-// archivée), du plus récent au plus ancien, sans limite ; les archivés suivent Afficher/Masquer archives.
+// Bingos à venir (page Dossiers et menu Chemin) : seuls les dossiers-bingo NON ARCHIVÉS (au moins une
+// grille non archivée), du plus récent au plus ancien, sans limite.
 function _bingoRecentFolders() {
   const ancestorIdsOf = id => getFolderPath(state.folders, id).slice(0, -1).map(f => f.id);
   const sorted = _flattenFoldersForRecent(state.folders)
-    .filter(f => f.updatedAt && (f.grids || []).some(g => !g.archived) && _bingoFolderShown(f))
+    .filter(f => f.updatedAt && (f.grids || []).some(g => !g.archived) && !f.archived)
     // À updatedAt égal (même événement, propagé par touchFolderChain à toute la chaîne), le dossier
     // le plus profond doit être considéré en premier pour que la déduplication le retienne, lui.
     .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0) || ancestorIdsOf(b.id).length - ancestorIdsOf(a.id).length);
@@ -2748,13 +2766,13 @@ function _renderRecentFolderPaths() {
   const container = document.getElementById('folders-panel-recent');
   if (!container) return;
   container.innerHTML = '';
-  // Sans limite : la liste affiche 5 lignes à la fois et scrolle pour les plus anciennes (CSS .fp-recent-list).
+  // Sans limite : la liste affiche 3 lignes à la fois et scrolle pour les autres (CSS .fp-recent-list).
+  // Toujours affiché, à hauteur fixe de 3 lignes même s'il y en a moins (ou aucune).
   const recent = _bingoRecentFolders();
-  if (recent.length === 0) return;
 
   const title = document.createElement('div');
   title.className = 'fp-recent-title';
-  title.textContent = 'Bingos récents';
+  title.textContent = 'Bingos à venir';
   container.appendChild(title);
 
   const list = document.createElement('div');
@@ -2794,16 +2812,18 @@ function _openBingoFolderCtxMenu(f, e, anchor, openThisFolder, browseThisFolder)
   e.stopPropagation();
   const { addItem, addSep } = _tlMakeCtxMenu(anchor, e);
   if (_isFolderBingo(f)) {
-    // Dossier-bingo (contient des grilles) : Statistiques, Dupliquer, soirée en cours, puis le reste.
+    // Dossier-bingo (contient des grilles) : Statistiques, Dupliquer, Archiver (juste sous Dupliquer),
+    // Dupliquer et archiver (seulement s'il n'est pas déjà archivé), soirée en cours, puis le reste.
     addItem('bar-chart-2', 'Statistiques',       false, () => openBingoStatsModal(f));
     addItem('copy-plus', 'Dupliquer',            false, () => openDuplicateFolderModal(f.id));
+    addItem(f.archived ? 'archive-restore' : 'archive', f.archived ? 'Désarchiver' : 'Archiver', false, () => archiveFolder(f.id));
+    if (!f.archived) addItem('copy-plus', 'Dupliquer et archiver', false, () => openDuplicateFolderModalFull(f.id, true));
     const ceIsActive = state.currentEventFolderId === f.id;
     const ceLabel = ceIsActive ? 'Retirer soirée en cours' : 'Définir comme soirée en cours';
     addItem('party-popper', ceLabel,                  false, () => confirmSetCurrentEventFolder(f.id));
     addSep();
     addItem('pencil', 'Renommer',             false, () => openRenameFolderModal(f.id));
     addItem('move', 'Déplacer',            false, () => openMoveFolderModal(f.id));
-    addItem(f.archived ? 'archive-restore' : 'archive', f.archived ? 'Désarchiver' : 'Archiver', false, () => archiveFolder(f.id));
     addItem('trash-2', 'Supprimer',           true,  () => confirmDelete(`le bingo "${f.name}"`, () => deleteFolder(f.id)));
     return;
   }
@@ -2864,12 +2884,6 @@ function renderFoldersPanelTree() {
   const container = document.getElementById('folders-panel-tree');
   if (!container) return;
 
-  const archBtn = document.getElementById('btn-toggle-bingo-archives');
-  if (archBtn) {
-    archBtn.innerHTML = _bingoArchivesToggleLabel();
-    if (window.lucide) lucide.createIcons({ root: archBtn });
-  }
-
   _renderRecentFolderPaths();
 
   container.innerHTML = '';
@@ -2880,7 +2894,7 @@ function renderFoldersPanelTree() {
   const { currentFolder } = _renderFoldersBreadcrumb(renderFoldersPanelTree);
 
   const listSource = currentFolder ? (currentFolder.folders || []) : (state.folders || []);
-  const items = _sortFoldersList(listSource.filter(_bingoFolderShown), sortMode);
+  const items = _sortFoldersList(listSource, sortMode);
 
   if (items.length === 0) {
     const empty = document.createElement('div');
@@ -2973,7 +2987,6 @@ document.getElementById('btn-new-bingo-folder').addEventListener('click', () => 
 // Petits "+ Bingo" / "+ Template" des cadres Dossiers : mêmes actions que les gros boutons du haut.
 document.getElementById('btn-new-bingo-folder-small').addEventListener('click', () => document.getElementById('btn-new-bingo-folder').click());
 document.getElementById('tl-btn-new-template-small').addEventListener('click', () => document.getElementById('tl-btn-new-template').click());
-document.getElementById('btn-toggle-bingo-archives').addEventListener('click', _toggleBingoShowArchives);
 
 // Corbeille : un bouton par colonne, câblé directement (plus de bouton Archives).
 document.getElementById('folders-page-btn-trash-bingo').addEventListener('click', openTrashUnified);
@@ -4405,17 +4418,21 @@ function openEditFolderModal(id) {
 // "Dupliquer" un dossier : même modal complète, préremplie avec la numérotation du dossier source et
 // le numéro déjà auto-incrémenté (modifiable avant validation) — le préfixe S01/Ep01 s'affiche en
 // grisé dans le champ nom comme pour créer/renommer.
-function openDuplicateFolderModalFull(id) {
+// andArchive : "Dupliquer et archiver" (menu d'options d'un bingo) — même fenêtre, l'original est archivé
+// une fois la copie créée (cf confirmNewTheme). Remis à false à la fermeture (closeNewThemeModal).
+let _duplicateAndArchive = false;
+function openDuplicateFolderModalFull(id, andArchive = false) {
   const folder = findFolderById(state.folders, id);
   if (!folder || !modalNewTheme) return;
   _editFolderId = id;
   _folderModalMode = 'duplicate';
+  _duplicateAndArchive = !!andArchive;
 
   const parentWrap = document.getElementById('new-folder-parent-wrap');
   if (parentWrap) parentWrap.style.display = 'none';
   const modalTitle = document.getElementById('new-folder-modal-title');
-  if (modalTitle) modalTitle.textContent = 'Dupliquer le dossier';
-  if (btnConfirmNewTheme) btnConfirmNewTheme.textContent = 'Dupliquer';
+  if (modalTitle) modalTitle.textContent = andArchive ? 'Dupliquer et archiver' : 'Dupliquer le dossier';
+  if (btnConfirmNewTheme) btnConfirmNewTheme.textContent = andArchive ? 'Dupliquer et archiver' : 'Dupliquer';
 
   const seasonCb = document.getElementById('new-folder-numbering-season');
   const episodeCb = document.getElementById('new-folder-numbering-episode');
@@ -4451,6 +4468,7 @@ function closeNewThemeModal() {
   // Sans ce reset, annuler un "+ Bingo" laissait le flag à true : le prochain "+ Dossier" rouvrait
   // la modale en mode "NOUVEAU BINGO" (section grille visible) au lieu d'un dossier simple.
   _homeNewGridAfterFolder = false;
+  _duplicateAndArchive = false;
 }
 
 function confirmNewTheme() {
@@ -4486,8 +4504,15 @@ function confirmNewTheme() {
   }
   if (_folderModalMode === 'duplicate' && _editFolderId) {
     const srcId = _editFolderId;
+    const andArchive = _duplicateAndArchive; // lu avant closeNewThemeModal, qui le remet à false
     closeNewThemeModal();
-    duplicateFolder(srcId, name, numbering);
+    // "Dupliquer et archiver" : l'original est archivé APRÈS la copie (re-résolu par id après l'await) ;
+    // archiveFolder lui retire la soirée en cours s'il l'était (la copie ne la reprend pas, choix utilisateur).
+    duplicateFolder(srcId, name, numbering).then(() => {
+      if (!andArchive) return;
+      const src = findFolderById(state.folders, srcId);
+      if (src && !src.archived) archiveFolder(srcId);
+    });
     return;
   }
   const sel = document.getElementById('new-folder-parent-select');
@@ -7054,7 +7079,7 @@ function _tlBuildIndexPayload() {
   return {
     folders: tlState.folders || [],
     tierlists: (tlState.tierlists || []).map(tl => ({
-      id: tl.id, name: tl.name, archived: !!tl.archived, isTemplate: !!tl.isTemplate,
+      id: tl.id, name: tl.name, archived: !!tl.archived, softArchived: !!tl.softArchived, isTemplate: !!tl.isTemplate,
       templateId: tl.templateId, folderId: tl.folderId, groupRootId: _tlGroupRoot(tl).id,
       showLabels: tl.showLabels, imgSize: tl.imgSize, unplacedSort: tl.unplacedSort, maxImagesOverride: tl.maxImagesOverride,
     })),
@@ -7080,6 +7105,7 @@ function _tlBuildGroupPayload(groupRootId) {
 // ce qui plantait tout le script en cours (ex. tlDelete) et laissait l'UI bloquée jusqu'au F5.
 function tlSaveIndex() {
   if (_tlRemoteUpdate) return;
+  _tlAutoArchiveFolders();
   _dbTierlistIndex.set(sanitizeForFirebase(_tlBuildIndexPayload())).catch(e => console.warn('TL index save error:', e));
 }
 
@@ -7870,7 +7896,7 @@ function tlCreateFolder(name, parentId, numbering = null) {
   if (!tlState.folders) tlState.folders = [];
   const folder = tlDefaultFolder(name, parentId || null, numbering);
   tlState.folders.push(folder);
-  if (parentId) tlTouchFolderChain(parentId);
+  if (parentId) { _tlUnarchiveFolderChain(parentId); tlTouchFolderChain(parentId); } // créer dans un dossier archivé le désarchive
   tlSave(); // dossier seul : index-only
   tlRender();
 }
@@ -7888,6 +7914,7 @@ function tlMoveFolderToParent(id, newParentId) {
   // Interdire de mettre un dossier dans lui-même ou dans un de ses descendants
   if (newParentId && (newParentId === id || _tlGetDescendantIds(id).includes(newParentId))) return;
   folder.parentId = newParentId || null;
+  _tlUnarchiveFolderChain(newParentId); // déplacer dans un dossier archivé le désarchive
   tlSave(); // dossier seul : index-only
   tlRender();
 }
@@ -7901,6 +7928,7 @@ function _tlDuplicateTierlistDeep(src, folderId, templateIdOverride) {
   copy.id = uid();
   copy.name = src.name + ' (copie)';
   copy.archived = false;
+  copy.softArchived = false;
   // Une tierlist générée (templateIdOverride défini) n'a pas de folderId propre : elle suit son template copié.
   if (templateIdOverride !== undefined) { copy.templateId = templateIdOverride; delete copy.folderId; }
   else copy.folderId = folderId;
@@ -7973,6 +8001,7 @@ async function tlDuplicateFolder(id, newParentId, explicitNumbering) {
   };
 
   const result = cloneRecursive(folder, newParentId !== undefined ? newParentId : (folder.parentId || null), explicitNumbering);
+  _tlUnarchiveFolderChain(result.parentId); // dupliquer dans un dossier archivé le désarchive
   // Groupes AVANT index (cf. commentaire tlSave) : sinon l'index republié référence des
   // groupRootId dont tierlist/data/<id> n'existe pas encore, risquant un chargement à vide.
   newGroupRootIds.forEach(id => { _tlLoadedGroups.set(id, 'loaded'); tlSaveGroup(id); });
@@ -8111,6 +8140,7 @@ function tlMoveTierlistToFolder(tlId, folderId) {
   }
   const oldFolderId = tl.folderId;
   tl.folderId = folderId || null;
+  _tlUnarchiveFolderChain(folderId); // déplacer dans un dossier archivé le désarchive
   tlTouchFolderChain(oldFolderId);
   tlTouchFolderChain(folderId);
   // Force l'ouverture du dossier cible pour que l'élément déplacé (notamment un groupe template) reste visible
@@ -8118,6 +8148,80 @@ function tlMoveTierlistToFolder(tlId, folderId) {
   if (tl.isTemplate) sessionStorage.setItem('tl_tplgroup_open_' + tl.id, '1');
   tlSave(); // déplacement dossier : champ folderId (index) seul, groupe inchangé
   tlRender();
+}
+
+// ── Archives Tier List (templates et dossiers, 2026-11-30) : même fonctionnement que les archives Bingo
+// (cf archiveFolder). Champ SÉPARÉ `softArchived` (index) : le champ historique `archived` veut dire
+// « caché et inaccessible » (anciens tiroirs Archives) et reste filtré partout — ne jamais les confondre.
+// Un élément softArchived reste affiché (en grisé), ouvrable, et n'apparaît plus dans "Templates à venir".
+
+// Désarchive un dossier et tous ses dossiers parents (pas son contenu). N'écrit rien.
+function _tlUnarchiveFolderChain(folderId) {
+  let current = folderId ? (tlState.folders || []).find(f => f.id === folderId) : null;
+  while (current) {
+    current.softArchived = false;
+    current = current.parentId ? (tlState.folders || []).find(f => f.id === current.parentId) : null;
+  }
+}
+
+// Archiver un template retire la soirée en cours s'il l'était ; désarchiver = lui + ses dossiers parents.
+function tlToggleArchiveTemplate(id) {
+  const tpl = tlState.tierlists.find(t => t.id === id);
+  if (!tpl) return;
+  if (tpl.softArchived) {
+    tpl.softArchived = false;
+    _tlUnarchiveFolderChain(tpl.folderId);
+  } else {
+    tpl.softArchived = true;
+    _tlClearCurrentEventIfArchived();
+  }
+  tlSave(); // index seul
+  tlRender();
+}
+
+// Archiver un dossier archive tout son contenu (sous-dossiers + templates, récursif) ; désarchiver =
+// lui + ses parents, pas son contenu (comme Bingo). Les listes libres (sans template) ne sont pas touchées.
+function tlToggleArchiveFolder(id) {
+  const folder = (tlState.folders || []).find(f => f.id === id);
+  if (!folder) return;
+  if (folder.softArchived) {
+    _tlUnarchiveFolderChain(id);
+  } else {
+    const ids = new Set([id, ..._tlGetDescendantIds(id)]);
+    (tlState.folders || []).forEach(f => { if (ids.has(f.id)) f.softArchived = true; });
+    tlState.tierlists.forEach(t => { if (t.isTemplate && ids.has(t.folderId)) t.softArchived = true; });
+    _tlClearCurrentEventIfArchived();
+  }
+  tlSave(); // index seul
+  tlRender();
+}
+
+// Soirée en cours = un template (ou une liste) dont le groupe vient d'être archivé → retirée.
+function _tlClearCurrentEventIfArchived() {
+  const ce = state.currentEventTierlistId ? tlState.tierlists.find(t => t.id === state.currentEventTierlistId) : null;
+  if (!ce || !_tlGroupRoot(ce).softArchived) return;
+  state.currentEventTierlistId = null;
+  _bingoSaveIndex(); // currentEventTierlistId vit dans state (bingo)
+  renderCurrentEventButton();
+  _homeRenderHero();
+}
+
+// Archivage automatique PERMANENT (comme _bingoAutoArchiveFolders) : tout dossier dont aucun élément
+// (sous-dossier, template, liste libre) n'est non archivé — vide compris — est archivé, en remontant.
+// Les éléments à l'ancien `archived` (cachés) sont ignorés. Appelé avant chaque écriture de l'index
+// (tlSaveIndex) et à sa réception (réécrit si réparé). N'écrit rien. Renvoie true si changé.
+function _tlAutoArchiveFolders() {
+  const folders = (tlState.folders || []).filter(f => !f.archived);
+  let changed = false;
+  const visit = f => {
+    const subs = folders.filter(c => c.parentId === f.id);
+    subs.forEach(visit);
+    if (f.softArchived) return;
+    const items = tlState.tierlists.filter(t => !t.archived && t.folderId === f.id && (t.isTemplate || !_tlHasLiveTemplate(t)));
+    if (subs.every(c => c.softArchived) && items.every(t => t.softArchived)) { f.softArchived = true; changed = true; }
+  };
+  folders.filter(f => !f.parentId || !folders.some(p => p.id === f.parentId)).forEach(visit);
+  return changed;
 }
 
 // ── DOM refs ──────────────────────────────────────────────────────────────────
@@ -9322,35 +9426,38 @@ function _tlDepthOf(folderId) {
   return _tlAncestorIdsOf(folderId).length;
 }
 
-// Seuls les dossiers contenant au moins un template ; clic ouvre directement le template s'il n'y
-// en a qu'un dans le dossier.
-function _tlRenderRecentFolderPaths() {
-  const container = document.getElementById('tl-folders-panel-recent');
-  if (!container) return;
-  container.innerHTML = '';
-  const hasTemplate = f => tlState.tierlists.some(t => t.isTemplate && !t.archived && t.folderId === f.id);
+// Templates à venir (page Dossiers et menu Chemin Tier List) : seuls les templates NON ARCHIVÉS
+// (softArchived), dans les dossiers qui en contiennent. Une entrée { f, tpl } par template (chemin
+// complet jusqu'au template) : un dossier à plusieurs templates en donne plusieurs, du plus récemment
+// créé au plus ancien (ordre inverse de tlState.tierlists, où tlCreate ajoute en fin).
+function _tlUpcomingTemplateRows() {
+  const isUpcoming = t => t.isTemplate && !t.archived && !t.softArchived;
+  const hasTemplate = f => tlState.tierlists.some(t => isUpcoming(t) && t.folderId === f.id);
   const sorted = (tlState.folders || [])
     .filter(f => !f.archived && f.updatedAt && hasTemplate(f))
     // À updatedAt égal (même événement, propagé par tlTouchFolderChain à toute la chaîne), le dossier
     // le plus profond doit être considéré en premier pour que la déduplication le retienne, lui.
     .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0) || _tlDepthOf(b.id) - _tlDepthOf(a.id));
-  // Sans limite : la liste affiche 5 lignes à la fois et scrolle pour les plus anciennes (CSS .fp-recent-list).
-  const recent = _dedupeAncestorFolders(sorted, _tlAncestorIdsOf);
-  if (recent.length === 0) return;
+  const rows = [];
+  _dedupeAncestorFolders(sorted, _tlAncestorIdsOf).forEach(f => {
+    tlState.tierlists.filter(t => isUpcoming(t) && t.folderId === f.id).reverse()
+      .forEach(tpl => rows.push({ f, tpl }));
+  });
+  return rows;
+}
+
+// Cadre "Templates à venir" de la page Dossiers ; clic = menu de choix (template, une de ses listes,
+// nouvelle liste). Toujours affiché, à hauteur fixe de 3 lignes même s'il y en a moins (CSS .fp-recent-list).
+function _tlRenderRecentFolderPaths() {
+  const container = document.getElementById('tl-folders-panel-recent');
+  if (!container) return;
+  container.innerHTML = '';
+  const rows = _tlUpcomingTemplateRows();
 
   const title = document.createElement('div');
   title.className = 'fp-recent-title';
-  title.textContent = 'Templates récents';
+  title.textContent = 'Templates à venir';
   container.appendChild(title);
-
-  // Une ligne par template (chemin complet jusqu'au template) : un dossier à plusieurs templates en
-  // donne plusieurs, du plus récemment créé au plus ancien (ordre inverse de tlState.tierlists, où
-  // tlCreate ajoute en fin).
-  const rows = [];
-  recent.forEach(f => {
-    tlState.tierlists.filter(t => t.isTemplate && !t.archived && t.folderId === f.id).reverse()
-      .forEach(tpl => rows.push({ f, tpl }));
-  });
 
   const list = document.createElement('div');
   list.className = 'fp-recent-list';
@@ -9370,12 +9477,11 @@ function _tlRenderRecentFolderPaths() {
     row.appendChild(icon);
     row.appendChild(path);
     row.appendChild(ctxBtn);
-    // Même ouverture que les tuiles template de la page Dossiers (tlSwitch charge le groupe avant rendu).
-    row.addEventListener('click', async e => {
+    // Clic : demander où aller (template, une de ses listes, nouvelle liste), comme la soirée en cours.
+    row.addEventListener('click', e => {
       if (e.target === ctxBtn || ctxBtn.contains(e.target)) return;
-      _tlExpandFolderAncestors(f.id);
-      await tlSwitch(tpl.id, false);
-      _switchPage('tierlist');
+      e.stopPropagation();
+      _tlOpenCeChoiceMenu(row, tpl);
     });
     // Même menu d'options que les lignes template de la liste Dossiers.
     const openMenu = e => { e.stopPropagation(); tlOpenManageModal(tpl.id, row, 'folders'); };
@@ -9427,7 +9533,7 @@ function _tlRenderFoldersBreadcrumb(onNavigate) {
 function _tlBuildFolderListRow(f, container, rerender) {
   const isActive = f.id === _tlLocalActiveFolderId;
   const row = document.createElement('div');
-  row.className = 'fp-folder-row' + (isActive ? ' active' : '');
+  row.className = 'fp-folder-row' + (isActive ? ' active' : '') + (f.softArchived ? ' is-archived' : '');
   row.dataset.folderId = f.id;
 
   const icon = document.createElement('span');
@@ -9466,7 +9572,7 @@ function _tlBuildFolderListRow(f, container, rerender) {
 function _tlBuildTierlistListRow(tl, container) {
   const isActive = tl.id === _tlLocalActiveTierlistId;
   const row = document.createElement('div');
-  row.className = 'fp-folder-row fp-list-item' + (isActive ? ' active' : '');
+  row.className = 'fp-folder-row fp-list-item' + (tl.isTemplate ? ' fp-tpl-row' : '') + (isActive ? ' active' : '') + (tl.softArchived ? ' is-archived' : '');
   row.dataset.tierlistId = tl.id;
 
   const icon = document.createElement('span');
@@ -9484,6 +9590,8 @@ function _tlBuildTierlistListRow(tl, container) {
 
   row.appendChild(icon);
   row.appendChild(name);
+  // Template : un bouton par liste (ouvre directement cette liste) + petit "+ Tier list" vert, à droite du nom.
+  if (tl.isTemplate) row.appendChild(_tlBuildTemplateListsBar(tl));
   row.appendChild(ctxBtn);
 
   const openThisTierlist = async () => { await tlSwitch(tl.id, false); _switchPage('tierlist'); };
@@ -9491,7 +9599,9 @@ function _tlBuildTierlistListRow(tl, container) {
     if (e.target === ctxBtn || ctxBtn.contains(e.target)) return;
     container.querySelectorAll('.fp-folder-row.selected, .fp-list-item.selected').forEach(r => r.classList.remove('selected'));
     row.classList.add('selected');
-    openThisTierlist();
+    // Template : demander où aller (template, une de ses listes, nouvelle liste), comme la soirée en cours.
+    if (tl.isTemplate) { e.stopPropagation(); _tlOpenCeChoiceMenu(row, tl); }
+    else openThisTierlist();
   });
 
   const openMenu = e => { e.stopPropagation(); tlOpenManageModal(tl.id, row, 'folders'); };
@@ -9499,6 +9609,35 @@ function _tlBuildTierlistListRow(tl, container) {
   row.addEventListener('contextmenu', e => { e.preventDefault(); openMenu(e); });
 
   return row;
+}
+
+// Boutons d'une ligne template du cadre Dossiers : un par liste du template (clic = ouvrir cette liste),
+// puis "+ Tier list" (même fenêtre que "+ Tier list" du menu Liste). Clics arrêtés : la ligne ouvrirait
+// sinon le menu de choix du template.
+function _tlBuildTemplateListsBar(tpl) {
+  const bar = document.createElement('div');
+  bar.className = 'fp-tpl-lists';
+  tlState.tierlists.filter(t => !t.archived && t.templateId === tpl.id).forEach(m => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'fp-tpl-list-btn' + (m.id === _tlLocalActiveTierlistId ? ' active' : '');
+    btn.textContent = m.name;
+    btn.addEventListener('click', e => { e.stopPropagation(); _tlGoToTierlistFromAnyPage(m.id); });
+    bar.appendChild(btn);
+  });
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'fp-tpl-list-btn fp-tpl-list-add';
+  add.textContent = '+ Tier list';
+  // Le template doit être chargé en entier (tiers, non placés) avant d'en générer une liste, sinon la
+  // liste naîtrait sans ses tiers et la sauvegarde du groupe écraserait son contenu.
+  add.addEventListener('click', async e => {
+    e.stopPropagation();
+    await _tlEnsureGroupLoaded(tpl.id);
+    tlOpenGenerateFromTemplateModal(tpl.id);
+  });
+  bar.appendChild(add);
+  return bar;
 }
 
 function tlRenderList() {
@@ -10589,6 +10728,7 @@ function tlCreate(name, folderId, isTemplate = false, presetId = null) {
   _tlLocalActiveTierlistId = tl.id;
   _tlLocalNoSelection = false;
   saveUserPrefs({ tlActiveTierlistId: tl.id, tlNoSelection: false });
+  _tlUnarchiveFolderChain(tl.folderId); // créer dans un dossier archivé le désarchive
   tlTouchFolderChain(tl.folderId);
   tlSave(tl.id); // nouvelle tierlist = nouveau groupe (sa propre root)
   tlRender();
@@ -10727,6 +10867,7 @@ async function tlCopy(id) {
   copy.id = uid();
   copy.name = src.name + ' (copie)';
   copy.archived = false;
+  copy.softArchived = false;
   const wasGenerated = !copy.isTemplate && !!copy.templateId;
   if (wasGenerated) {
     // Devient une tierlist libre, indépendante du groupe source (cf. commentaire ci-dessus).
@@ -10760,6 +10901,7 @@ async function tlCopy(id) {
   _tlLocalActiveTierlistId = copy.id;
   _tlLocalNoSelection = false;
   saveUserPrefs({ tlActiveTierlistId: copy.id, tlNoSelection: false });
+  _tlUnarchiveFolderChain(_tlEffectiveFolderId(copy)); // dupliquer dans un dossier archivé le désarchive
   tlTouchFolderChain(_tlEffectiveFolderId(copy));
   tlSave(copy.id); // copy est toujours sa propre root désormais (libre, ou clone direct d'un root)
   tlRender();
@@ -12216,6 +12358,7 @@ function tlOpenFolderManageModal(id, anchorEl) {
   const { addItem } = _tlMakeCtxMenu(anchorEl, null);
   addItem('pencil', 'Renommer', false, () => tlOpenFolderModal('edit', id));
   addItem('move', 'Déplacer', false, () => tlOpenMoveFolderModal(id));
+  addItem(folder.softArchived ? 'archive-restore' : 'archive', folder.softArchived ? 'Désarchiver' : 'Archiver', false, () => tlToggleArchiveFolder(id));
   addItem('trash-2', 'Supprimer', true, () => confirmDelete(`le dossier "${folder.name}" et les templates/listes qu'il contient`, () => tlDeleteFolder(id)));
 }
 
@@ -12489,6 +12632,7 @@ function tlOpenManageModal(id, anchorEl, context) {
   const { addItem, addSep } = _tlMakeCtxMenu(anchorEl, null);
   if (tl.isTemplate) {
     addItem('copy-plus', 'Dupliquer', false, () => tlCopy(id));
+    addItem(tl.softArchived ? 'archive-restore' : 'archive', tl.softArchived ? 'Désarchiver' : 'Archiver', false, () => tlToggleArchiveTemplate(id));
     const ceRoot = typeof _tlGroupRoot === 'function' ? _tlGroupRoot(tl) : tl;
     const ceIsActive = state.currentEventTierlistId === (ceRoot ? ceRoot.id : id);
     const ceLabel = ceIsActive ? 'Retirer soirée en cours' : 'Définir comme soirée en cours';
@@ -12571,6 +12715,43 @@ function _tlRenderPathMenuRows(menu, activeFolders, close, resetPathExpansion) {
   menu.querySelectorAll('.tl-path-menu-row').forEach(el => el.remove());
   const sortMode = _ensurePathMenuSortBtn(menu, 'tlPathSortMode', () => _tlRenderPathMenuRows(menu, activeFolders, close));
 
+  // Templates à venir (comme les Bingos à venir du menu Chemin Bingo) entre le tri et les dossiers,
+  // encadrés de séparateurs ; 3 lignes visibles puis scroll (CSS .path-menu-recent-list). Clic = menu
+  // de choix en sous-menu, clic droit = options du template.
+  menu.querySelector('.path-menu-recent-block')?.remove();
+  const upcoming = _tlUpcomingTemplateRows();
+  if (upcoming.length) {
+    const activeTlNow = tlActiveTierlist();
+    const activeRootNowId = activeTlNow ? _tlGroupRoot(activeTlNow).id : null;
+    const block = document.createElement('div');
+    block.className = 'path-menu-recent-block';
+    const list = document.createElement('div');
+    list.className = 'path-menu-recent-list';
+    upcoming.forEach(({ f, tpl }) => {
+      const row = document.createElement('div');
+      row.className = 'tl-path-menu-row' + (tpl.id === activeRootNowId ? ' active' : '');
+      const icon = document.createElement('span');
+      icon.className = 'tl-path-menu-icon';
+      icon.innerHTML = '<i data-lucide="scroll"></i>';
+      const name = document.createElement('span');
+      name.className = 'tl-path-menu-name';
+      name.textContent = _tlFolderPath(f.id) + ' \\ ' + tpl.name;
+      row.appendChild(icon);
+      row.appendChild(name);
+      row.addEventListener('click', ev => { ev.stopPropagation(); _tlOpenCeChoiceMenu(row, tpl); });
+      row.addEventListener('contextmenu', ev => { ev.preventDefault(); ev.stopPropagation(); tlOpenManageModal(tpl.id, row, 'folders'); });
+      list.appendChild(row);
+    });
+    const sepTop = document.createElement('div');
+    sepTop.className = 'path-menu-sep';
+    const sepBottom = document.createElement('div');
+    sepBottom.className = 'path-menu-sep';
+    block.appendChild(sepTop);
+    block.appendChild(list);
+    block.appendChild(sepBottom);
+    menu.querySelector('.path-menu-sort').after(block);
+  }
+
   // Le dossier réellement affiché (celui du breadcrumb en haut) : celui de la tierlist/template actif
   // s'il y en a un, sinon _tlLocalActiveFolderId — même source que _tlActiveGroupContext(), utilisée
   // par le dropdown Template. _tlLocalActiveFolderId seul serait souvent obsolète/null ici.
@@ -12592,7 +12773,7 @@ function _tlRenderPathMenuRows(menu, activeFolders, close, resetPathExpansion) {
 
   const buildTemplateRow = (tpl, depth) => {
     const row = document.createElement('div');
-    row.className = 'tl-path-menu-row' + (tpl.id === activeRootId ? ' active' : '');
+    row.className = 'tl-path-menu-row' + (tpl.id === activeRootId ? ' active' : '') + (tpl.softArchived ? ' is-archived' : '');
     row.style.paddingLeft = (8 + depth * 14) + 'px';
     const icon = document.createElement('span');
     icon.className = 'tl-path-menu-icon';
@@ -12602,12 +12783,11 @@ function _tlRenderPathMenuRows(menu, activeFolders, close, resetPathExpansion) {
     name.className = 'tl-path-menu-name';
     name.textContent = tpl.name;
     row.appendChild(name);
-    // Même principe que les lignes dossier : ouvre sans fermer le menu (stopPropagation).
-    row.addEventListener('click', async ev => {
+    // Clic : demander où aller (template, une de ses listes, nouvelle liste) dans un sous-menu à côté
+    // du menu Chemin, qui reste ouvert (stopPropagation ; cf _tlOpenCeChoiceMenu / _tlMakeCtxMenu).
+    row.addEventListener('click', ev => {
       ev.stopPropagation();
-      _tlExpandFolderAncestors(tpl.folderId);
-      await tlSwitch(tpl.id, false);
-      _tlRenderPathMenuRows(menu, activeFolders, close);
+      _tlOpenCeChoiceMenu(row, tpl);
     });
     // Clic droit : menu d'options du template (même menu que la page Dossiers), en sous-menu : le menu
     // Chemin reste ouvert (cf _tlMakeCtxMenu). stopPropagation : sinon le clic droit, en remontant au
@@ -12628,7 +12808,7 @@ function _tlRenderPathMenuRows(menu, activeFolders, close, resetPathExpansion) {
     const isOpen = stored !== null ? stored === '1' : isOnCurrentPath;
 
     const row = document.createElement('div');
-    row.className = 'tl-path-menu-row' + (isOnCurrentPath ? ' active' : '');
+    row.className = 'tl-path-menu-row' + (isOnCurrentPath ? ' active' : '') + (folder.softArchived ? ' is-archived' : '');
     row.style.paddingLeft = (8 + depth * 14) + 'px';
 
     // Plus de chevron : l'icône passe en folder-open quand le dossier est déplié.
@@ -12919,6 +13099,9 @@ function _tlCreateFromTemplate(templateId, name) {
   // Conserve les tiers (labels/couleurs) définis sur le template, plutôt que les tiers par défaut
   copy.tiers = (template.tiers || []).map(t => ({ id: uid(), label: t.label, color: t.color, items: [] }));
   tlState.tierlists.push(copy);
+  // Nouvelle liste dans un template archivé : le désarchive (+ ses dossiers), comme "+ Grille" côté Bingo.
+  template.softArchived = false;
+  _tlUnarchiveFolderChain(template.folderId);
   tlTouchFolderChain(template.folderId);
   return copy;
 }
@@ -13736,6 +13919,9 @@ function _bingoStartListeners() {
     state.elementPresetFolders = Array.isArray(rawIndex.elementPresetFolders) ? rawIndex.elementPresetFolders : [];
     if (!state.trash) state.trash = [];
     state.folders.forEach(_bingoNormalizeFolderShallow);
+    // Archivage automatique des dossiers sans élément non archivé : réparation persistée plus bas
+    // (après _bingoRemoteUpdate = false), sinon elle se referait à chaque chargement.
+    const autoArchived = _bingoAutoArchiveFolders();
 
     // Contenu lourd (grilles/éléments) chargé seulement si la page Bingo est affichée — sinon laissé à
     // la charge de _bingoLoadActivePageContent(), déclenché quand l'utilisateur navigue vers Bingo (cf _switchPage).
@@ -13759,6 +13945,7 @@ function _bingoStartListeners() {
     // async restante n'autorise aucune écriture erronée de CE listener lui-même, seulement celles
     // d'appelants extérieurs, qui doivent rester possibles.
     _bingoRemoteUpdate = false;
+    if (autoArchived) _bingoSaveIndex();
     Promise.all(pending).catch(() => {}).then(() => {
       if (_prefsReady) {
         _applyPrefsAndRender({ fromIndex: true });
@@ -13983,6 +14170,9 @@ function _tlStartTierlistListeners() {
     tlState.tierPresets = rawIndex.tierPresets;
     tlState.tierPresetsSeeded = rawIndex.tierPresetsSeeded;
     if (!tlState.trash) tlState.trash = [];
+    // Archivage automatique des dossiers sans élément non archivé : réparation persistée plus bas
+    // (après _tlRemoteUpdate = false), sinon elle se referait à chaque chargement.
+    const tlAutoArchived = _tlAutoArchiveFolders();
 
     _tlSelectInitialTierlistIfNeeded();
     const pending = [];
@@ -13999,6 +14189,7 @@ function _tlStartTierlistListeners() {
       })));
     }
     _tlRemoteUpdate = false;
+    if (tlAutoArchived) tlSaveIndex();
     Promise.all(pending).catch(() => {}).then(() => {
       _applyCompareTierlistModeIfNeeded();
       // Presque toute action d'un autre utilisateur réécrit l'index (date de modif du dossier) : si
