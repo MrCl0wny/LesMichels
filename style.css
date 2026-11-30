@@ -68,7 +68,10 @@ html[data-color-theme="green"] {
   fill: none;
   stroke: currentColor;
 }
-[data-lucide="folder"] { stroke: var(--accent) !important; fill: var(--accent-glow) !important; }
+/* Icônes dossier (fermé / ouvert) : même bleu que "+ Dossier" (2026-11-30). */
+[data-lucide="folder"],
+[data-lucide="folder-closed"],
+[data-lucide="folder-open"] { stroke: var(--plus-blue) !important; fill: var(--plus-blue) !important; }
 
 html { height: 100%; overflow-x: hidden; }
 
@@ -172,22 +175,23 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 
 /* Dossier conteneur actif (jamais de grilles à gérer) : ne garder que Chemin (et soirée en cours),
    masquer toute la colonne de gauche (Stats/New/Idées/Création) et le cadre des grilles — boutons
-   Dossiers / + Dossier / + Bingo centrés à l'écran. Classe posée sur #page-bingo (renderGrid). */
+   Dossiers / + Dossier / + Bingo centrés horizontalement, juste sous le bouton Chemin (2026-11-30).
+   Classe posée sur #page-bingo (renderGrid). */
 #page-bingo.folder-mode #bingo-left-col {
   display: none !important;
 }
 #page-bingo.folder-mode .panel-grid {
   background: none;
   border: none;
-  padding: 0;
-  min-height: calc(100vh - 110px);
+  padding: 16px 0 0;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
 }
 
 /* Tier List sans liste affichée (racine ou dossier vide) : ni panneau de contrôle ni cadre, boutons
-   Dossiers / + Dossier / + Template centrés à l'écran. Classe posée sur #page-tierlist (tlRender). */
+   Dossiers / + Dossier / + Template centrés horizontalement, juste sous le bouton Chemin (2026-11-30).
+   Classe posée sur #page-tierlist (tlRender). */
 #page-tierlist.tl-empty-mode #tl-control-panel {
   display: none;
 }
@@ -198,6 +202,8 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 }
 #page-tierlist.tl-empty-mode .tl-empty-state {
   flex: 1;
+  align-items: flex-start;
+  padding-top: 16px;
 }
 
 /* ── Rangée du haut de la page Bingo : gros bouton Chemin + soirée en cours, centrés. Même taille et
@@ -231,6 +237,7 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 .bingo-hero-path:hover { background: var(--surface-3); border-color: var(--text-muted); color: #fff; }
 .bingo-hero-path [data-lucide], .bingo-hero-path svg { flex-shrink: 0; }
 .bingo-hero-path span { overflow: hidden; text-overflow: ellipsis; }
+.bingo-hero-path span:empty { display: none; } /* Racine : icône seule, sans espace vide */
 .bingo-hero .home-ce-btn { max-width: 40vw; }
 .bingo-hero .home-ce-btn span { overflow: hidden; text-overflow: ellipsis; }
 /* Page Tier List : même rangée, mais 3 gros boutons (Chemin, Liste, soirée en cours) à se partager. */
@@ -730,7 +737,7 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 .fp-folder-icon { font-size: 0.8rem; flex-shrink: 0; }
 .fp-folder-icon [data-lucide] { margin-right: 0; }
 /* Ligne tierlist/template en vue liste — icône teintée en bleu. */
-.fp-list-item .fp-folder-icon { color: #60a5fa; }
+.fp-list-item .fp-folder-icon { color: #fff; } /* icônes bingo / template du cadre Dossiers : blanches (2026-11-30) */
 .fp-folder-name {
   flex: 1;
   font-size: 0.85rem;
@@ -892,8 +899,10 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   flex-shrink: 0;
 }
 .fp-recent-row:hover { border-color: rgba(180, 140, 100, 0.7); background: var(--surface-3); }
-.fp-recent-row .fp-recent-icon { font-size: 0.8rem; flex-shrink: 0; color: var(--text-dim); }
-.fp-recent-row .fp-recent-icon [data-lucide] { width: 14px; height: 14px; margin-right: 0; vertical-align: middle; }
+/* display:flex : l'icône centrée en hauteur sur le chemin (en inline, elle suivait la ligne de base du texte). */
+.fp-recent-row .fp-recent-icon { font-size: 0.8rem; flex-shrink: 0; color: var(--text-dim); display: flex; align-items: center; }
+/* translateY(-1px) : le texte du chemin (majuscules/chiffres) a son centre visuel ~1px au-dessus du centre de la ligne. */
+.fp-recent-row .fp-recent-icon [data-lucide] { width: 14px; height: 14px; margin-right: 0; vertical-align: middle; transform: translateY(-1px); }
 .fp-recent-row:hover .fp-folder-ctx-btn { opacity: 1; }
 .fp-recent-path {
   flex: 1;
@@ -2325,6 +2334,8 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
 .path-menu-sep { height: 1px; background: var(--border); margin: 4px 0; }
 .path-menu-recent-list { max-height: calc(3 * 28px); overflow-y: auto; }
 .path-menu-recent-list .tl-path-menu-row { height: 28px; padding-top: 0; padding-bottom: 0; }
+.path-menu-recent-list .tl-path-menu-icon { display: flex; align-items: center; } /* icône centrée sur le chemin */
+.path-menu-recent-list .tl-path-menu-icon [data-lucide] { transform: translateY(-1px); } /* cf .fp-recent-icon */
 .tl-path-menu-icon { font-size: 0.85rem; flex-shrink: 0; }
 .tl-path-menu-icon [data-lucide] { margin-right: 0; }
 .tl-path-menu-name {

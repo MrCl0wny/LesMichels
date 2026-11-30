@@ -9,7 +9,7 @@
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <meta name="theme-color" content="#0e0e10" />
-  <link rel="stylesheet" href="style.css?v=414" />
+  <link rel="stylesheet" href="style.css?v=421" />
   <!-- Couleurs choisies (Préférences) appliquées dès le chargement, sans attendre Firebase ni app.js. -->
   <script>try { var _ct = localStorage.getItem('lmColorTheme'); if (_ct && _ct !== 'gray') document.documentElement.setAttribute('data-color-theme', _ct); } catch (e) {}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -847,7 +847,8 @@
         <h3>Statistiques — <span id="bingo-stats-folder-name"></span></h3>
       </div>
       <div class="modal-body">
-        <div style="display:flex;justify-content:flex-end;margin-bottom:4px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+          <button class="btn-action btn-neutral-action tl-shrink-0" id="btn-bingo-stats-folder"><i data-lucide="chevron-down"></i> Emplacement</button>
           <button class="btn-action btn-neutral-action tl-shrink-0" id="btn-bingo-stats-episodes" title="Choisir les épisodes à inclure"><i data-lucide="chevron-down"></i> Épisodes</button>
         </div>
         <div id="bingo-stats-list" class="modal-items-list bingo-stats-list"></div>
@@ -857,6 +858,8 @@
 
   <!-- Menu déroulant "Épisodes" de la modale Stats : cocher/décocher les épisodes à inclure. -->
   <div id="bingo-stats-episodes-menu" class="ctx-menu hidden"></div>
+  <!-- Menu "Emplacement" de la modale Stats : choisir le dossier (saison) dont on veut les stats. -->
+  <div id="bingo-stats-folder-menu" class="ctx-menu path-menu hidden"></div>
 
   <!-- Modal Grilles (bouton Grilles du panneau Création) : liste des grilles du bingo (afficher,
        favorite, clic sur le nom = renommer, croix rouge = supprimer — remplie par _renderGridsModalList) + nouvelle grille en dessous. -->
@@ -1079,6 +1082,6 @@
     firebase.initializeApp(firebaseConfig);
     window._db = firebase.database();
   </script>
-  <script src="app.js?v=561"></script>
+  <script src="app.js?v=564"></script>
 </body>
 </html>

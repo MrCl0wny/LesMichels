@@ -1238,7 +1238,7 @@ async function switchFolder(id) {
   // Changer de bingo referme "Création" ; renderGrid() le rouvre s'il reste une grille à générer.
   _setBingoCreationOpen(false, false);
   _bingoCreationAutoCheckedId = null;
-  if (_localActiveFolderId === id) {
+  if (_localActiveFolderId === id || !id) { // !id : Racine (choisie dans le menu Chemin)
     _localActiveFolderId = null;
     _saveLocalActiveFolderId(null);
     _selectedGridIds = [];
@@ -2459,7 +2459,7 @@ function renderGridsBreadcrumb() {
   const pathLabel = document.getElementById('path-dropdown-label');
   if (!pathLabel) return;
   const path = _localActiveFolderId ? getFolderPath(state.folders, _localActiveFolderId) : [];
-  pathLabel.textContent = path.length ? path.map(f => f.name).join(' \\ ') : 'Racine';
+  pathLabel.textContent = path.map(f => f.name).join(' \\ '); // Racine : icône seule, sans texte
 }
 
 // Dossiers et bingos archivés (cf archiveFolder) : toujours affichés, en grisé (classe is-archived) —
@@ -2469,14 +2469,16 @@ function renderGridsBreadcrumb() {
 // presets, Emplacement des fenêtres) : même rendu que le cadre Dossiers ("Racine \ A \ B", le dernier
 // = dossier ouvert dans le menu). Clic sur un élément précédent : onNavigate(id), null = Racine.
 // stopPropagation : le menu est redessiné, le clic ne doit pas atteindre le document (fermeture).
-function _menuBreadcrumbEl(path, onNavigate) {
+// allowCurrent (menus Chemin) : le dernier élément est cliquable aussi (l'afficher sur la page).
+function _menuBreadcrumbEl(path, onNavigate, allowCurrent = false) {
   const el = document.createElement('div');
   el.className = 'fp-icons-breadcrumb menu-breadcrumb';
   const addCrumb = (label, id, isLast) => {
     const c = document.createElement('span');
     c.className = 'fp-icons-crumb' + (isLast ? ' current' : '');
+    if (isLast && allowCurrent) c.style.cursor = 'pointer';
     c.textContent = label;
-    c.addEventListener('click', ev => { ev.stopPropagation(); if (!isLast) onNavigate(id); });
+    c.addEventListener('click', ev => { ev.stopPropagation(); if (!isLast || allowCurrent) onNavigate(id); });
     el.appendChild(c);
   };
   addCrumb('Racine', null, path.length === 0);
@@ -2553,14 +2555,14 @@ function _renderPathMenuRows(menu, rootFolders, resetPathExpansion) {
   const navFolder = _pathMenuNavId ? findFolderById(rootFolders, _pathMenuNavId) : null;
   if (!navFolder) _pathMenuNavId = null;
 
-  // Ouvrir un dossier : dans le menu ET sur la page. Racine (null) : seulement dans le menu.
+  // Ouvrir un dossier : dans le menu ET sur la page, Racine (null) comprise.
   const openFolder = id => {
     _pathMenuNavId = id;
-    if (id && _localActiveFolderId !== id) switchFolder(id);
+    if ((_localActiveFolderId || null) !== (id || null)) switchFolder(id);
     _renderPathMenuRows(menu, rootFolders);
   };
 
-  const crumb = _menuBreadcrumbEl(navFolder ? getFolderPath(rootFolders, navFolder.id) : [], openFolder);
+  const crumb = _menuBreadcrumbEl(navFolder ? getFolderPath(rootFolders, navFolder.id) : [], openFolder, true);
   (menu.querySelector('.path-menu-recent-block') || topRow).after(crumb);
 
   const buildRow = folder => {
@@ -3630,10 +3632,11 @@ function renderGrid(skipSizeRecalc = false) {
 
   // Un dossier conteneur (jamais de grilles) n'a besoin d'aucun contrôle de gestion des
   // grilles/cases — seul Chemin reste affiché (Stats via le menu du dossier, cf .folder-mode en CSS).
-  document.getElementById('page-bingo')?.classList.toggle('folder-mode', !!s && !_isFolderBingo(s));
+  // Racine (aucun dossier affiché, !s) : même affichage qu'un dossier conteneur.
+  document.getElementById('page-bingo')?.classList.toggle('folder-mode', !s || !_isFolderBingo(s));
   // Le panneau Création reste dans la page en mode dossier (pour mesurer la largeur des boutons, cf
   // _fitBingoLeftColButtons) : il doit donc y être fermé (ex. bingo supprimé → dossier conteneur affiché).
-  if (s && !_isFolderBingo(s) && _bingoCreationOpen) _setBingoCreationOpen(false, false);
+  if ((!s || !_isFolderBingo(s)) && _bingoCreationOpen) _setBingoCreationOpen(false, false);
   // Bleu (comme Création) seulement si les grilles affichées sont à générer ET générables — reposé plus bas.
   btnGenerate.classList.remove('btn-generate-needed');
 
@@ -3657,16 +3660,37 @@ function renderGrid(skipSizeRecalc = false) {
   gridWrapper.style.paddingTop = '';
   gridWrapper.style.gap = '';
 
-  if (!t) {
-    bingoLayout.classList.add('no-theme-layout');
+  // Boutons Dossiers / + Dossier / + Bingo centrés : dossier conteneur affiché, ou Racine (parentId null).
+  const appendFolderModeButtons = parentId => {
     gridWrapper.style.justifyContent = 'center';
     gridWrapper.style.alignItems = 'center';
-    gridWrapper.style.paddingTop = '80px';
-    const btn = document.createElement('button');
-    btn.className = 'btn-empty-state btn-empty-state-blue';
-    btn.textContent = '+ Nouveau dossier';
-    btn.addEventListener('click', () => openNewFolderModal(null));
-    gridWrapper.appendChild(btn);
+    gridWrapper.style.gap = 'var(--plus-gap)';
+    const btnFolders = document.createElement('button');
+    btnFolders.className = 'tl-empty-btn tl-empty-btn--folders';
+    btnFolders.innerHTML = '<i data-lucide="folder"></i> Dossiers';
+    btnFolders.addEventListener('click', () => openFoldersPage('bingo'));
+    gridWrapper.appendChild(btnFolders);
+    if (window.lucide) lucide.createIcons({ root: btnFolders });
+
+    const btnFolder = document.createElement('button');
+    btnFolder.className = 'btn-empty-state btn-empty-state-blue';
+    btnFolder.textContent = '+ Dossier';
+    btnFolder.addEventListener('click', () => openNewFolderModal(parentId));
+    gridWrapper.appendChild(btnFolder);
+
+    const btnBingo = document.createElement('button');
+    btnBingo.className = 'btn-empty-state'; // vert par défaut (cf .btn-empty-state en CSS)
+    btnBingo.textContent = '+ Bingo';
+    btnBingo.addEventListener('click', () => {
+      _homeNewGridAfterFolder = true;
+      openNewThemeModal(parentId);
+    });
+    gridWrapper.appendChild(btnBingo);
+  };
+
+  if (!t) {
+    bingoLayout.classList.remove('no-theme-layout');
+    appendFolderModeButtons(null);
     sizeDisplay.textContent = '—';
     btnSizeMinus.disabled = true;
     btnSizePlus.disabled = true;
@@ -3712,27 +3736,7 @@ function renderGrid(skipSizeRecalc = false) {
       // Dossier conteneur : boutons centrés à l'écran, sans cadre (cf .folder-mode en CSS) — pas de
       // décalage haut. Gros bouton Dossiers (comme la Tier List) avant + Dossier / + Bingo.
       gridWrapper.style.paddingTop = '';
-      const btnFolders = document.createElement('button');
-      btnFolders.className = 'tl-empty-btn tl-empty-btn--folders';
-      btnFolders.innerHTML = '<i data-lucide="folder"></i> Dossiers';
-      btnFolders.addEventListener('click', () => openFoldersPage('bingo'));
-      gridWrapper.appendChild(btnFolders);
-      if (window.lucide) lucide.createIcons({ root: btnFolders });
-
-      const btnFolder = document.createElement('button');
-      btnFolder.className = 'btn-empty-state btn-empty-state-blue';
-      btnFolder.textContent = '+ Dossier';
-      btnFolder.addEventListener('click', () => openNewFolderModal(_localActiveFolderId || null));
-      gridWrapper.appendChild(btnFolder);
-
-      const btnBingo = document.createElement('button');
-      btnBingo.className = 'btn-empty-state'; // vert par défaut (cf .btn-empty-state en CSS)
-      btnBingo.textContent = '+ Bingo';
-      btnBingo.addEventListener('click', () => {
-        _homeNewGridAfterFolder = true;
-        openNewThemeModal(_localActiveFolderId || null);
-      });
-      gridWrapper.appendChild(btnBingo);
+      appendFolderModeButtons(_localActiveFolderId || null);
     }
     sizeDisplay.textContent = '—';
     btnSizeMinus.disabled = true;
@@ -4665,12 +4669,13 @@ function _setFavElementPreset(id, fav) {
 
 // Arbre du menu "Dossier cible" : seuls les dossiers-bingo ont des cases, on ne garde donc que les
 // branches qui en contiennent (les dossiers conteneurs restent affichés pour la hiérarchie).
+// Archivés compris (affichés en grisé, demandé 2026-11-30).
 function _buildElementPresetTargetTree(folders) {
-  return (folders || []).filter(f => !f.archived).map(f => {
+  return (folders || []).map(f => {
     const children = _buildElementPresetTargetTree(f.folders);
     const isBingo = _isFolderBingo(f);
     if (!isBingo && children.length === 0) return null;
-    return { id: f.id, name: f.name, updatedAt: f.updatedAt, isBingo, folders: children };
+    return { id: f.id, name: f.name, updatedAt: f.updatedAt, archived: !!f.archived, isBingo, folders: children };
   }).filter(Boolean);
 }
 
@@ -4715,7 +4720,7 @@ function _renderElementPresetTargetMenuRows(menu, resetPathExpansion) {
 
   const buildRow = folder => {
     const row = document.createElement('div');
-    row.className = 'tl-path-menu-row' + (folder.id === targetId ? ' active' : '');
+    row.className = 'tl-path-menu-row' + (folder.id === targetId ? ' active' : '') + (folder.archived ? ' is-archived' : '');
 
     const icon = document.createElement('span');
     icon.className = 'tl-path-menu-icon';
@@ -5863,7 +5868,7 @@ function renderBingoStatsModal(folder) {
   const list = document.getElementById('bingo-stats-list');
   const nameEl = document.getElementById('bingo-stats-folder-name');
   if (!root || !list) return;
-  nameEl.textContent = root.name;
+  nameEl.textContent = getFolderPath(state.folders, root.id).map(f => f.name).join(' \\ ') || root.name;
 
   _bingoStatsScope = root;
   _bingoStatsAllEpisodes = _collectEpisodeFolders(root);
@@ -5917,6 +5922,85 @@ async function openBingoStatsModal(folder) {
 }
 function closeBingoStatsModal() {
   document.getElementById('modal-bingo-stats').classList.add('hidden');
+  _bingoStatsFolderMenu?.classList.add('hidden');
+}
+
+// ── Menu "Emplacement" de la modale Stats : même navigation que le menu Chemin (tri, fil d'Ariane
+// "Racine \ …", contenu du dossier ouvert), dossiers conteneurs seulement (pas les bingos), archivés
+// compris (grisés). Clic sur un dossier = l'ouvrir dans le menu ET afficher ses stats (menu ouvert).
+const _bingoStatsFolderMenu = document.getElementById('bingo-stats-folder-menu');
+const _btnBingoStatsFolder = document.getElementById('btn-bingo-stats-folder');
+let _bingoStatsFolderNavId = null;
+let _bingoStatsLoadToken = 0;
+
+async function _bingoStatsSelectFolder(id) {
+  const token = ++_bingoStatsLoadToken;
+  await _bingoEnsureSeasonLoaded(id);
+  if (token !== _bingoStatsLoadToken) return; // un autre dossier a été choisi entre-temps
+  const folder = findFolderById(state.folders, id);
+  if (folder) renderBingoStatsModal(folder);
+}
+
+function _renderBingoStatsFolderMenuRows(menu, resetNav) {
+  menu.querySelectorAll('.tl-path-menu-row, .menu-breadcrumb').forEach(el => el.remove());
+  const sortMode = _ensurePathMenuSortBtn(menu, 'bingoStatsFolderSortMode', () => _renderBingoStatsFolderMenuRows(menu));
+  const scopeId = _bingoStatsScope ? _bingoStatsScope.id : null;
+  // À l'ouverture : le menu s'ouvre sur le dossier dont les stats sont affichées.
+  if (resetNav) {
+    const scope = scopeId ? findFolderById(state.folders, scopeId) : null;
+    _bingoStatsFolderNavId = scope && !_isFolderBingo(scope) ? scope.id : null;
+  }
+  const navFolder = _bingoStatsFolderNavId ? findFolderById(state.folders, _bingoStatsFolderNavId) : null;
+  if (!navFolder) _bingoStatsFolderNavId = null;
+
+  // Ouvrir un dossier : dans le menu ET dans la modale. Racine (null) : seulement dans le menu.
+  const openFolder = id => {
+    _bingoStatsFolderNavId = id;
+    if (id && id !== scopeId) _bingoStatsSelectFolder(id);
+    _renderBingoStatsFolderMenuRows(menu);
+  };
+  menu.querySelector('.path-menu-sort').after(_menuBreadcrumbEl(navFolder ? getFolderPath(state.folders, navFolder.id) : [], openFolder));
+
+  const items = _sortFoldersList(((navFolder ? navFolder.folders : state.folders) || []).filter(f => !_isFolderBingo(f)), sortMode);
+  items.forEach(folder => {
+    const row = document.createElement('div');
+    row.className = 'tl-path-menu-row' + (folder.id === scopeId ? ' active' : '') + (folder.archived ? ' is-archived' : '');
+    const icon = document.createElement('span');
+    icon.className = 'tl-path-menu-icon';
+    icon.innerHTML = '<i data-lucide="folder"></i>';
+    const name = document.createElement('span');
+    name.className = 'tl-path-menu-name';
+    name.textContent = folder.name;
+    row.appendChild(icon);
+    row.appendChild(name);
+    row.addEventListener('click', () => openFolder(folder.id));
+    menu.appendChild(row);
+  });
+
+  if (items.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'tl-path-menu-row';
+    empty.style.cssText = 'opacity:0.6;cursor:default;';
+    empty.textContent = 'Aucun dossier ici';
+    menu.appendChild(empty);
+  }
+  if (window.lucide) lucide.createIcons({ root: menu });
+}
+
+if (_btnBingoStatsFolder && _bingoStatsFolderMenu) {
+  _btnBingoStatsFolder.addEventListener('click', e => {
+    e.stopPropagation();
+    document.getElementById('bingo-stats-episodes-menu')?.classList.add('hidden');
+    if (!_bingoStatsFolderMenu.classList.contains('hidden')) {
+      _bingoStatsFolderMenu.classList.add('hidden');
+      return;
+    }
+    _bingoStatsFolderMenu.classList.remove('hidden');
+    _positionPathMenu(_bingoStatsFolderMenu, _btnBingoStatsFolder);
+    _renderBingoStatsFolderMenuRows(_bingoStatsFolderMenu, true);
+  });
+  _bingoStatsFolderMenu.addEventListener('click', e => e.stopPropagation());
+  document.addEventListener('click', () => _bingoStatsFolderMenu.classList.add('hidden'));
 }
 document.getElementById('btn-bingo-stats').addEventListener('click', () => openBingoStatsModal());
 
@@ -5925,6 +6009,7 @@ const _btnBingoStatsEpisodes = document.getElementById('btn-bingo-stats-episodes
 if (_btnBingoStatsEpisodes) {
   _btnBingoStatsEpisodes.addEventListener('click', e => {
     e.stopPropagation();
+    document.getElementById('bingo-stats-folder-menu')?.classList.add('hidden');
     _renderBingoStatsEpisodesMenu();
   });
 }
@@ -8468,7 +8553,7 @@ function tlRender(skipHeightRecalc = false) {
   // (titre, tiers, cadre Options Liste…) dépend d'une tierlist active.
   tlControlPanel.classList.remove('hidden');
   // Aucune liste affichée (dossier vide ou racine) : ni panneau de contrôle ni cadre, boutons
-  // Dossiers / + Dossier / + Template centrés à l'écran (cf .tl-empty-mode en CSS).
+  // Dossiers / + Dossier / + Template centrés, sous le bouton Chemin (cf .tl-empty-mode en CSS).
   document.getElementById('page-tierlist').classList.toggle('tl-empty-mode', !tl || !!tl.archived);
   // Diaporama : propre à UNE liste — changer de liste, passer sur un template ou n'avoir plus
   // de liste affichée (comparaison comprise) le quitte.
@@ -8563,7 +8648,8 @@ function tlRenderGroupPanel(tl) {
   const root = tl ? ctxRoot : null;
   // Le chemin affiche les dossiers puis le nom du template sélectionné (plus de bouton "Template"
   // séparé : le menu Chemin liste déjà les templates sous chaque dossier).
-  const folderPath = (_tlFolderPath(folderId) || 'Racine') + (root ? ' \\ ' + root.name : '');
+  // Racine : pas de texte (icône seule sur le bouton Chemin).
+  const folderPath = [_tlFolderPath(folderId), root ? root.name : ''].filter(Boolean).join(' \\ ');
 
   // Gros bouton Chemin (rangée du haut #tl-hero) : toujours visible, comme le gros Chemin Bingo
   // ("Racine" si aucun dossier). Texte trop long : coupé avec "…" (CSS .bingo-hero-path).
@@ -12780,13 +12866,13 @@ function _tlRenderPathMenuRows(menu, activeFolders, close, resetPathExpansion) {
   const navPath = [];
   for (let cur = navFolder; cur; cur = cur.parentId ? activeFolders.find(f => f.id === cur.parentId) : null) navPath.unshift(cur);
 
-  // Ouvrir un dossier : dans le menu ET sur la page. Racine (null) : seulement dans le menu.
+  // Ouvrir un dossier : dans le menu ET sur la page, Racine (null) comprise.
   const openFolder = id => {
     _tlPathMenuNavId = id;
-    if (id) _tlGoToFolder(id, false);
+    _tlGoToFolder(id || null, false);
     _tlRenderPathMenuRows(menu, activeFolders, close);
   };
-  (menu.querySelector('.path-menu-recent-block') || menu.querySelector('.path-menu-sort')).after(_menuBreadcrumbEl(navPath, openFolder));
+  (menu.querySelector('.path-menu-recent-block') || menu.querySelector('.path-menu-sort')).after(_menuBreadcrumbEl(navPath, openFolder, true));
 
   // Un dossier reste toujours un dossier (jamais confondu avec son template, même s'il n'en a qu'un) :
   // ses templates sont listés quand il est ouvert dans le menu.
