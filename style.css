@@ -26,6 +26,12 @@
   --font-ui:      'Arial', sans-serif;
   --font-mono:    'Space Mono', monospace;
   --transition:   0.18s ease;
+  /* Boutons "+ …" : UN seul vert et UN seul bleu dans toute l'appli, gros comme petits en fond plein
+     + texte blanc, même police (--font-ui, 900) et même écart entre gros boutons. */
+  --plus-green:       #15803d;
+  --plus-green-soft:  rgba(21, 128, 61, 0.14); /* survol de "+ Tier list" dans les menus seulement */
+  --plus-blue:        #1d4ed8;
+  --plus-gap:         20px;
 }
 /* Couleurs au choix (Profil > Préférences > Couleurs) : fond (--bg) + cadres (--surface*, --border).
    Sans attribut = gris d'origine ci-dessus. Les aperçus des boutons reprennent ces valeurs (index.html). */
@@ -164,11 +170,34 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 .page { display: none; }
 .page.active { display: block; }
 
-/* Dossier conteneur actif (jamais de grilles à gérer) : ne garder que Chemin (et soirée en cours)
-   et Stats, masquer tout le reste (New/Idées/Création). Classe posée sur #page-bingo (renderGrid). */
-#page-bingo.folder-mode #btn-bingo-creation,
-#page-bingo.folder-mode #bingo-grids-options-row > :not(#btn-bingo-stats) {
+/* Dossier conteneur actif (jamais de grilles à gérer) : ne garder que Chemin (et soirée en cours),
+   masquer toute la colonne de gauche (Stats/New/Idées/Création) et le cadre des grilles — boutons
+   Dossiers / + Dossier / + Bingo centrés à l'écran. Classe posée sur #page-bingo (renderGrid). */
+#page-bingo.folder-mode #bingo-left-col {
   display: none !important;
+}
+#page-bingo.folder-mode .panel-grid {
+  background: none;
+  border: none;
+  padding: 0;
+  min-height: calc(100vh - 110px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Tier List sans liste affichée (racine ou dossier vide) : ni panneau de contrôle ni cadre, boutons
+   Dossiers / + Dossier / + Template centrés à l'écran. Classe posée sur #page-tierlist (tlRender). */
+#page-tierlist.tl-empty-mode #tl-control-panel {
+  display: none;
+}
+#page-tierlist.tl-empty-mode .tl-main {
+  background: none;
+  border: none;
+  padding: 0;
+}
+#page-tierlist.tl-empty-mode .tl-empty-state {
+  flex: 1;
 }
 
 /* ── Rangée du haut de la page Bingo : gros bouton Chemin + soirée en cours, centrés. Même taille et
@@ -448,7 +477,6 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   font-size: 0.8rem;
   height: 32px;
   padding: 0 10px;
-  background: none;
 }
 .folders-panel-scroll {
   flex: 1;
@@ -537,17 +565,17 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 .fp-tree-frame-header .tl-btn-new-folder {
   height: 32px;
   font-size: 0.78rem;
-  background: rgba(96, 165, 250, 0.14);
-  border: 1px solid rgba(96, 165, 250, 0.45);
+  background: var(--plus-blue);
+  border: 1px solid var(--plus-blue);
 }
 .fp-tree-frame-header .btn-new-folder-in-grids:hover,
 .fp-tree-frame-header .tl-btn-new-folder:hover {
-  background: rgba(96, 165, 250, 0.26);
-  border-color: #60a5fa;
+  background: var(--plus-blue);
+  border-color: var(--plus-blue);
 }
 /* Titre à gauche, boutons "+ Dossier" / "+ Bingo" / "+ Template" groupés à droite */
 .fp-tree-frame-header .fp-tree-frame-title { margin-right: auto; }
-/* Petits "+ Bingo" / "+ Template" verts (mêmes actions que les gros boutons du haut de page) */
+/* Petits "+ Bingo" / "+ Template" verts (seuls boutons de création de la page Dossiers) */
 .fp-tree-frame-btn-new {
   flex-shrink: 0;
   display: inline-flex;
@@ -555,9 +583,9 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   height: 32px;
   padding: 0 10px;
   border-radius: var(--radius);
-  background: rgba(62, 207, 110, 0.14);
-  border: 1px solid rgba(62, 207, 110, 0.45);
-  color: #3ecf6e;
+  background: var(--plus-green);
+  border: 1px solid var(--plus-green);
+  color: #fff;
   font-size: 0.78rem;
   font-weight: 900;
   cursor: pointer;
@@ -565,8 +593,8 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   white-space: nowrap;
 }
 .fp-tree-frame-btn-new:hover {
-  background: rgba(62, 207, 110, 0.26);
-  border-color: #3ecf6e;
+  background: var(--plus-green);
+  border-color: var(--plus-green);
 }
 /* Dossier/bingo/template archivé (toujours affiché) : ligne à moitié transparente */
 .fp-folder-row.is-archived,
@@ -595,25 +623,8 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: var(--plus-gap);
   padding: 4px 0;
-}
-.folders-page-hero .btn-new-bingo-folder,
-.folders-page-hero .tl-btn-new {
-  font-size: 1.1rem;
-  font-weight: 700;
-  padding: 16px 30px;
-  height: auto;
-  border-radius: var(--radius);
-  background: rgba(62, 207, 110, 0.05);
-  border: 1px solid rgba(62, 207, 110, 0.22);
-  color: rgba(62, 207, 110, 0.6);
-}
-.folders-page-hero .btn-new-bingo-folder:hover,
-.folders-page-hero .tl-btn-new:hover {
-  background: rgba(62, 207, 110, 0.14);
-  border-color: rgba(62, 207, 110, 0.5);
-  color: #3ecf6e;
 }
 .folders-page-columns {
   flex: 1;
@@ -711,8 +722,11 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   transition: var(--transition);
 }
 .fp-folder-row:hover { border-color: #60a5fa; background: var(--surface-3); }
-.fp-folder-row.active { border-color: #3b82f6; background: rgba(59,130,246,0.18); }
-.fp-folder-row.selected { border-color: #3b82f6; background: rgba(59,130,246,0.18); }
+/* Aucun changement de couleur à la sélection d'un dossier / bingo / template, nulle part (demandé
+   2026-11-30) : seul le survol change. Exception : les presets du modal Preset cases (pas des dossiers),
+   dont la surbrillance indique le preset en cours d'édition. */
+.element-preset-row.active,
+.element-preset-row.selected { border-color: #3b82f6; background: rgba(59,130,246,0.18); }
 .fp-folder-icon { font-size: 0.8rem; flex-shrink: 0; }
 .fp-folder-icon [data-lucide] { margin-right: 0; }
 /* Ligne tierlist/template en vue liste — icône teintée en bleu. */
@@ -726,7 +740,7 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.fp-folder-row.active .fp-folder-name { color: #93c5fd; }
+.element-preset-row.active .fp-folder-name { color: #93c5fd; }
 .fp-folder-arrow {
   font-size: 0.75rem;
   color: var(--text-dim);
@@ -773,8 +787,8 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 }
 .fp-tpl-list-btn:hover { color: var(--text); border-color: var(--text-dim); }
 .fp-tpl-list-btn.active { color: #93c5fd; border-color: #3b82f6; }
-.fp-tpl-list-add { background: rgba(62, 207, 110, 0.14); border-color: rgba(62, 207, 110, 0.45); color: #3ecf6e; font-weight: 900; }
-.fp-tpl-list-add:hover { background: rgba(62, 207, 110, 0.26); border-color: #3ecf6e; color: #3ecf6e; }
+.fp-tpl-list-add { background: var(--plus-green); border-color: var(--plus-green); color: #fff; font-weight: 900; }
+.fp-tpl-list-add:hover { background: var(--plus-green); border-color: var(--plus-green); color: #fff; }
 
 
 /* Modal déplacer dossier — radios */
@@ -806,7 +820,7 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 0; /* chemins "Racine \ A \ B" : pas d'espace en plus de celui des éléments (2026-11-30) */
   padding: 6px 10px;
   font-size: 0.78rem;
   color: var(--text-dim);
@@ -815,14 +829,14 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 .fp-icons-breadcrumb.hidden { display: none; }
 .fp-icons-crumb {
   cursor: pointer;
-  padding: 2px 4px;
+  padding: 2px 2px;
   border-radius: 4px;
   white-space: nowrap;
 }
 .fp-icons-crumb:hover { color: var(--text); background: var(--surface-3); }
 .fp-icons-crumb.current { color: #93c5fd; cursor: default; font-weight: 600; }
 .fp-icons-crumb.current:hover { background: none; }
-.fp-icons-crumb-sep { color: var(--text-faint); }
+.fp-icons-crumb-sep { color: #fff; margin: 0 1px; }
 
 .fp-empty {
   color: var(--text-faint);
@@ -897,9 +911,9 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   height: 32px;
   padding: 0 10px;
   border-radius: var(--radius);
-  border: 1px dashed var(--border);
-  background: none;
-  color: var(--text-faint);
+  border: 1px solid var(--plus-blue);
+  background: var(--plus-blue);
+  color: #fff;
   font-size: 0.8rem;
   font-weight: 900;
   cursor: pointer;
@@ -907,7 +921,7 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   white-space: nowrap;
   flex-shrink: 0;
 }
-.btn-new-folder-in-grids:hover { border-color: var(--accent); color: var(--accent); }
+.btn-new-folder-in-grids:hover { border-color: var(--plus-blue); background: var(--plus-blue); }
 
 /* "+ Bingo" (panneau Dossiers, onglet Bingo) : crée un dossier-bingo + sa première grille en une
    action, même style que .btn-new-folder-in-grids/.btn-new-grid mais en vert. */
@@ -917,9 +931,9 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   height: 32px;
   padding: 0 10px;
   border-radius: var(--radius);
-  border: 1px dashed var(--border);
-  background: none;
-  color: #3ecf6e;
+  border: 1px solid var(--plus-green);
+  background: var(--plus-green);
+  color: #fff;
   font-size: 0.8rem;
   font-weight: 900;
   cursor: pointer;
@@ -927,13 +941,10 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   white-space: nowrap;
   flex-shrink: 0;
 }
-.btn-new-bingo-folder:hover { border-color: #3ecf6e; background: rgba(62,207,110,0.1); }
+.btn-new-bingo-folder:hover { border-color: var(--plus-green); background: var(--plus-green); }
 
-/* Icone "+" verte */
-.btn-plus-green { color: #3ecf6e; font-weight: 900; }
-
-/* "+ Dossier" en bleu dans la ligne grilles */
-.btn-new-folder-in-grids .btn-plus-green { color: #60a5fa; }
+/* Libellé "+ …" à l'intérieur d'un bouton "+" (fond plein) : texte blanc */
+.btn-plus-green { color: #fff; font-weight: 900; }
 
 /* ── Bingo layout ── */
 /* 3 colonnes : panneau Création | cadre des grilles | panneau Cases ou Suggestions.
@@ -1437,11 +1448,11 @@ textarea.element-edit-input {
 .grid-tab.dragging { opacity: 0.4; }
 
 .btn-new-grid {
-  background: var(--surface-2);
-  border: 1px dashed var(--border);
+  background: var(--plus-green);
+  border: 1px solid var(--plus-green);
   border-radius: var(--radius);
-  color: #3ecf6e;
-  font-family: Arial, sans-serif;
+  color: #fff;
+  font-family: var(--font-ui);
   font-size: 0.82rem;
   font-weight: 900;
   height: 32px;
@@ -1454,7 +1465,7 @@ textarea.element-edit-input {
   flex-shrink: 0;
   white-space: nowrap;
 }
-.btn-new-grid:hover { border-color: #3ecf6e; background: rgba(62,207,110,0.1); }
+.btn-new-grid:hover { border-color: var(--plus-green); background: var(--plus-green); }
 .btn-new-grid:disabled { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
 
 
@@ -1606,6 +1617,71 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
 #btn-new-element-preset-folder,
 #btn-element-preset-from-target {
   font-weight: 900;
+  font-family: var(--font-ui);
+  /* Même style que tous les "+ …" (fond plein, texte blanc) : + Dossier en bleu, le reste en vert.
+     !important : passe devant celui de .btn-secondary. */
+  background: var(--plus-green) !important;
+  border: 1px solid var(--plus-green) !important;
+  color: #fff !important;
+}
+#tl-tiers-source-new-preset-btn:hover,
+#tl-modal-preset-edit-add-tier:hover,
+#btn-new-element-preset:hover,
+#btn-element-preset-from-target:hover {
+  background: var(--plus-green) !important;
+  border-color: var(--plus-green) !important;
+  color: #fff !important;
+}
+#btn-new-element-preset-folder {
+  background: var(--plus-blue) !important;
+  border-color: var(--plus-blue) !important;
+  color: #fff !important;
+}
+#btn-new-element-preset-folder:hover {
+  background: var(--plus-blue) !important;
+  border-color: var(--plus-blue) !important;
+  color: #fff !important;
+}
+/* Boutons carrés "+" (ajouter une case / une idée) : même vert que tous les "+ …". */
+#btn-add-element,
+#btn-add-suggestion,
+#btn-element-preset-edit-add {
+  background: var(--plus-green);
+  color: #fff;
+}
+#btn-add-element:hover,
+#btn-add-suggestion:hover,
+#btn-element-preset-edit-add:hover {
+  background: var(--plus-green);
+  filter: brightness(1.1);
+}
+/* Survol des petits "+ …" : léger éclaircissement (comme les gros), jamais de transparence ni
+   de déplacement — même intensité au repos pour tous les "+ …". */
+.fp-tree-frame-btn-new:hover,
+.btn-new-folder-in-grids:hover,
+.btn-new-bingo-folder:hover,
+.btn-new-grid:hover,
+.tl-btn-new:hover,
+.tl-btn-new-folder:hover,
+.fp-tpl-list-add:hover,
+.tl-btn-add-image:hover,
+#tl-tiers-source-new-preset-btn:hover,
+#tl-modal-preset-edit-add-tier:hover,
+#btn-new-element-preset:hover,
+#btn-new-element-preset-folder:hover,
+#btn-element-preset-from-target:hover {
+  filter: brightness(1.1);
+  opacity: 1;
+}
+/* Petits "+ …" sans police définie (sinon police par défaut du navigateur) : même police partout. */
+.fp-tree-frame-btn-new,
+.btn-new-folder-in-grids,
+.btn-new-bingo-folder,
+.tl-btn-new,
+.tl-btn-new-folder,
+.fp-tpl-list-add,
+.ctx-menu-item.ctx-green {
+  font-family: var(--font-ui);
 }
 /* Générer / Vider / Reset (panneau global ET boutons par grille individuelle) : même opacité au
    repos que les boutons neutres (Dossiers, Grilles…) — gardent leur teinte distinctive (violet/
@@ -2104,28 +2180,28 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   font-size: 0.9rem;
 }
 
+/* Gros "+ …" Bingo : identiques aux gros boutons Tier List (.tl-empty-btn). */
+/* Hauteur des gros boutons = celle du bouton Chemin (.bingo-hero-path) : même texte (1.1rem), mêmes
+   marges (16px 30px), même bordure 1px — ne pas changer l'un sans les autres. */
 .btn-empty-state {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   margin: 0;
-  padding: 18px 36px;
-  font-size: 1.15rem;
+  padding: 16px 30px;
+  font-family: var(--font-ui);
+  font-size: 1.1rem;
   font-weight: 900;
-  background: #22c55e;
+  background: var(--plus-green);
   color: #fff;
-  border: none;
-  border-radius: 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
   cursor: pointer;
-  transition: background 0.15s, transform 0.1s;
+  transition: filter 0.15s, transform 0.1s;
 }
-.btn-empty-state:hover {
-  background: #16a34a;
-  transform: scale(1.04);
-}
+.btn-empty-state:hover { filter: brightness(1.1); } /* léger éclaircissement, jamais de déplacement */
 .btn-empty-state-blue {
-  background: #3b82f6;
-}
-.btn-empty-state-blue:hover {
-  background: #2563eb;
+  background: var(--plus-blue);
 }
 
 /* ── Message bingo ── */
@@ -2183,8 +2259,8 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
 }
 .ctx-menu-item:hover { background: var(--surface-3); color: var(--accent); }
 .ctx-menu-item.ctx-danger:hover { color: var(--danger); background: rgba(232,91,71,0.1); }
-.ctx-menu-item.ctx-green { color: #3ecf6e; font-weight: 900; }
-.ctx-menu-item.ctx-green:hover { color: #3ecf6e; background: rgba(62,207,110,0.1); }
+.ctx-menu-item.ctx-green { color: var(--plus-green); font-weight: 900; }
+.ctx-menu-item.ctx-green:hover { color: var(--plus-green); background: var(--plus-green-soft); }
 
 /* ── Ligne composite des dropdowns Template/Tier lists : nom cliquable (switch) +
    bouton ⋮ (renommer/dupliquer/archiver/supprimer…), réutilise le style .grid-tab
@@ -2217,7 +2293,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   white-space: nowrap;
 }
 .tl-path-menu-row:hover { background: var(--surface-3); }
-.tl-path-menu-row.active { background: rgba(59,130,246,0.18); color: #93c5fd; }
+/* .tl-path-menu-row.active : plus de surbrillance du chemin actif (aucune couleur de sélection). */
 /* Petit bouton de tri en haut du menu Chemin (cf _ensurePathMenuSortBtn). */
 .path-menu-sort-btn {
   display: flex;
@@ -2975,10 +3051,10 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
 .tl-btn-new {
   height: 32px;
   padding: 0 10px;
-  background: none;
-  border: 1px dashed var(--border);
+  background: var(--plus-green);
+  border: 1px solid var(--plus-green);
   border-radius: var(--radius);
-  color: #3ecf6e;
+  color: #fff;
   font-size: 0.78rem;
   font-weight: 900;
   cursor: pointer;
@@ -2991,7 +3067,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   flex-shrink: 0;
   white-space: nowrap;
 }
-.tl-btn-new:hover { border-color: #3ecf6e; background: rgba(62,207,110,0.1); }
+.tl-btn-new:hover { border-color: var(--plus-green); background: var(--plus-green); }
 
 .tl-list {
   display: flex;
@@ -3026,26 +3102,31 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
 }
 .tl-empty-actions {
   display: flex;
-  gap: 20px;
+  gap: var(--plus-gap);
   flex-wrap: wrap;
   justify-content: center;
 }
+/* Même hauteur que le bouton Chemin (cf .btn-empty-state). */
 .tl-empty-btn {
-  padding: 18px 32px;
-  font-size: 1.15rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 30px;
+  font-family: var(--font-ui);
+  font-size: 1.1rem;
   font-weight: 900;
-  border: none;
+  border: 1px solid transparent;
   border-radius: var(--radius-lg);
   cursor: pointer;
   transition: filter 0.15s, transform 0.1s;
   color: #fff;
 }
-.tl-empty-btn:hover { filter: brightness(1.1); transform: translateY(-2px); }
-.tl-empty-btn:active { filter: brightness(0.95); transform: translateY(0); }
 .tl-empty-btn--folders  { background: var(--surface-3); color: var(--text); border: 1px solid var(--border); }
+.tl-empty-btn--folder:hover,
+.tl-empty-btn--tierlist:hover { filter: brightness(1.1); } /* léger éclaircissement, jamais de déplacement */
 .tl-empty-btn--folders:hover { border-color: var(--accent-dim); color: var(--accent); background: var(--accent-glow); filter: none; transform: none; }
-.tl-empty-btn--folder  { background: #2563eb; }
-.tl-empty-btn--tierlist { background: #16a34a; }
+.tl-empty-btn--folder  { background: var(--plus-blue); }
+.tl-empty-btn--tierlist { background: var(--plus-green); }
 
 .tl-editor { display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; }
 .tl-editor.hidden { display: none; }
@@ -3343,7 +3424,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   transition: transform 0.1s, filter 0.1s;
 }
 .tl-slideshow-tier-btn + .tl-slideshow-tier-btn { margin-top: min(8px, calc(var(--tl-tb-slot) * 0.12)); }
-.tl-slideshow-tier-btn:hover:not(:disabled) { filter: brightness(1.15); transform: translateY(-2px); }
+.tl-slideshow-tier-btn:hover:not(:disabled) { filter: brightness(1.15); }
 .tl-slideshow-tier-btn:active:not(:disabled) { filter: brightness(0.95); transform: translateY(1px); }
 .tl-slideshow-tier-btn:disabled { opacity: 0.4; cursor: default; }
 .tl-slideshow-tier-btn.tl-slideshow-tier-btn--unplaced {
@@ -4000,11 +4081,11 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 
 .tl-btn-add-image {
   flex-shrink: 0;
-  background: var(--surface-2);
-  border: 1px dashed #3ecf6e;
+  background: var(--plus-green);
+  border: 1px solid var(--plus-green);
   border-radius: var(--radius);
-  color: #3ecf6e;
-  font-family: Arial, sans-serif;
+  color: #fff;
+  font-family: var(--font-ui);
   font-size: 0.8rem;
   font-weight: 900;
   height: 32px;
@@ -4016,7 +4097,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   white-space: nowrap;
   transition: var(--transition);
 }
-.tl-btn-add-image:hover { background: rgba(62,207,110,0.12); border-color: #3ecf6e; }
+.tl-btn-add-image:hover { background: var(--plus-green); border-color: var(--plus-green); }
 .tl-btn-add-image [data-lucide] { width: 13px; height: 13px; margin-right: 0; }
 
 .tl-add-text-wrap {
@@ -4119,7 +4200,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   transition: transform 0.12s, border-color 0.12s;
   flex-shrink: 0;
 }
-.tl-swatch:hover { transform: scale(1.15); }
+/* .tl-swatch : jamais d’agrandissement au survol (demandé 2026-11-30) */
 .tl-swatch.selected { border-color: var(--text); transform: scale(1.1); }
 
 /* Sélecteur de couleur maison (buildColorPicker) — remplace <input type="color"> et sa fenêtre Windows */
@@ -4208,10 +4289,10 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 
 
 .tl-btn-new-folder {
-  background: none;
-  border: 1px dashed var(--border);
+  background: var(--plus-blue);
+  border: 1px solid var(--plus-blue);
   border-radius: var(--radius);
-  color: #60a5fa;
+  color: #fff;
   font-size: 0.78rem;
   font-weight: 900;
   height: 32px;
@@ -4225,7 +4306,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   justify-content: center;
   line-height: 1;
 }
-.tl-btn-new-folder:hover { border-color: #60a5fa; background: rgba(96,165,250,0.1); }
+.tl-btn-new-folder:hover { border-color: var(--plus-blue); background: var(--plus-blue); }
 
 
 /* Poignée drag dossier/template */
@@ -4329,6 +4410,26 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%237a7a90' d='M0 0l5 6 5-6z'/%3E%3C/svg%3E") no-repeat center;
 }
 
+/* Fil d'Ariane "Racine \ …" en haut des menus de choix de dossier (cf _menuBreadcrumbEl) : même rendu
+   que celui du cadre Dossiers, sans marge latérale en trop dans un menu. */
+.menu-breadcrumb { padding: 4px 6px 6px; }
+.path-menu .menu-breadcrumb { margin: 0 4px; }
+/* Menus Emplacement : "Aucun sous-dossier" compact + bouton "Choisir ce dossier" en bas. */
+.folder-tree-dropdown-empty { padding: 10px 8px; }
+.folder-tree-dropdown-choose {
+  flex-shrink: 0;
+  margin-top: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.folder-tree-dropdown-choose:hover { border-color: var(--text-muted); }
 .folder-tree-dropdown-panel {
   position: fixed;
   z-index: 1200;
@@ -4360,7 +4461,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   margin-bottom: 2px;
 }
 .folder-tree-dropdown-root:hover { border-color: #60a5fa; background: var(--surface-3); }
-.folder-tree-dropdown-root.selected { border-color: var(--accent); background: var(--accent-glow); color: var(--accent); }
+/* .folder-tree-dropdown-root.selected : plus de surbrillance (aucune couleur de sélection). */
 
 .modal-numbering-checks {
   display: flex;
@@ -4645,6 +4746,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   box-shadow: 0 0 16px rgba(56, 189, 248, 0.55);
   border-radius: var(--radius);
   color: #fff;
+  font-family: var(--font-ui);
   font-size: 1.1rem;
   font-weight: 700;
   padding: 16px 30px;
@@ -4657,4 +4759,26 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 .archived-theme-btn.del {
   font-size: 0.95rem;
   padding: 4px 8px;
+}
+
+/* Aucun texte en gras nulle part dans l'appli (boutons, titres, menus, logo…), demandé 2026-11-30.
+   Règle générale en fin de fichier + !important pour passer devant toutes les graisses posées
+   élément par élément (et les <b>/<strong>/titres h1-h6 du navigateur). */
+*,
+*::before,
+*::after {
+  font-weight: 400 !important;
+}
+/* Seule exception : "Michels" du logo reste gras (sa graisse d'origine, cf .logo-michels). */
+.logo-michels {
+  font-weight: 800 !important;
+}
+
+/* Texte de tous les boutons : blanc (demandé 2026-11-30). Les icônes (svg) gardent leur propre couleur
+   quand elles en ont une ; sinon elles suivent le texte. Hors lignes de menus contextuels
+   (.ctx-menu-item : des <button> techniquement, mais des lignes de menu à l'écran) et hors "Michels"
+   du logo (dans le bouton sélecteur de page), qui garde sa couleur d'origine (--accent). */
+button:not(.ctx-menu-item),
+button:not(.ctx-menu-item) *:not(svg):not(svg *):not(.logo-michels) {
+  color: #fff !important;
 }

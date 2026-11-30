@@ -9,7 +9,7 @@
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <meta name="theme-color" content="#0e0e10" />
-  <link rel="stylesheet" href="style.css?v=399" />
+  <link rel="stylesheet" href="style.css?v=414" />
   <!-- Couleurs choisies (Préférences) appliquées dès le chargement, sans attendre Firebase ni app.js. -->
   <script>try { var _ct = localStorage.getItem('lmColorTheme'); if (_ct && _ct !== 'gray') document.documentElement.setAttribute('data-color-theme', _ct); } catch (e) {}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,13 +52,12 @@
     <section id="page-folders" class="page active">
       <div class="folders-page">
 
-        <!-- Panneau de contrôle : + Bingo / bouton "Rejoindre soirée en cours" / + Template, centrés. -->
+        <!-- Panneau de contrôle : bouton "Rejoindre soirée en cours", centré (+ Bingo / + Template :
+             seulement les petits boutons des cadres Dossiers). -->
         <div class="folders-page-hero">
-          <button class="btn-new-bingo-folder" id="btn-new-bingo-folder" title="Nouveau Bingo">+ Bingo</button>
-          <button class="home-ce-btn" id="home-btn-current-event" style="display:none">
+          <button class="home-ce-btn" id="home-btn-current-event" style="visibility:hidden">
             <i data-lucide="party-popper"></i> <span id="home-ce-label"></span>
           </button>
-          <button id="tl-btn-new-template" class="tl-btn-new" title="Créer un nouveau template">+ Template</button>
         </div>
 
         <div class="folders-page-columns">
@@ -196,16 +195,16 @@
           <div id="tl-empty-state" class="tl-empty-state">
             <div class="tl-empty-actions">
               <button id="tl-empty-btn-folders" class="tl-empty-btn tl-empty-btn--folders"><i data-lucide="folder"></i> Dossiers</button>
-              <button id="tl-empty-btn-folder" class="tl-empty-btn tl-empty-btn--folder">+ Nouveau dossier</button>
-              <button id="tl-empty-btn-new" class="tl-empty-btn tl-empty-btn--tierlist">+ Nouveau template</button>
+              <button id="tl-empty-btn-folder" class="tl-empty-btn tl-empty-btn--folder">+ Dossier</button>
+              <button id="tl-empty-btn-new" class="tl-empty-btn tl-empty-btn--tierlist">+ Template</button>
             </div>
           </div>
 
           <div id="tl-folder-empty-state" class="tl-empty-state hidden">
             <div class="tl-empty-actions">
               <button id="tl-folder-empty-btn-folders" class="tl-empty-btn tl-empty-btn--folders"><i data-lucide="folder"></i> Dossiers</button>
-              <button id="tl-folder-empty-btn-folder" class="tl-empty-btn tl-empty-btn--folder">+ Nouveau dossier</button>
-              <button id="tl-folder-empty-btn-template" class="tl-empty-btn tl-empty-btn--tierlist">+ Nouveau template</button>
+              <button id="tl-folder-empty-btn-folder" class="tl-empty-btn tl-empty-btn--folder">+ Dossier</button>
+              <button id="tl-folder-empty-btn-template" class="tl-empty-btn tl-empty-btn--tierlist">+ Template</button>
             </div>
           </div>
 
@@ -1080,6 +1079,6 @@
     firebase.initializeApp(firebaseConfig);
     window._db = firebase.database();
   </script>
-  <script src="app.js?v=556"></script>
+  <script src="app.js?v=561"></script>
 </body>
 </html>

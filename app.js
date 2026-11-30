@@ -1119,17 +1119,9 @@ function setCurrentEventFolder(id) {
 
 let _pendingCurrentEventFolderId = null;
 
+// Définir / retirer la soirée en cours : immédiat, sans confirmation (demandé 2026-11-30).
 function confirmSetCurrentEventFolder(id) {
-  // Retirer la soirée en cours ne nécessite pas de confirmation, seulement la définir
-  if (state.currentEventFolderId === id) {
-    setCurrentEventFolder(id);
-    return;
-  }
-  _pendingCurrentEventFolderId = id;
-  const folder = findFolderById(state.folders, id);
-  const msg = document.getElementById('modal-current-event-msg');
-  if (msg) msg.textContent = folder ? `Définir "${folder.name}" comme soirée en cours ?` : 'Définir ce dossier comme soirée en cours ?';
-  document.getElementById('modal-confirm-current-event').classList.remove('hidden');
+  setCurrentEventFolder(id);
 }
 
 function setCurrentEventTierlist(id) {
@@ -1152,16 +1144,8 @@ function confirmSetCurrentEventTierlist(id) {
   const tlRaw = (tlState.tierlists || []).find(t => t.id === id);
   const root = tlRaw && typeof _tlGroupRoot === 'function' ? _tlGroupRoot(tlRaw) : tlRaw;
   const targetId = root ? root.id : id;
-
-  // Retirer la soirée en cours ne nécessite pas de confirmation, seulement la définir
-  if (state.currentEventTierlistId === targetId) {
-    setCurrentEventTierlist(targetId);
-    return;
-  }
-  _pendingCurrentEventTierlistId = targetId;
-  const msg = document.getElementById('modal-current-event-msg');
-  if (msg) msg.textContent = root ? `Définir "${root.name}" comme soirée en cours ?` : 'Définir cette liste comme soirée en cours ?';
-  document.getElementById('modal-confirm-current-event').classList.remove('hidden');
+  // Définir / retirer : immédiat, sans confirmation (demandé 2026-11-30).
+  setCurrentEventTierlist(targetId);
 }
 
 function defaultSubtheme(name, withGrid = false) {
@@ -2481,11 +2465,38 @@ function renderGridsBreadcrumb() {
 // Dossiers et bingos archivés (cf archiveFolder) : toujours affichés, en grisé (classe is-archived) —
 // plus de réglage Afficher/Masquer archives (supprimé 2026-11-30).
 
-// ── Bouton Chemin (mode normal) : arborescence pliable/dépliable des dossiers, même comportement
-// que le bouton Chemin de la partie Tier List (voir _tlRenderPathMenuRows/_tlGoToFolder). Les
-// dossiers bingo sont imbriqués (folder.folders), pas une liste plate avec parentId comme tlState.
+// Fil d'Ariane en haut des menus de choix de dossier (Chemin Bingo / Tier List, Dossier cible des
+// presets, Emplacement des fenêtres) : même rendu que le cadre Dossiers ("Racine \ A \ B", le dernier
+// = dossier ouvert dans le menu). Clic sur un élément précédent : onNavigate(id), null = Racine.
+// stopPropagation : le menu est redessiné, le clic ne doit pas atteindre le document (fermeture).
+function _menuBreadcrumbEl(path, onNavigate) {
+  const el = document.createElement('div');
+  el.className = 'fp-icons-breadcrumb menu-breadcrumb';
+  const addCrumb = (label, id, isLast) => {
+    const c = document.createElement('span');
+    c.className = 'fp-icons-crumb' + (isLast ? ' current' : '');
+    c.textContent = label;
+    c.addEventListener('click', ev => { ev.stopPropagation(); if (!isLast) onNavigate(id); });
+    el.appendChild(c);
+  };
+  addCrumb('Racine', null, path.length === 0);
+  path.forEach((f, i) => {
+    const sep = document.createElement('span');
+    sep.className = 'fp-icons-crumb-sep';
+    sep.textContent = '\\';
+    el.appendChild(sep);
+    addCrumb(f.name, f.id, i === path.length - 1);
+  });
+  return el;
+}
+
+// ── Bouton Chemin (mode normal) : même navigation que le cadre Dossiers (demandé 2026-11-30) — fil
+// d'Ariane "Racine \ …" en haut, seul le contenu du dossier ouvert (_pathMenuNavId) est listé. Clic sur
+// un dossier : l'ouvre dans le menu ET l'affiche sur la page ; clic sur un bingo : l'affiche (le menu
+// reste ouvert). Les dossiers bingo sont imbriqués (folder.folders), pas une liste plate avec parentId.
+let _pathMenuNavId = null;
 function _renderPathMenuRows(menu, rootFolders, resetPathExpansion) {
-  menu.querySelectorAll('.tl-path-menu-row').forEach(el => el.remove());
+  menu.querySelectorAll('.tl-path-menu-row, .menu-breadcrumb').forEach(el => el.remove());
   const sortMode = _ensurePathMenuSortBtn(menu, 'bingoPathSortMode', () => _renderPathMenuRows(menu, state.folders));
   // Rangée du haut : bouton de tri seul (créée une seule fois ; le bouton Afficher/Masquer archives a été supprimé).
   let topRow = menu.querySelector('.path-menu-top-row');
@@ -2531,34 +2542,35 @@ function _renderPathMenuRows(menu, rootFolders, resetPathExpansion) {
     topRow.after(block);
   }
 
-  const currentPathIds = _localActiveFolderId
-    ? getFolderPath(rootFolders, _localActiveFolderId).map(f => f.id)
-    : [];
+  // À chaque ouverture (resetPathExpansion) : le menu s'ouvre sur le dossier actuel — le dossier
+  // affiché s'il s'agit d'un dossier conteneur, sinon le dossier qui contient le bingo affiché.
+  if (resetPathExpansion) {
+    const shown = _localActiveFolderId ? findFolderById(rootFolders, _localActiveFolderId) : null;
+    if (!shown) _pathMenuNavId = null;
+    else if (!_isFolderBingo(shown)) _pathMenuNavId = shown.id;
+    else { const p = getFolderPath(rootFolders, shown.id); _pathMenuNavId = p.length > 1 ? p[p.length - 2].id : null; }
+  }
+  const navFolder = _pathMenuNavId ? findFolderById(rootFolders, _pathMenuNavId) : null;
+  if (!navFolder) _pathMenuNavId = null;
 
-  // À chaque (ré)ouverture du dropdown (pas lors des re-rendus internes causés par un clic sur une
-  // flèche), le chemin actif redémarre toujours déplié, même s'il avait été replié manuellement lors
-  // d'une ouverture précédente — le repli manuel ne "tient" que pendant que le menu reste ouvert.
-  if (resetPathExpansion) currentPathIds.forEach(id => sessionStorage.removeItem('bingo_folder_open_' + id));
+  // Ouvrir un dossier : dans le menu ET sur la page. Racine (null) : seulement dans le menu.
+  const openFolder = id => {
+    _pathMenuNavId = id;
+    if (id && _localActiveFolderId !== id) switchFolder(id);
+    _renderPathMenuRows(menu, rootFolders);
+  };
 
-  const buildRow = (folder, depth) => {
-    const children = _sortFoldersList(folder.folders || [], sortMode);
-    const hasChildren = children.length > 0;
-    const key = 'bingo_folder_open_' + folder.id;
-    const isOnCurrentPath = currentPathIds.includes(folder.id);
-    // Déplié par défaut sur le chemin actif, mais seulement tant que l'utilisateur n'a pas explicitement
-    // replié/déplié ce dossier lui-même (sessionStorage prend le dessus dès qu'il existe).
-    const stored = sessionStorage.getItem(key);
-    const isOpen = stored !== null ? stored === '1' : isOnCurrentPath;
+  const crumb = _menuBreadcrumbEl(navFolder ? getFolderPath(rootFolders, navFolder.id) : [], openFolder);
+  (menu.querySelector('.path-menu-recent-block') || topRow).after(crumb);
 
+  const buildRow = folder => {
+    const isBingo = _isFolderBingo(folder);
     const row = document.createElement('div');
-    row.className = 'tl-path-menu-row' + (isOnCurrentPath ? ' active' : '') + (folder.archived ? ' is-archived' : '');
-    row.style.paddingLeft = (8 + depth * 14) + 'px';
+    row.className = 'tl-path-menu-row' + (folder.id === _localActiveFolderId ? ' active' : '') + (folder.archived ? ' is-archived' : '');
 
-    // Plus de chevron : l'icône passe en folder-open quand le dossier est déplié.
     const icon = document.createElement('span');
     icon.className = 'tl-path-menu-icon';
-    icon.innerHTML = _isFolderBingo(folder) ? '<i data-lucide="grid-3x3"></i>'
-      : `<i data-lucide="${hasChildren && isOpen ? 'folder-open' : 'folder'}"></i>`;
+    icon.innerHTML = isBingo ? '<i data-lucide="grid-3x3"></i>' : '<i data-lucide="folder"></i>';
     row.appendChild(icon);
 
     const name = document.createElement('span');
@@ -2566,14 +2578,10 @@ function _renderPathMenuRows(menu, rootFolders, resetPathExpansion) {
     name.textContent = folder.name;
     row.appendChild(name);
 
-    // Cliquer sur la ligne affiche la page ET (dé)plie ce dossier, sans fermer le menu — seul un
-    // clic à l'extérieur du menu le referme (cf listener document plus bas).
+    // Seul un clic à l'extérieur du menu le referme (cf listener document plus bas).
     row.addEventListener('click', () => {
-      if (_localActiveFolderId !== folder.id) switchFolder(folder.id);
-      if (hasChildren) {
-        sessionStorage.setItem(key, isOpen ? '0' : '1');
-        _renderPathMenuRows(menu, rootFolders);
-      }
+      if (isBingo) { if (_localActiveFolderId !== folder.id) switchFolder(folder.id); }
+      else openFolder(folder.id);
     });
     // Clic droit : menu d'options de ce dossier (même menu que la page Dossiers), ouvert par-dessus le
     // menu Chemin qui reste ouvert (cf sous-menu dans _tlMakeCtxMenu).
@@ -2583,17 +2591,16 @@ function _renderPathMenuRows(menu, rootFolders, resetPathExpansion) {
     });
 
     menu.appendChild(row);
-    if (hasChildren && isOpen) children.forEach(f => buildRow(f, depth + 1));
   };
 
-  const roots = _sortFoldersList(rootFolders || [], sortMode);
-  roots.forEach(f => buildRow(f, 0));
+  const items = _sortFoldersList((navFolder ? navFolder.folders : rootFolders) || [], sortMode);
+  items.forEach(buildRow);
 
-  if (roots.length === 0) {
+  if (items.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'tl-path-menu-row';
     empty.style.cssText = 'opacity:0.6;cursor:default;';
-    empty.textContent = 'Aucun dossier';
+    empty.textContent = 'Aucun dossier ici';
     menu.appendChild(empty);
   }
   if (window.lucide) lucide.createIcons({ root: menu });
@@ -2976,17 +2983,15 @@ function openFoldersPage(tab) {
 // Stub de compat : ancien nom encore appelé depuis un call site historique.
 function openTlSidebar() { openFoldersPage('tierlist'); }
 
-// "+ Bingo" : même mécanisme que "Nouveau Bingo" sur l'ancienne page d'accueil (_homeNewGridAfterFolder) —
-// la modal "Nouveau dossier" affiche en plus sa section grille, dossier + première grille créés en
-// une seule action. Emplacement prérempli = chemin affiché dans la colonne Dossiers Bingo ; après
-// création, on part sur la page Bingo, sur le nouveau bingo (cf confirmNewTheme).
-document.getElementById('btn-new-bingo-folder').addEventListener('click', () => {
+// "+ Bingo" (petit bouton du cadre Dossiers Bingo) : même mécanisme que "Nouveau Bingo" sur l'ancienne
+// page d'accueil (_homeNewGridAfterFolder) — la modal "Nouveau dossier" affiche en plus sa section
+// grille, dossier + première grille créés en une seule action. Emplacement prérempli = chemin affiché
+// dans la colonne Dossiers Bingo ; après création, on part sur la page Bingo, sur le nouveau bingo
+// (cf confirmNewTheme). Le "+ Template" du cadre Dossiers Tier List est câblé plus bas (tlOpenNewTemplateModal).
+document.getElementById('btn-new-bingo-folder-small').addEventListener('click', () => {
   _homeNewGridAfterFolder = true;
   openNewThemeModal(_foldersNavFolderId || null, true);
 });
-// Petits "+ Bingo" / "+ Template" des cadres Dossiers : mêmes actions que les gros boutons du haut.
-document.getElementById('btn-new-bingo-folder-small').addEventListener('click', () => document.getElementById('btn-new-bingo-folder').click());
-document.getElementById('tl-btn-new-template-small').addEventListener('click', () => document.getElementById('tl-btn-new-template').click());
 
 // Corbeille : un bouton par colonne, câblé directement (plus de bouton Archives).
 document.getElementById('folders-page-btn-trash-bingo').addEventListener('click', openTrashUnified);
@@ -3624,7 +3629,7 @@ function renderGrid(skipSizeRecalc = false) {
   const g = activeGrid();
 
   // Un dossier conteneur (jamais de grilles) n'a besoin d'aucun contrôle de gestion des
-  // grilles/cases — seuls Chemin et Stats restent pertinents (cf .folder-mode en CSS).
+  // grilles/cases — seul Chemin reste affiché (Stats via le menu du dossier, cf .folder-mode en CSS).
   document.getElementById('page-bingo')?.classList.toggle('folder-mode', !!s && !_isFolderBingo(s));
   // Le panneau Création reste dans la page en mode dossier (pour mesurer la largeur des boutons, cf
   // _fitBingoLeftColButtons) : il doit donc y être fermé (ex. bingo supprimé → dossier conteneur affiché).
@@ -3693,7 +3698,7 @@ function renderGrid(skipSizeRecalc = false) {
     gridWrapper.style.justifyContent = 'center';
     gridWrapper.style.alignItems = 'center';
     gridWrapper.style.paddingTop = '80px';
-    gridWrapper.style.gap = '16px';
+    gridWrapper.style.gap = 'var(--plus-gap)';
     // Le dossier actif a déjà son type figé (cf createFolder) : un dossier conteneur ne propose
     // jamais "+ Nouvelle grille" (il ne peut pas en contenir), un Bingo ne propose jamais
     // "+ Nouveau dossier" (il ne peut pas contenir de sous-dossier) — jamais les deux à la fois.
@@ -3704,6 +3709,16 @@ function renderGrid(skipSizeRecalc = false) {
       btn.addEventListener('click', openNewGridModal);
       gridWrapper.appendChild(btn);
     } else {
+      // Dossier conteneur : boutons centrés à l'écran, sans cadre (cf .folder-mode en CSS) — pas de
+      // décalage haut. Gros bouton Dossiers (comme la Tier List) avant + Dossier / + Bingo.
+      gridWrapper.style.paddingTop = '';
+      const btnFolders = document.createElement('button');
+      btnFolders.className = 'tl-empty-btn tl-empty-btn--folders';
+      btnFolders.innerHTML = '<i data-lucide="folder"></i> Dossiers';
+      btnFolders.addEventListener('click', () => openFoldersPage('bingo'));
+      gridWrapper.appendChild(btnFolders);
+      if (window.lucide) lucide.createIcons({ root: btnFolders });
+
       const btnFolder = document.createElement('button');
       btnFolder.className = 'btn-empty-state btn-empty-state-blue';
       btnFolder.textContent = '+ Dossier';
@@ -4208,54 +4223,50 @@ function _setupFolderTreeDropdown(selectEl, btnEl, rootFolders, rootLabel, stora
     selectEl.dispatchEvent(new Event('change'));
   }
 
-  function renderFolderRow(f, depth) {
-    const wrapper = document.createElement('div');
-    const children = (f.folders || []).filter(sf => !(excludeFn && excludeFn(sf))); // archivés toujours proposés (choix utilisateur)
-    const hasChildren = children.length > 0;
+  // Navigation comme le cadre Dossiers (2026-11-30) : fil d'Ariane "Racine \ …" en haut, seuls les
+  // sous-dossiers du dossier ouvert (navId) sont listés ; clic = l'ouvrir ; "Choisir ce dossier" (en
+  // bas) valide le dossier ouvert. Les dossiers exclus (excludeFn : bingos, dossier déplacé…) ne sont
+  // jamais listés ni ouvrables ; les archivés restent proposés (choix utilisateur).
+  let navId = null;
+  const isExcluded = f => !!(excludeFn && excludeFn(f));
+  function renderPanel(panel) {
+    panel.innerHTML = '';
+    const navFolder = navId ? findFolderById(rootFolders, navId) : null;
+    if (!navFolder || isExcluded(navFolder)) navId = null;
+    const nav = navId ? navFolder : null;
 
-    const row = document.createElement('div');
-    row.className = 'fp-folder-row' + (selectEl.value === f.id ? ' active' : '');
-    row.style.paddingLeft = (8 + depth * 14) + 'px';
+    panel.appendChild(_menuBreadcrumbEl(nav ? getFolderPath(rootFolders, nav.id) : [], id => { navId = id; renderPanel(panel); }));
 
-    const collapseKey = storageKey + '_' + f.id;
-    let collapsed = sessionStorage.getItem(collapseKey) !== '0';
+    const list = ((nav ? nav.folders : rootFolders) || []).filter(f => !isExcluded(f));
+    list.forEach(f => {
+      const row = document.createElement('div');
+      row.className = 'fp-folder-row';
+      const icon = document.createElement('span');
+      icon.className = 'fp-folder-icon';
+      icon.innerHTML = '<i data-lucide="folder-closed"></i>';
+      const name = document.createElement('span');
+      name.className = 'fp-folder-name';
+      name.textContent = f.name;
+      row.appendChild(icon);
+      row.appendChild(name);
+      row.addEventListener('click', e => { e.stopPropagation(); navId = f.id; renderPanel(panel); });
+      panel.appendChild(row);
+    });
+    if (list.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'fp-empty folder-tree-dropdown-empty';
+      empty.textContent = 'Aucun sous-dossier';
+      panel.appendChild(empty);
+    }
 
-    const arrow = document.createElement('span');
-    arrow.className = 'fp-folder-arrow' + (collapsed ? ' collapsed' : '');
-    arrow.innerHTML = '<i data-lucide="chevron-down"></i>';
-    if (!hasChildren) arrow.style.visibility = 'hidden';
+    const choose = document.createElement('button');
+    choose.type = 'button';
+    choose.className = 'folder-tree-dropdown-choose';
+    choose.textContent = 'Choisir ce dossier';
+    choose.addEventListener('click', e => { e.stopPropagation(); selectFolder(navId); });
+    panel.appendChild(choose);
 
-    const icon = document.createElement('span');
-    icon.className = 'fp-folder-icon';
-    icon.innerHTML = (hasChildren && !collapsed) ? '<i data-lucide="folder-open"></i>' : '<i data-lucide="folder-closed"></i>';
-
-    const name = document.createElement('span');
-    name.className = 'fp-folder-name';
-    name.textContent = f.name;
-
-    row.appendChild(arrow);
-    row.appendChild(icon);
-    row.appendChild(name);
-
-    const childrenEl = document.createElement('div');
-    childrenEl.className = 'fp-children' + (collapsed ? ' collapsed' : '');
-    children.forEach(sf => childrenEl.appendChild(renderFolderRow(sf, depth + 1)));
-
-    const toggleCollapse = e => {
-      e.stopPropagation();
-      collapsed = !collapsed;
-      sessionStorage.setItem(collapseKey, collapsed ? '1' : '0');
-      arrow.classList.toggle('collapsed', collapsed);
-      childrenEl.classList.toggle('collapsed', collapsed);
-      icon.innerHTML = (hasChildren && !collapsed) ? '<i data-lucide="folder-open"></i>' : '<i data-lucide="folder-closed"></i>';
-      if (window.lucide) lucide.createIcons({ root: icon });
-    };
-    arrow.addEventListener('click', toggleCollapse);
-    row.addEventListener('click', e => { e.stopPropagation(); selectFolder(f.id); });
-
-    wrapper.appendChild(row);
-    wrapper.appendChild(childrenEl);
-    return wrapper;
+    if (window.lucide) lucide.createIcons({ root: panel });
   }
 
   btnEl.onclick = e => {
@@ -4263,14 +4274,12 @@ function _setupFolderTreeDropdown(selectEl, btnEl, rootFolders, rootLabel, stora
     if (_folderTreeDropdownPanel) { _closeFolderTreeDropdown(); return; }
     const panel = document.createElement('div');
     panel.className = 'folder-tree-dropdown-panel';
+    // Clics dans le panneau (fil d'Ariane, zones vides) : ne ferment jamais le menu.
+    panel.addEventListener('click', ev => ev.stopPropagation());
 
-    const rootRow = document.createElement('div');
-    rootRow.className = 'folder-tree-dropdown-root' + (!selectEl.value ? ' selected' : '');
-    rootRow.innerHTML = '<i data-lucide="house"></i> ' + rootLabel;
-    rootRow.addEventListener('click', e2 => { e2.stopPropagation(); selectFolder(''); });
-    panel.appendChild(rootRow);
-
-    rootFolders.filter(f => !(excludeFn && excludeFn(f))).forEach(f => panel.appendChild(renderFolderRow(f, 0)));
+    // À l'ouverture : le dossier déjà choisi (Racine si aucun).
+    navId = selectEl.value || null;
+    renderPanel(panel);
 
     document.body.appendChild(panel);
     const rect = btnEl.getBoundingClientRect();
@@ -4683,31 +4692,34 @@ function _setElementPresetsTarget(id) {
 const _elementPresetTargetMenu = document.getElementById('element-preset-target-menu');
 const _elementPresetTargetBtn = document.getElementById('element-preset-target-btn');
 
+// Navigation comme le cadre Dossiers (2026-11-30) : fil d'Ariane "Racine \ …" en haut, seul le contenu
+// du dossier ouvert (_presetTargetNavId) est listé ; clic dossier = l'ouvrir, clic bingo = le choisir.
+let _presetTargetNavId = null;
 function _renderElementPresetTargetMenuRows(menu, resetPathExpansion) {
-  menu.querySelectorAll('.tl-path-menu-row').forEach(el => el.remove());
+  menu.querySelectorAll('.tl-path-menu-row, .menu-breadcrumb').forEach(el => el.remove());
   const sortMode = _ensurePathMenuSortBtn(menu, 'elementPresetTargetSortMode', () => _renderElementPresetTargetMenuRows(menu));
   const sortList = list => _sortFoldersList(list, sortMode);
 
+  const tree = _buildElementPresetTargetTree(state.folders);
   const targetId = _elementPresetsTargetId();
-  const currentPathIds = targetId ? getFolderPath(state.folders, targetId).map(f => f.id) : [];
-  if (resetPathExpansion) currentPathIds.forEach(id => sessionStorage.removeItem('presetTarget_folder_open_' + id));
+  // À l'ouverture : le dossier qui contient le bingo cible déjà choisi (Racine sinon).
+  if (resetPathExpansion) {
+    const p = targetId ? getFolderPath(tree, targetId) : [];
+    _presetTargetNavId = p.length > 1 ? p[p.length - 2].id : null;
+  }
+  const navFolder = _presetTargetNavId ? findFolderById(tree, _presetTargetNavId) : null;
+  if (!navFolder) _presetTargetNavId = null;
 
-  const buildRow = (folder, depth) => {
-    const children = sortList(folder.folders || []);
-    const hasChildren = children.length > 0;
-    const key = 'presetTarget_folder_open_' + folder.id;
-    const isOnCurrentPath = currentPathIds.includes(folder.id);
-    const stored = sessionStorage.getItem(key);
-    const isOpen = stored !== null ? stored === '1' : isOnCurrentPath;
+  const openFolder = id => { _presetTargetNavId = id; _renderElementPresetTargetMenuRows(menu); };
+  menu.querySelector('.path-menu-sort').after(_menuBreadcrumbEl(navFolder ? getFolderPath(tree, navFolder.id) : [], openFolder));
 
+  const buildRow = folder => {
     const row = document.createElement('div');
-    row.className = 'tl-path-menu-row' + (isOnCurrentPath ? ' active' : '');
-    row.style.paddingLeft = (8 + depth * 14) + 'px';
+    row.className = 'tl-path-menu-row' + (folder.id === targetId ? ' active' : '');
 
     const icon = document.createElement('span');
     icon.className = 'tl-path-menu-icon';
-    icon.innerHTML = folder.isBingo ? '<i data-lucide="grid-3x3"></i>'
-      : `<i data-lucide="${hasChildren && isOpen ? 'folder-open' : 'folder'}"></i>`;
+    icon.innerHTML = folder.isBingo ? '<i data-lucide="grid-3x3"></i>' : '<i data-lucide="folder"></i>';
     row.appendChild(icon);
 
     const name = document.createElement('span');
@@ -4716,19 +4728,17 @@ function _renderElementPresetTargetMenuRows(menu, resetPathExpansion) {
     row.appendChild(name);
 
     row.addEventListener('click', () => {
-      if (folder.isBingo) _setElementPresetsTarget(folder.id);
-      if (hasChildren) sessionStorage.setItem(key, isOpen ? '0' : '1');
-      _renderElementPresetTargetMenuRows(menu);
+      if (folder.isBingo) { _setElementPresetsTarget(folder.id); _renderElementPresetTargetMenuRows(menu); }
+      else openFolder(folder.id);
     });
 
     menu.appendChild(row);
-    if (hasChildren && isOpen) children.forEach(f => buildRow(f, depth + 1));
   };
 
-  const roots = sortList(_buildElementPresetTargetTree(state.folders));
-  roots.forEach(f => buildRow(f, 0));
+  const items = sortList((navFolder ? navFolder.folders : tree) || []);
+  items.forEach(buildRow);
 
-  if (roots.length === 0) {
+  if (items.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'tl-path-menu-row';
     empty.style.cssText = 'opacity:0.6;cursor:default;';
@@ -8225,7 +8235,6 @@ function _tlAutoArchiveFolders() {
 }
 
 // ── DOM refs ──────────────────────────────────────────────────────────────────
-const tlBtnNewTemplate    = document.getElementById('tl-btn-new-template');
 const tlModalNewFolderSelect = document.getElementById('tl-modal-new-folder-select');
 const tlList              = document.getElementById('tl-list');
 const tlEmptyState        = document.getElementById('tl-empty-state');
@@ -8458,6 +8467,9 @@ function tlRender(skipHeightRecalc = false) {
   // affiché même sans tierlist/template actif dans le dossier courant — seule la zone éditeur
   // (titre, tiers, cadre Options Liste…) dépend d'une tierlist active.
   tlControlPanel.classList.remove('hidden');
+  // Aucune liste affichée (dossier vide ou racine) : ni panneau de contrôle ni cadre, boutons
+  // Dossiers / + Dossier / + Template centrés à l'écran (cf .tl-empty-mode en CSS).
+  document.getElementById('page-tierlist').classList.toggle('tl-empty-mode', !tl || !!tl.archived);
   // Diaporama : propre à UNE liste — changer de liste, passer sur un template ou n'avoir plus
   // de liste affichée (comparaison comprise) le quitte.
   if (_tlSlideshowTlId && (!tl || tl.archived || tl.isTemplate || tl.id !== _tlSlideshowTlId)) _tlResetSlideshowState();
@@ -8545,7 +8557,10 @@ function _tlActiveGroupContext() {
 // sélection unique — cliquer une bulle ouvre directement cette tierlist (pas de multi-affichage
 // comme pour les grilles bingo, une tier list ne s'affiche jamais qu'une à la fois).
 function tlRenderGroupPanel(tl) {
-  const { folderId, templatesHere, root } = _tlActiveGroupContext();
+  const { folderId, templatesHere, root: ctxRoot } = _tlActiveGroupContext();
+  // Rien d'affiché (dossier ouvert depuis le menu Chemin sans template) : ni template dans le chemin
+  // ni bouton Liste, même si le dossier contient des templates.
+  const root = tl ? ctxRoot : null;
   // Le chemin affiche les dossiers puis le nom du template sélectionné (plus de bouton "Template"
   // séparé : le menu Chemin liste déjà les templates sous chaque dossier).
   const folderPath = (_tlFolderPath(folderId) || 'Racine') + (root ? ' \\ ' + root.name : '');
@@ -12694,11 +12709,12 @@ function _tlAddDropdownSwitchItem(menu, member, isActive, closeMenu, displayName
 // async : le template ciblé n'a peut-être encore que son entrée d'index légère (sans tiers/unplaced/
 // images) tant que _tlEnsureGroupLoaded n'a pas chargé son groupe — sans cet await, tlRender() pouvait
 // tomber sur un objet incomplet et afficher un écran vide (cf. tlSwitch, même garde).
-async function _tlGoToFolder(folderId) {
+// openTemplate=false (menu Chemin) : affiche le dossier lui-même, sans ouvrir d'office un de ses templates.
+async function _tlGoToFolder(folderId, openTemplate = true) {
   _tlExpandFolderAncestors(folderId);
   _tlLocalActiveFolderId = folderId;
   const templatesHere = tlState.tierlists.filter(t => t.isTemplate && !t.archived && (t.folderId || null) === (folderId || null));
-  const mostRecent = templatesHere[templatesHere.length - 1] || null;
+  const mostRecent = openTemplate ? (templatesHere[templatesHere.length - 1] || null) : null;
   _tlLocalActiveTierlistId = mostRecent ? mostRecent.id : null;
   _tlLocalNoSelection = !mostRecent;
   saveUserPrefs({ tlActiveFolderId: folderId, tlActiveTierlistId: _tlLocalActiveTierlistId, tlNoSelection: _tlLocalNoSelection });
@@ -12706,13 +12722,14 @@ async function _tlGoToFolder(folderId) {
   tlRender();
 }
 
-// ── Dropdown Chemin : arborescence des dossiers ──────────────────────────────────
-// Dessine les lignes de dossiers dans le menu Chemin (pliable/depliable comme le drawer Dossiers,
-// meme sessionStorage tl_folder_open_<id> - un dossier ouvert dans l'un reste ouvert dans l'autre).
-// Lignes construites a la main plutot qu'avec addItem, qui ne gere qu'une ligne plate sans
-// sous-comportement cliquable.
+// ── Dropdown Chemin : même navigation que le cadre Dossiers (demandé 2026-11-30) ─────────────────
+// Fil d'Ariane "Racine \ …" en haut, seul le contenu du dossier ouvert (_tlPathMenuNavId) est listé :
+// ses sous-dossiers puis ses templates. Clic sur un dossier : l'ouvre dans le menu ET l'affiche sur la
+// page (sans ouvrir d'office un template) ; clic sur un template : sous-menu de choix (template, liste,
+// nouvelle liste). Lignes construites à la main plutôt qu'avec addItem (ligne plate seulement).
+let _tlPathMenuNavId = null;
 function _tlRenderPathMenuRows(menu, activeFolders, close, resetPathExpansion) {
-  menu.querySelectorAll('.tl-path-menu-row').forEach(el => el.remove());
+  menu.querySelectorAll('.tl-path-menu-row, .menu-breadcrumb').forEach(el => el.remove());
   const sortMode = _ensurePathMenuSortBtn(menu, 'tlPathSortMode', () => _tlRenderPathMenuRows(menu, activeFolders, close));
 
   // Templates à venir (comme les Bingos à venir du menu Chemin Bingo) entre le tri et les dossiers,
@@ -12755,26 +12772,31 @@ function _tlRenderPathMenuRows(menu, activeFolders, close, resetPathExpansion) {
   // Le dossier réellement affiché (celui du breadcrumb en haut) : celui de la tierlist/template actif
   // s'il y en a un, sinon _tlLocalActiveFolderId — même source que _tlActiveGroupContext(), utilisée
   // par le dropdown Template. _tlLocalActiveFolderId seul serait souvent obsolète/null ici.
-  const effectiveFolderId = _tlActiveGroupContext().folderId;
-  const currentPathIds = [];
-  let _cur = effectiveFolderId ? activeFolders.find(f => f.id === effectiveFolderId) : null;
-  while (_cur) {
-    currentPathIds.unshift(_cur.id);
-    _cur = _cur.parentId ? activeFolders.find(f => f.id === _cur.parentId) : null;
-  }
+  // À l'ouverture : le dossier qui contient ce qui est affiché (le dossier affiché lui-même, ou celui
+  // du template / de la liste affichée).
+  if (resetPathExpansion) _tlPathMenuNavId = _tlActiveGroupContext().folderId || null;
+  const navFolder = _tlPathMenuNavId ? activeFolders.find(f => f.id === _tlPathMenuNavId) : null;
+  if (!navFolder) _tlPathMenuNavId = null;
+  const navPath = [];
+  for (let cur = navFolder; cur; cur = cur.parentId ? activeFolders.find(f => f.id === cur.parentId) : null) navPath.unshift(cur);
 
-  if (resetPathExpansion) currentPathIds.forEach(id => sessionStorage.removeItem('tl_folder_open_' + id));
+  // Ouvrir un dossier : dans le menu ET sur la page. Racine (null) : seulement dans le menu.
+  const openFolder = id => {
+    _tlPathMenuNavId = id;
+    if (id) _tlGoToFolder(id, false);
+    _tlRenderPathMenuRows(menu, activeFolders, close);
+  };
+  (menu.querySelector('.path-menu-recent-block') || menu.querySelector('.path-menu-sort')).after(_menuBreadcrumbEl(navPath, openFolder));
 
   // Un dossier reste toujours un dossier (jamais confondu avec son template, même s'il n'en a qu'un) :
-  // ses templates sont listés dessous quand il est déplié.
-  const templatesOf = folderId => _sortFoldersList(tlState.tierlists.filter(t => t.isTemplate && !t.archived && t.folderId === folderId), sortMode);
+  // ses templates sont listés quand il est ouvert dans le menu.
+  const templatesOf = folderId => _sortFoldersList(tlState.tierlists.filter(t => t.isTemplate && !t.archived && (t.folderId || null) === (folderId || null)), sortMode);
   const activeTl = tlActiveTierlist();
   const activeRootId = activeTl ? _tlGroupRoot(activeTl).id : null;
 
-  const buildTemplateRow = (tpl, depth) => {
+  const buildTemplateRow = tpl => {
     const row = document.createElement('div');
     row.className = 'tl-path-menu-row' + (tpl.id === activeRootId ? ' active' : '') + (tpl.softArchived ? ' is-archived' : '');
-    row.style.paddingLeft = (8 + depth * 14) + 'px';
     const icon = document.createElement('span');
     icon.className = 'tl-path-menu-icon';
     icon.innerHTML = '<i data-lucide="scroll"></i>';
@@ -12796,25 +12818,13 @@ function _tlRenderPathMenuRows(menu, activeFolders, close, resetPathExpansion) {
     return row;
   };
 
-  const buildRow = (folder, depth) => {
-    const folderTemplates = templatesOf(folder.id);
-    const hasTemplates = folderTemplates.length > 0;
-    const hasChildren = hasTemplates || activeFolders.some(f => (f.parentId || null) === folder.id);
-    const key = 'tl_folder_open_' + folder.id;
-    const isOnCurrentPath = currentPathIds.includes(folder.id);
-    // Déplié par défaut sur le chemin actif, mais seulement tant que l'utilisateur n'a pas explicitement
-    // replié/déplié ce dossier lui-même (sessionStorage prend le dessus dès qu'il existe).
-    const stored = sessionStorage.getItem(key);
-    const isOpen = stored !== null ? stored === '1' : isOnCurrentPath;
-
+  const buildRow = folder => {
     const row = document.createElement('div');
-    row.className = 'tl-path-menu-row' + (isOnCurrentPath ? ' active' : '') + (folder.softArchived ? ' is-archived' : '');
-    row.style.paddingLeft = (8 + depth * 14) + 'px';
+    row.className = 'tl-path-menu-row' + (folder.softArchived ? ' is-archived' : '');
 
-    // Plus de chevron : l'icône passe en folder-open quand le dossier est déplié.
     const icon = document.createElement('span');
     icon.className = 'tl-path-menu-icon';
-    icon.innerHTML = `<i data-lucide="${hasChildren && isOpen ? 'folder-open' : 'folder'}"></i>`;
+    icon.innerHTML = '<i data-lucide="folder"></i>';
     row.appendChild(icon);
 
     const name = document.createElement('span');
@@ -12822,45 +12832,24 @@ function _tlRenderPathMenuRows(menu, activeFolders, close, resetPathExpansion) {
     name.textContent = folder.name;
     row.appendChild(name);
 
-    // Cliquer sur la ligne affiche la page ET (dé)plie ce dossier, sans fermer le
-    // menu — stopPropagation empêche le clic d'atteindre le onDocClick de _tlMakeCtxMenu, qui
-    // fermerait sinon le menu à chaque clic (close() n'est plus appelé ici, seul un clic extérieur
-    // au menu le referme).
-    // Dossier contenant des templates : le clic ne fait que (dé)plier — c'est à l'utilisateur de choisir
-    // le template dans la liste, plutôt que d'ouvrir d'office le plus récent (_tlGoToFolder).
-    row.addEventListener('click', ev => {
-      ev.stopPropagation();
-      if (!hasTemplates) _tlGoToFolder(folder.id);
-      if (hasChildren) {
-        sessionStorage.setItem(key, isOpen ? '0' : '1');
-        _tlRenderPathMenuRows(menu, activeFolders, close);
-      }
-    });
+    // stopPropagation : sinon le clic atteindrait le onDocClick de _tlMakeCtxMenu, qui fermerait le
+    // menu (seul un clic extérieur au menu le referme).
+    row.addEventListener('click', ev => { ev.stopPropagation(); openFolder(folder.id); });
     // Clic droit : menu d'options du dossier (même menu que la page Dossiers).
     row.addEventListener('contextmenu', ev => { ev.preventDefault(); ev.stopPropagation(); tlOpenFolderManageModal(folder.id, row); });
     return row;
   };
 
-  const addFolderRows = (parentId, depth) => {
-    _sortFoldersList(activeFolders.filter(f => (f.parentId || null) === (parentId || null)), sortMode)
-      .forEach(f => {
-        menu.appendChild(buildRow(f, depth));
-        const stored = sessionStorage.getItem('tl_folder_open_' + f.id);
-        const isOpen = stored !== null ? stored === '1' : currentPathIds.includes(f.id);
-        if (isOpen) {
-          addFolderRows(f.id, depth + 1);
-          const folderTemplates = templatesOf(f.id);
-          folderTemplates.forEach(tpl => menu.appendChild(buildTemplateRow(tpl, depth + 1)));
-        }
-      });
-  };
-  addFolderRows(null, 0);
+  const subFolders = _sortFoldersList(activeFolders.filter(f => (f.parentId || null) === (_tlPathMenuNavId || null)), sortMode);
+  const templates = templatesOf(_tlPathMenuNavId);
+  subFolders.forEach(f => menu.appendChild(buildRow(f)));
+  templates.forEach(tpl => menu.appendChild(buildTemplateRow(tpl)));
 
-  if (activeFolders.length === 0) {
+  if (subFolders.length === 0 && templates.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'tl-path-menu-row';
     empty.style.cssText = 'opacity:0.6;cursor:default;';
-    empty.textContent = 'Aucun dossier';
+    empty.textContent = 'Aucun dossier ici';
     menu.appendChild(empty);
   }
   if (window.lucide) lucide.createIcons({ root: menu });
@@ -12872,6 +12861,8 @@ if (_tlBtnPathDropdown) {
     e.stopPropagation();
     const { menu, close } = _tlMakeCtxMenu(_tlBtnPathDropdown, null);
     menu.classList.add('path-menu');
+    // Clics dans le menu (fil d'Ariane, séparateurs, zones vides) : ne le ferment jamais.
+    menu.addEventListener('click', ev => ev.stopPropagation());
     const activeFolders = (tlState.folders || []).filter(f => !f.archived);
     _tlRenderPathMenuRows(menu, activeFolders, close, true);
     // Redessin après une action de son sous-menu clic droit (ex. Dupliquer), cf _tlMakeCtxMenu.
@@ -12890,8 +12881,8 @@ function _tlCursorAnchor(e) {
 _tlBtnPathDropdown?.addEventListener('contextmenu', e => {
   e.preventDefault();
   e.stopPropagation();
-  const { root, folderId } = _tlActiveGroupContext();
-  if (root) tlOpenManageModal(root.id, _tlCursorAnchor(e), 'folders');
+  const { tl, root, folderId } = _tlActiveGroupContext();
+  if (tl && root) tlOpenManageModal(root.id, _tlCursorAnchor(e), 'folders');
   else if (folderId) tlOpenFolderManageModal(folderId, _tlCursorAnchor(e));
 });
 
@@ -12964,7 +12955,7 @@ document.addEventListener('keydown', e => {
 // (_homeNewGridAfterFolder) — template + sa première liste générée en une seule action.
 // Racine par défaut (null) ; l'utilisateur choisit l'emplacement réel dans la modal.
 // Page Dossiers (gros "+ Template" et petit du cadre) : emplacement prérempli = chemin affiché.
-tlBtnNewTemplate.addEventListener('click', () => tlOpenNewTemplateModal(_tlFoldersNavFolderId || null, true));
+document.getElementById('tl-btn-new-template-small').addEventListener('click', () => tlOpenNewTemplateModal(_tlFoldersNavFolderId || null, true));
 document.getElementById('tl-empty-btn-new').addEventListener('click', () => tlOpenNewTemplateModal(_tlCurrentSelectedFolderId()));
 document.getElementById('tl-empty-btn-folder').addEventListener('click', () => tlOpenFolderModal('create', null, '', _tlCurrentSelectedFolderId()));
 
@@ -14302,7 +14293,7 @@ function _homeRenderHero() {
   if (ceTl) {
     const tl = (tlState.tierlists || []).find(t => t.id === ceTl && !t.archived);
     if (tl) {
-      btn.style.display = 'inline-flex';
+      btn.style.display = 'inline-flex'; btn.style.visibility = '';
       if (lbl) {
         // Même construction de chemin que renderCurrentEventButton() : Tier List | dossiers | nom
         const parts = ['Tier list'];
@@ -14323,7 +14314,7 @@ function _homeRenderHero() {
     if (!_tlIndexReady) {
       // Index tierlist pas encore arrivé (course avec l'index bingo, qui déclenche aussi ce rendu) :
       // ne pas retomber sur le fallback bingo prématurément — réessayer au rendu suivant.
-      btn.style.display = 'none';
+      btn.style.display = 'inline-flex'; btn.style.visibility = 'hidden'; // invisible mais garde sa place (espace du haut maintenu)
       return;
     }
   }
@@ -14331,7 +14322,7 @@ function _homeRenderHero() {
   if (ceFolder) {
     const folder = findFolderById(state.folders, ceFolder);
     if (folder) {
-      btn.style.display = 'inline-flex';
+      btn.style.display = 'inline-flex'; btn.style.visibility = '';
       if (lbl) {
         const path = getFolderPath(state.folders, ceFolder);
         lbl.textContent = 'Bingo \\ ' + path.map(f => f.name).join(' \\ ');
@@ -14339,7 +14330,7 @@ function _homeRenderHero() {
       return;
     }
   }
-  btn.style.display = 'none';
+  btn.style.display = 'inline-flex'; btn.style.visibility = 'hidden'; // invisible mais garde sa place (espace du haut maintenu)
 }
 
 document.getElementById('home-btn-current-event')?.addEventListener('click', _goToCurrentEvent);
