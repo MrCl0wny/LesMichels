@@ -1,4 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#0e0e10"/>
-  <text x="256" y="330" font-family="Georgia, 'Times New Roman', serif" font-size="260" font-weight="700" fill="#e8c547" text-anchor="middle">LM</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+  <!-- Logo LesMichels : grille de bingo 5x5 dessinant un "M", sur 3 bandes (rouge, jaune, vert). -->
+  <defs>
+    <clipPath id="lm-clip"><rect width="600" height="600" rx="28"/></clipPath>
+    <linearGradient id="lm-r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#311411"/><stop offset="1" stop-color="#190d0b"/></linearGradient>
+    <linearGradient id="lm-y" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#312810"/><stop offset="1" stop-color="#19160b"/></linearGradient>
+    <linearGradient id="lm-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#132a1b"/><stop offset="1" stop-color="#0d1711"/></linearGradient>
+  </defs>
+  <g clip-path="url(#lm-clip)">
+    <rect y="0" width="600" height="201" fill="url(#lm-r)"/>
+    <rect y="200" width="600" height="201" fill="url(#lm-y)"/>
+    <rect y="400" width="600" height="200" fill="url(#lm-g)"/>
+  </g>
+  <g fill="none" stroke="#fff" stroke-opacity="0.18" stroke-width="3">
+    <rect x="156.5" y="53.5" width="82" height="82" rx="8"/><rect x="259.5" y="53.5" width="82" height="82" rx="8"/><rect x="361.5" y="53.5" width="82" height="82" rx="8"/>
+    <rect x="259.5" y="156.5" width="82" height="82" rx="8"/>
+    <rect x="156.5" y="259.5" width="82" height="82" rx="8"/><rect x="361.5" y="259.5" width="82" height="82" rx="8"/>
+    <rect x="156.5" y="362.5" width="82" height="82" rx="8"/><rect x="259.5" y="362.5" width="82" height="82" rx="8"/><rect x="361.5" y="362.5" width="82" height="82" rx="8"/>
+    <rect x="156.5" y="465.5" width="82" height="82" rx="8"/><rect x="259.5" y="465.5" width="82" height="82" rx="8"/><rect x="361.5" y="465.5" width="82" height="82" rx="8"/>
+  </g>
+  <g fill="#2e6b47">
+    <rect x="52" y="52" width="85" height="85" rx="9"/><rect x="52" y="155" width="85" height="85" rx="9"/><rect x="52" y="258" width="85" height="85" rx="9"/><rect x="52" y="361" width="85" height="85" rx="9"/><rect x="52" y="464" width="85" height="85" rx="9"/>
+    <rect x="463" y="52" width="85" height="85" rx="9"/><rect x="463" y="155" width="85" height="85" rx="9"/><rect x="463" y="258" width="85" height="85" rx="9"/><rect x="463" y="361" width="85" height="85" rx="9"/><rect x="463" y="464" width="85" height="85" rx="9"/>
+  </g>
+  <g fill="#f08a24">
+    <rect x="155" y="155" width="85" height="85" rx="9"/><rect x="360" y="155" width="85" height="85" rx="9"/><rect x="258" y="258" width="85" height="85" rx="9"/>
+  </g>
 </svg>

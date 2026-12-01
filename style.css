@@ -131,6 +131,15 @@ body {
   transition: var(--transition);
 }
 .page-switcher:hover { background: var(--surface-2); border-color: var(--border); }
+/* Logo (grille) tout à gauche, sur la hauteur des deux lignes ("LesMichels" + nom de la page). */
+.page-switcher {
+  display: inline-grid;
+  grid-template-columns: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  justify-items: start;
+}
+.page-switcher-icon { grid-row: 1 / span 2; width: 44px; height: 44px; display: block; }
 .page-switcher .logo { cursor: pointer; }
 /* Nom de la page : même police, taille et couleur que "Les" (.logo-les). */
 .page-switcher-sub {
@@ -4792,4 +4801,10 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 button:not(.ctx-menu-item),
 button:not(.ctx-menu-item) *:not(svg):not(svg *):not(.logo-michels) {
   color: #fff !important;
+}
+
+/* ── TEST police : toute l'appli en Brygada 1918 (chargée dans index.html). Pour revenir aux polices
+   d'origine, supprimer simplement ce bloc. ── */
+*, *::before, *::after {
+  font-family: 'Brygada 1918', Georgia, serif !important;
 }
