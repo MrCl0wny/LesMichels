@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="icons/icon-192.png?v=2" />
   <link rel="apple-touch-icon" href="icons/icon-192.png?v=2" />
   <meta name="theme-color" content="#0e0e10" />
-  <link rel="stylesheet" href="style.css?v=429" />
+  <link rel="stylesheet" href="style.css?v=432" />
   <!-- Réglages d'affichage (partagés, Firebase appStyle) : dernière version connue réappliquée dès le chargement (cf _asApply, app.js). -->
   <script>try { var _asc = localStorage.getItem('lmAppStyleCss'); var _asb = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--as-baked'), 10) || 0; if (_asc && (parseInt(localStorage.getItem('lmAppStyleBase'), 10) || 0) === _asb) { var _ase = document.createElement('style'); _ase.id = 'lm-app-style'; _ase.textContent = _asc; document.head.appendChild(_ase); } } catch (e) {}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -906,7 +906,7 @@
         <!-- Réservé au compte jerome@lesmichels.local (cf isAdmin, app.js) : ouvre le panneau Réglages d'affichage. -->
         <div class="prefs-section hidden" id="prefs-section-appstyle">
           <div class="prefs-section-title">Affichage de l'application</div>
-          <button type="button" class="btn-action" id="btn-open-appstyle">Réglages d'affichage (tout le monde)</button>
+          <button type="button" class="btn-action" id="btn-open-appstyle">Réglages d'affichage</button>
         </div>
       </div>
     </div>
@@ -1059,6 +1059,6 @@
     firebase.initializeApp(firebaseConfig);
     window._db = firebase.database();
   </script>
-  <script src="app.js?v=571"></script>
+  <script src="app.js?v=574"></script>
 </body>
 </html>
