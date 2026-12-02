@@ -1,0 +1,175 @@
+/* appstyle.css — styles du panneau Réglages d'affichage (admin), chargé par appstyle.js seulement.
+   Incrémenter AS_CSS_VERSION (début de appstyle.js) à chaque modification. */
+/* ═══════════════════ Panneau Réglages d'affichage (#as-panel, réservé à jerome, cf app.js) ═══════════════════
+   Couleurs fixes (jamais de var(--…)) : le panneau doit rester lisible quels que soient les réglages. */
+#as-panel {
+  position: fixed;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  min-width: 320px;
+  min-height: 200px;
+  resize: both;
+  overflow: hidden;
+  background: #16161b;
+  border: 1px solid #555;
+  border-radius: 8px;
+  color: #ddd;
+  font-size: 13px;
+}
+#as-panel.hidden { display: none !important; }
+#as-panel .as-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 10px;
+  background: #24242c;
+  border-bottom: 1px solid #444;
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+}
+#as-panel .as-title { flex: 1; font-size: 13px; }
+#as-panel button {
+  background: #33333d;
+  border: 1px solid #555;
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+#as-panel button:hover { background: #44444f; }
+#as-panel button:disabled { opacity: 0.4; cursor: default; }
+#as-panel .as-close { background: #c62828; border-color: #e53935; width: 26px; height: 26px; padding: 0; font-size: 14px; }
+#as-panel .as-close:hover { background: #e53935; }
+#as-panel .as-danger { background: #5a1f1f; border-color: #8a3030; }
+#as-panel .as-armed { background: #b45309; border-color: #f59e0b; }
+#as-panel .as-tabs { display: flex; gap: 2px; padding: 6px 6px 0; border-bottom: 1px solid #444; }
+#as-panel .as-tabs button { border-radius: 4px 4px 0 0; border-bottom: none; }
+#as-panel .as-tabs button.as-on { background: #1d4ed8; border-color: #3b82f6; }
+#as-panel .as-bar { display: flex; align-items: center; gap: 10px; padding: 6px; border-bottom: 1px solid #333; }
+#as-panel .as-bar label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+#as-panel .as-body { flex: 1; min-height: 0; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+#as-panel input[type="text"], #as-panel select, #as-panel textarea {
+  background: #0d0d10;
+  color: #eee;
+  border: 1px solid #444;
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-size: 12px;
+  min-width: 0;
+}
+#as-panel input[type="text"]::placeholder, #as-panel textarea::placeholder { color: #6a6a78; }
+#as-panel textarea { width: 100%; min-height: 300px; flex: 1; font-family: 'Courier New', monospace !important; resize: vertical; }
+#as-panel .as-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#as-panel .as-row > input[type="text"], #as-panel .as-row > select { flex: 1; }
+#as-panel .as-hint { color: #8a8a99; font-size: 11px; }
+#as-panel .as-n { color: #8a8a99; font-size: 11px; white-space: nowrap; }
+#as-panel .as-grp { margin-top: 6px; padding-bottom: 2px; border-bottom: 1px solid #333; color: #f0b429; font-size: 12px; }
+#as-panel .as-line { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 6px; }
+#as-panel .as-check { display: flex; align-items: flex-start; gap: 6px; cursor: pointer; font-size: 12px; }
+#as-panel .as-pick { border: 1px solid #a21caf; border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+#as-panel .as-pick .as-row > span { flex: 1; }
+#as-panel .as-cand { padding: 4px 6px; border-radius: 4px; background: #202028; cursor: pointer; }
+#as-panel .as-cand:hover { background: #3b1d43; }
+#as-panel .as-cand code { color: #7dd3fc; font-family: 'Courier New', monospace !important; }
+#as-panel .as-who { color: #8a8a99; font-size: 11px; }
+#as-panel .as-rule { border: 1px solid #333; border-radius: 6px; }
+#as-panel .as-rule.as-open { border-color: #3b82f6; }
+#as-panel .as-rule-head { display: flex; align-items: center; gap: 6px; padding: 4px 6px; cursor: pointer; background: #1e1e25; border-radius: 6px; }
+#as-panel .as-rule-head:hover { background: #262630; }
+#as-panel .as-rule-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#as-panel .as-ed { display: flex; flex-direction: column; gap: 4px; padding: 6px; }
+#as-panel .as-prop { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+#as-panel .as-prop.as-set .as-pl { color: #4ade80; }
+#as-panel .as-pl { width: 150px; flex-shrink: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#as-panel .as-prop > input[type="text"] { flex: 1; min-width: 80px; }
+#as-panel .as-prop > input[type="range"] { width: 90px; flex-shrink: 0; }
+#as-panel .as-prop > select { width: 90px; flex-shrink: 0; }
+#as-panel .as-prop .color-picker-field { flex-shrink: 0; }
+#as-panel .as-prop .color-picker-field:has(.color-picker:not(.hidden)) { flex-basis: 100%; order: 10; }
+#as-panel .as-setup { display: flex; align-items: center; gap: 6px; padding: 4px 6px; background: #1e1e25; border-radius: 4px; }
+#as-panel .as-setup-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Survol d'une cible dans le panneau : éléments touchés en pointillés magenta. */
+.as-flash { outline: 2px dashed #ff00ff !important; outline-offset: 1px !important; }
+/* "Choisir dans la page" : cadre qui suit l'élément sous la souris. */
+#as-pick-box {
+  display: none;
+  position: fixed;
+  z-index: 10001;
+  pointer-events: none;
+  outline: 2px solid #ff00ff;
+  background: rgba(255, 0, 255, 0.12);
+}
+/* Panneau Réglages d'affichage : onglets Tout le CSS et Icônes. */
+#as-panel .as-tabs { flex-wrap: wrap; }
+#as-panel .as-rule-name code { color: #7dd3fc; font-family: 'Courier New', monospace !important; font-size: 12px; }
+#as-panel .as-mod { color: #4ade80; font-size: 11px; white-space: nowrap; }
+#as-panel .as-ico { width: 20px; height: 20px; flex-shrink: 0; display: inline-block; color: #ddd; }
+#as-panel .as-icon-list { display: flex; flex-direction: column; gap: 2px; max-height: 45%; overflow-y: auto; flex-shrink: 0; }
+#as-panel .as-icon-row { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-radius: 4px; }
+#as-panel .as-icon-row:hover { background: #202028; }
+#as-panel .as-icon-row.as-set .as-icon-name { color: #4ade80; }
+#as-panel .as-icon-row.as-target { outline: 1px solid #f59e0b; }
+#as-panel .as-icon-name { width: 130px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+#as-panel .as-icon-row input[type="text"] { flex: 1; min-width: 60px; }
+#as-panel .as-bad { border-color: #e53935 !important; }
+#as-panel .as-igal { display: flex; flex-wrap: wrap; gap: 3px; }
+#as-panel .as-gal-btn { padding: 4px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; }
+/* Panneau Réglages d'affichage : boutons de choix sous chaque champ (bleu = choisi, pointillés = valeur d'origine). */
+#as-panel .as-chips { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 3px; padding-left: 154px; }
+#as-panel .as-chip { padding: 1px 6px; font-size: 11px; background: #26262f; border-color: #444; }
+#as-panel .as-chip.as-on { background: #1d4ed8; border-color: #3b82f6; }
+#as-panel .as-chip.as-orig { border-style: dashed; border-color: #9a9aaa; }
+#as-panel .as-prop { padding: 2px 0; }
+/* Panneau Réglages d'affichage : inspecteur (Cliquer un élément), explications, « Montrer ». */
+#as-panel .as-big { flex: 1; padding: 8px; font-size: 13px; background: #1d4ed8; border-color: #3b82f6; }
+#as-panel .as-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+#as-panel .as-insp-title { font-size: 16px; color: #fff; margin-top: 4px; }
+#as-panel .as-where { color: #f0b429; font-size: 12px; }
+#as-panel .as-expl { background: #1f1f28; border-left: 3px solid #3b82f6; padding: 4px 8px; font-size: 12px; color: #c8c8d4; border-radius: 3px; }
+#as-panel .as-sub { color: #8a8a99; font-size: 11px; padding: 0 8px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#as-panel .as-sub code { color: #6b8fb0; font-family: 'Courier New', monospace !important; }
+#as-panel .as-src { color: #8a8a99; font-size: 11px; padding-left: 154px; }
+#as-panel .as-iprop { padding: 2px 0 4px; border-bottom: 1px solid #24242c; }
+#as-panel .as-msg { color: #f59e0b; font-size: 12px; margin-left: auto; }
+#as-panel .as-chips.as-chips-free { padding-left: 0; }
+.as-show { outline: 3px solid #ff00ff !important; outline-offset: 2px !important; animation: as-show-blink 0.45s step-end infinite !important; }
+@keyframes as-show-blink { 50% { outline-color: transparent; } }
+/* Panneau Réglages d'affichage : étiquettes GÉNÉRAL / PRÉCIS, catégories de l'onglet Réglages généraux. */
+#as-panel .as-badge { display: inline-block; flex-shrink: 0; padding: 0 5px; border-radius: 3px; font-size: 10px; letter-spacing: 0.5px; line-height: 16px; color: #fff; vertical-align: middle; }
+#as-panel .as-gen { background: #c2410c; }
+#as-panel .as-spe { background: #1d4ed8; }
+#as-panel .as-inh { background: #52525b; }
+#as-panel .as-what { color: #c8c8d4; font-size: 11px; padding: 0 8px; }
+#as-panel .as-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; padding-left: 154px; font-size: 11px; color: #f0b429; }
+#as-panel .as-gen-cat { border: 1px solid #3a2a20; border-radius: 6px; }
+#as-panel .as-gen-cat.as-open { border-color: #c2410c; }
+#as-panel .as-gen-head { padding: 6px 8px; cursor: pointer; background: #221a16; border-radius: 6px; }
+#as-panel .as-gen-head:hover { background: #2e221c; }
+#as-panel .as-gen-body { display: flex; flex-direction: column; gap: 6px; padding: 6px; }
+/* Panneau Réglages d'affichage : éditeurs visuels (une ligne = un réglage : nom, valeur actuelle, contrôles à la souris). */
+#as-panel .as-prop { display: block; padding: 5px 0; border-bottom: 1px solid #22222a; }
+#as-panel .as-prop-head { display: flex; align-items: center; gap: 6px; }
+#as-panel .as-pl { width: auto; flex: 0 1 auto; font-size: 12px; white-space: normal; overflow: visible; }
+#as-panel .as-pl code { color: #6b8fb0; font-size: 10px; font-family: 'Courier New', monospace !important; }
+#as-panel .as-cur { flex: 1; min-width: 0; color: #8a8a99; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+#as-panel .as-prop:not(.as-set) .as-clr { visibility: hidden; }
+#as-panel .as-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 4px 0 0 10px; }
+#as-panel .as-mini { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #c8c8d4; cursor: pointer; }
+#as-panel .as-mini input[type="range"] { width: 110px; }
+#as-panel .as-mini .as-n { min-width: 42px; }
+#as-panel .as-raw { width: 100%; margin-top: 4px; }
+#as-panel .as-sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; border: 1px solid #777; margin-right: 4px; vertical-align: -2px; }
+#as-panel .as-colorctl { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+#as-panel details.as-more > summary { cursor: pointer; color: #7dd3fc; font-size: 11px; padding: 2px 0; }
+#as-panel details.as-tech > summary { color: #a1a1aa; }
+#as-panel .as-break { flex-basis: 100%; height: 0; }
+#as-panel .as-sub-label { font-size: 11px; color: #f0b429; flex-basis: 100%; }
+#as-panel .as-flex1 { flex: 1; }
+#as-panel .as-side, #as-panel .as-all { display: contents; }
+#as-panel .as-prop[data-ed="box"].as-linked .as-side, #as-panel .as-prop[data-ed="box"]:not(.as-linked) .as-all { display: none; }
+#as-panel .as-bg-sec { display: none; flex-wrap: wrap; align-items: center; gap: 4px; flex-basis: 100%; }
+#as-panel .as-prop[data-mode="color"] .as-bg-color, #as-panel .as-prop[data-mode="grad"] .as-bg-grad { display: flex; }
+#as-panel .as-src, #as-panel .as-scope { padding-left: 10px; }
