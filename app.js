@@ -285,7 +285,9 @@ function setupAuth() {
       currentPseudo = user.displayName || user.email;
       modalAuth.classList.add('hidden');
       loadUserPrefs();
+      _asListen(); // réglages d'affichage partagés (appStyle), appliqués à tout le monde
     } else {
+      _asUnlisten();
       currentUser   = null;
       currentPseudo = null;
       _prefsReady            = false;
@@ -293,7 +295,6 @@ function setupAuth() {
       _selectedGridsByFolder = {};
       _mainGridByFolder = {};
       _localFavGridTitle = '';
-      _localFavGridSide = 'left';
       _favElementPresetIds = {};
       _selectedGridIds = [];
       _localShowNewBadge = true;
@@ -317,6 +318,16 @@ function setupAuth() {
 }
 
 setupAuth();
+
+// ──────────────────────────────────────────────
+// Admin de l'application = UN SEUL compte : jerome@lesmichels.local (reconnu par son UID).
+// Toute fonctionnalité « admin » est réservée à ce compte : la masquer aux autres avec isAdmin(), et
+// si elle écrit dans Firebase, réserver aussi l'écriture à ce même UID dans database.rules.json.
+// ──────────────────────────────────────────────
+const ADMIN_UID = 'DF7RxxHCcLWRU3dKFRaamEjR1so1';
+function isAdmin() {
+  return !!(currentUser && currentUser.uid === ADMIN_UID);
+}
 
 // ──────────────────────────────────────────────
 // Firebase — références
@@ -356,8 +367,6 @@ function loadUserPrefs() {
     }
     if (typeof prefs.favGridTitle === 'string') _localFavGridTitle = prefs.favGridTitle;
     _favElementPresetIds = (prefs.favElementPresets && typeof prefs.favElementPresets === 'object') ? prefs.favElementPresets : {};
-    if (prefs.favGridSide === 'left' || prefs.favGridSide === 'right') _localFavGridSide = prefs.favGridSide;
-    _applyColorTheme(prefs.colorTheme || 'gray');
     // Migration prefs anciens formats vers nouvelle structure
     if (!prefs.activeFolderId && prefs.activeThemeId) {
       _localActiveFolderId = prefs.activeThemeId;
@@ -600,11 +609,10 @@ let _mainGridByFolder = {};
 
 // Préférences "grille favorite" (= grille principale) — modal Préférences :
 // _localFavGridTitle : titre de grille mis en favori par défaut dans chaque bingo ('' = aucun).
-// _localFavGridSide  : 'left' | 'right' — position de la favorite par rapport aux autres grilles.
+// La favorite est toujours à gauche des autres grilles (imposé à tous, 2026-12-02 : plus de réglage).
 // Un choix explicite (étoile) dans un dossier prime toujours sur le titre par défaut ; retirer l'étoile
 // stocke _MAIN_GRID_NONE (et non une suppression), sinon le titre par défaut la remettrait aussitôt.
 let _localFavGridTitle = '';
-let _localFavGridSide = 'left';
 const _MAIN_GRID_NONE = '__none__';
 
 function _normalizeGridTitle(str) {
@@ -3580,16 +3588,13 @@ function _showSecondaryCellPreview(cellDiv, cellText, cell) {
   preview.classList.toggle('bingo-line', cellDiv.classList.contains('bingo-line'));
   preview.classList.remove('hidden');
 
-  // Positionné du côté de la colonne secondaire opposé à la grille favorite (à droite par défaut,
-  // à gauche si la favorite est affichée à droite), centré verticalement sur la case survolée.
+  // Positionné à droite de la colonne secondaire (la favorite est toujours à gauche), centré
+  // verticalement sur la case survolée.
   const colRect = secondaryCol.getBoundingClientRect();
   const cellRect = cellDiv.getBoundingClientRect();
   preview.style.left = (colRect.right + 16) + 'px';
   preview.style.top = '0px'; // mesuré puis recentré ci-dessous une fois la hauteur réelle connue
   const previewHeight = preview.getBoundingClientRect().height;
-  if (gridWrapper.classList.contains('grid-wrapper-main-right')) {
-    preview.style.left = Math.max(8, colRect.left - 16 - preview.getBoundingClientRect().width) + 'px';
-  }
   let top = cellRect.top + cellRect.height / 2 - previewHeight / 2;
   const viewportMargin = 8;
   top = Math.max(viewportMargin, Math.min(top, window.innerHeight - previewHeight - viewportMargin));
@@ -3619,7 +3624,7 @@ function _bingoGridRenderKey() {
     s ? _bingoStructureKey(s) : null,
     s ? getFolderPath(state.folders, s.id).map(f => [f.id, f.name, !!f.locked, !!f.archived]) : null,
     _selectedGridIds, _bingoCreationOpen, _bingoCreationAutoCheckedId,
-    s ? getMainGridId(s.id) : null, _localFavGridSide, _localShowNewBadge,
+    s ? getMainGridId(s.id) : null, _localShowNewBadge,
     prevNew ? [...prevNew].sort() : null,
   ]);
 }
@@ -3777,8 +3782,7 @@ function renderGrid(skipSizeRecalc = false) {
 
   const mainGridId = getMainGridId(s.id);
   const hasMainGrid = gridsToShow.length > 1 && !!mainGridId && gridsToShow.some(gx => gx.id === mainGridId);
-  gridWrapper.className = `grid-wrapper grid-views-${gridsToShow.length}` + (hasMainGrid ? ' grid-wrapper-has-main' : '')
-    + (hasMainGrid && _localFavGridSide === 'right' ? ' grid-wrapper-main-right' : '');
+  gridWrapper.className = `grid-wrapper grid-views-${gridsToShow.length}` + (hasMainGrid ? ' grid-wrapper-has-main' : '');
 
   const _pendingBingoEffects = [];
 
@@ -6415,26 +6419,10 @@ function _refreshPrefsModal() {
   const isPreset = [...chips].some(c => c.dataset.value === _localFavGridTitle);
   chips.forEach(c => c.classList.toggle('active', c.dataset.value === _localFavGridTitle));
   prefsFavTitleInput.value = isPreset ? '' : _localFavGridTitle;
-  modalPrefs.querySelectorAll('.prefs-side-option').forEach(b => b.classList.toggle('active', b.dataset.side === _localFavGridSide));
-  modalPrefs.querySelectorAll('.prefs-color-option').forEach(b => b.classList.toggle('active', b.dataset.colorTheme === _localColorTheme));
-}
-
-// Couleurs de l'appli (fond + cadres) : 'gray' (d'origine, par défaut) | 'blue' | 'red' | 'green'.
-// Pref utilisateur Firebase `colorTheme`, recopiée dans localStorage pour être appliquée dès le
-// chargement (script dans <head> d'index.html), avant même la connexion.
-const _COLOR_THEMES = ['gray', 'blue', 'red', 'green'];
-let _localColorTheme = 'gray';
-function _applyColorTheme(name) {
-  if (!_COLOR_THEMES.includes(name)) name = 'gray';
-  _localColorTheme = name;
-  if (name === 'gray') document.documentElement.removeAttribute('data-color-theme');
-  else document.documentElement.setAttribute('data-color-theme', name);
-  try { localStorage.setItem('lmColorTheme', name); } catch (e) {}
 }
 
 function _setFavGridPrefs(patch) {
   if ('favGridTitle' in patch) _localFavGridTitle = patch.favGridTitle;
-  if ('favGridSide' in patch) _localFavGridSide = patch.favGridSide;
   saveUserPrefs(patch);
   _refreshPrefsModal();
   if (_firebaseReady) renderGrid();
@@ -6449,6 +6437,7 @@ function _commitFavTitleInput() {
 
 function openPrefsModal() {
   _refreshPrefsModal();
+  document.getElementById('prefs-section-appstyle').classList.toggle('hidden', !isAdmin());
   modalPrefs.classList.remove('hidden');
 }
 
@@ -6459,16 +6448,6 @@ function closePrefsModal() {
 
 modalPrefs.querySelectorAll('.prefs-chip').forEach(chip => {
   chip.addEventListener('click', () => _setFavGridPrefs({ favGridTitle: chip.dataset.value }));
-});
-modalPrefs.querySelectorAll('.prefs-side-option').forEach(btn => {
-  btn.addEventListener('click', () => _setFavGridPrefs({ favGridSide: btn.dataset.side }));
-});
-modalPrefs.querySelectorAll('.prefs-color-option').forEach(btn => {
-  btn.addEventListener('click', () => {
-    _applyColorTheme(btn.dataset.colorTheme);
-    saveUserPrefs({ colorTheme: _localColorTheme });
-    _refreshPrefsModal();
-  });
 });
 prefsFavTitleInput.addEventListener('input', () => {
   // Pendant la saisie, aucune puce ne doit rester surlignée (le titre perso remplacera le preset)
@@ -14421,3 +14400,1395 @@ function _homeRenderHero() {
 
 document.getElementById('home-btn-current-event')?.addEventListener('click', _goToCurrentEvent);
 
+
+// ──────────────────────────────────────────────
+// Réglages d'affichage — fonctionnalité admin, cf isAdmin() (Profil > Préférences)
+// ──────────────────────────────────────────────
+// Panneau flottant déplaçable (#as-panel, hors de <body>), sans fond sombre, fermé UNIQUEMENT par sa croix rouge.
+// Réglages appliqués en direct à TOUS les utilisateurs. Firebase `appStyle` (écriture réservée à l'admin) :
+//   current    : { vars, rules, edits, icons, css, fonts }
+//     vars  : {'--bg': '#000'}                         variables de :root
+//     rules : {<id>: {sel, label, order, deep, props}} règles générales ajoutées (forcées, cf plus bas)
+//     edits : {<id>: {sel, media, n, props}}           modifications EN PLACE d'une règle de style.css
+//     icons : {'nom-lucide': 'NomRemplacant'}          dessin d'une icône Lucide remplacé partout
+//   setups     : {<id>: {name, savedAt, data: <même forme que current>}}
+//   autoBackup : {savedAt, data} — état sauvegardé automatiquement avant un chargement / une réinitialisation
+// Trois mécanismes :
+// - vars/rules/css/fonts → CSS généré dans <style id="lm-app-style"> (aussi recréé dès le <head> depuis
+//   localStorage `lmAppStyleCss`). Chaque sélecteur reçoit :not(#as-panel):not(#as-panel *) : le panneau
+//   n'est jamais touché, et ce :not ajoute la spécificité de 2 id qui, avec !important, passe devant tout
+//   (y compris le texte blanc des boutons, la police et la graisse imposés par style.css). Revers : une
+//   règle générale écrase aussi les états (survol, cochée…) — pour ceux-là, passer par edits.
+//   Police et graisse : style.css les impose à tous les éléments (*), donc aussi appliquées au contenu.
+// - edits → la règle de style.css elle-même est modifiée (CSSOM) : cascade et états inchangés. Règle
+//   identifiée par media + sélecteur + n-ième occurrence (id = hash, clé Firebase valide) ; valeur d'origine
+//   restaurée depuis le cssText capturé avant toute modif. Réappliqué dès l'exécution d'app.js depuis
+//   localStorage `lmAppStyleState` (page encore masquée par app-loading : pas de clignotement).
+// - icons → contenu des <svg class="lucide"> concernés remplacé (MutationObserver pour les icônes créées
+//   plus tard), original gardé pour la restauration.
+// Intégration d'un setup au CSS d'origine (faite par Claude sur demande : valeurs écrites en dur dans
+// style.css…) : style.css porte alors `--as-baked: <date en ms>` dans :root. current.base = marque du CSS sur
+// lequel les réglages ont été faits. base < marque : réglages déjà intégrés → ignorés, et le client admin les
+// efface de Firebase (on repart d'une base propre). base > marque : cette page a un vieux style.css (pas
+// rechargée depuis le déploiement) → réglages ignorés et panneau bloqué jusqu'au rechargement.
+const AS_BASE = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--as-baked'), 10) || 0;
+const AS_EXCL = ':not(#as-panel):not(#as-panel *)';
+const AS_ALWAYS_DEEP = ['font-family', 'font-weight'];
+const AS_STATE_RE = /:(hover|active|focus-visible|focus-within|focus|visited|target)(?![\w-])/g;
+const AS_PROPS = [
+  ['Texte', [
+    ['color', 'Couleur du texte', 'color'],
+    ['font-family', 'Police', 'font'],
+    ['font-size', 'Taille du texte', 'range:6:72:1:px'],
+    ['font-weight', 'Graisse (400 normal, 700 gras)', 'range:100:900:100:'],
+    ['font-style', 'Style (normal / italic)', ''],
+    ['text-transform', 'Casse (none / uppercase / lowercase)', ''],
+    ['text-decoration', 'Soulignement (underline / none)', ''],
+    ['letter-spacing', 'Espacement des lettres', 'range:-3:15:0.5:px'],
+    ['line-height', 'Hauteur de ligne', 'range:0.8:3:0.05:'],
+    ['text-align', 'Alignement (left / center / right)', ''],
+    ['white-space', 'Retour à la ligne (normal / nowrap)', ''],
+    ['text-shadow', 'Ombre du texte', ''],
+  ]],
+  ['Fond et opacité', [
+    ['background-color', 'Couleur de fond', 'color'],
+    ['background', 'Fond (dégradé, image…)', ''],
+    ['opacity', 'Opacité (0 à 1)', 'range:0:1:0.05:'],
+  ]],
+  ['Bordure', [
+    ['border-color', 'Couleur de bordure', 'color'],
+    ['border-width', 'Épaisseur de bordure', 'range:0:12:1:px'],
+    ['border-style', 'Style de bordure (solid / dashed / none)', ''],
+    ['border-radius', 'Arrondi des coins', 'range:0:50:1:px'],
+    ['outline', 'Contour (ex. 2px solid red)', ''],
+    ['box-shadow', 'Ombre / halo', ''],
+  ]],
+  ['Icônes (SVG)', [
+    ['stroke', 'Couleur du trait', 'color'],
+    ['fill', 'Remplissage', 'color'],
+    ['stroke-width', 'Épaisseur du trait', 'range:0.25:4:0.25:'],
+  ]],
+  ['Taille et espacement', [
+    ['width', 'Largeur', 'range:0:1200:1:px'],
+    ['height', 'Hauteur', 'range:0:1000:1:px'],
+    ['min-width', 'Largeur minimum', ''],
+    ['max-width', 'Largeur maximum', ''],
+    ['min-height', 'Hauteur minimum', ''],
+    ['max-height', 'Hauteur maximum', ''],
+    ['padding', 'Marge intérieure', 'range:0:60:1:px'],
+    ['margin', 'Marge extérieure', 'range:0:60:1:px'],
+    ['gap', 'Espace entre éléments', 'range:0:60:1:px'],
+  ]],
+  ['Effets', [
+    ['filter', 'Filtre (ex. brightness(1.2))', ''],
+    ['transform', 'Transformation (ex. scale(1.1))', ''],
+    ['transition', 'Transition (ex. 0.2s)', ''],
+    ['cursor', 'Curseur (pointer, default…)', ''],
+    ['content', 'Contenu (::before / ::after)', ''],
+    ['visibility', 'Visibilité (visible / hidden)', ''],
+    ['display', 'Affichage (none = cacher)', ''],
+    ['z-index', 'Plan (z-index)', ''],
+  ]],
+];
+const AS_KNOWN_PROPS = AS_PROPS.flatMap(g => g[1].map(p => p[0]));
+// Choix cliquables (valeur CSS, libellé) proposés sous le champ de chaque propriété : tout ce qui se règle
+// en choisissant parmi plusieurs options doit pouvoir se faire à la souris (demande de l'utilisateur).
+const AS_COLOR_CHOICES = [['transparent', 'Transparent'], ['currentColor', 'Comme le texte'], ['#ffffff', 'Blanc'], ['#000000', 'Noir'],
+  ['var(--accent)', 'Jaune'], ['var(--plus-blue)', 'Bleu'], ['var(--plus-green)', 'Vert'], ['var(--danger)', 'Rouge']];
+const AS_SIZE_CHOICES = [['auto', 'Automatique'], ['100%', 'Toute la place'], ['fit-content', 'Juste le contenu']];
+const AS_OVERFLOW_CHOICES = [['visible', 'Dépasse'], ['hidden', 'Coupé'], ['auto', 'Défilement si besoin'], ['scroll', 'Toujours défilement']];
+const AS_CHOICES = {
+  'color': AS_COLOR_CHOICES, 'background-color': AS_COLOR_CHOICES, 'border-color': AS_COLOR_CHOICES,
+  'outline-color': AS_COLOR_CHOICES, 'accent-color': AS_COLOR_CHOICES,
+  'stroke': [['none', 'Aucun']].concat(AS_COLOR_CHOICES), 'fill': [['none', 'Aucun']].concat(AS_COLOR_CHOICES),
+  'font-style': [['normal', 'Normal'], ['italic', 'Italique']],
+  'font-weight': [['400', 'Normal'], ['700', 'Gras']],
+  'font-variant': [['normal', 'Normal'], ['small-caps', 'Petites capitales']],
+  'text-transform': [['none', 'Normal'], ['uppercase', 'MAJUSCULES'], ['lowercase', 'minuscules'], ['capitalize', 'Première Lettre']],
+  'text-decoration': [['none', 'Aucun'], ['underline', 'Souligné'], ['line-through', 'Barré'], ['overline', 'Trait au-dessus']],
+  'text-align': [['left', 'Gauche'], ['center', 'Centré'], ['right', 'Droite'], ['justify', 'Justifié']],
+  'white-space': [['normal', 'Retour à la ligne'], ['nowrap', 'Sur une seule ligne'], ['pre-wrap', 'Garder les espaces']],
+  'text-overflow': [['clip', 'Couper'], ['ellipsis', 'Points de suspension …']],
+  'word-break': [['normal', 'Normal'], ['break-word', 'Couper les mots longs'], ['break-all', 'Couper partout']],
+  'text-shadow': [['none', 'Aucune'], ['0 1px 2px rgba(0,0,0,0.6)', 'Légère'], ['0 2px 6px rgba(0,0,0,0.9)', 'Forte'], ['0 0 8px currentColor', 'Lueur']],
+  'letter-spacing': [['normal', 'Normal'], ['1px', 'Écarté'], ['3px', 'Très écarté']],
+  'line-height': [['normal', 'Normal'], ['1', 'Serré'], ['1.5', 'Aéré'], ['2', 'Très aéré']],
+  'background': [['none', 'Aucun'], ['transparent', 'Transparent'], ['linear-gradient(180deg, #1d4ed8, #0a0e16)', 'Dégradé bleu'],
+    ['linear-gradient(180deg, #15803d, #0a110d)', 'Dégradé vert'], ['linear-gradient(135deg, #f08a24, #e8c547)', 'Dégradé orange'],
+    ['linear-gradient(180deg, rgba(255,255,255,0.08), transparent)', 'Reflet léger']],
+  'opacity': [['1', 'Opaque'], ['0.75', '75 %'], ['0.5', 'Moitié'], ['0.25', '25 %'], ['0', 'Invisible']],
+  'border': [['none', 'Aucune'], ['1px solid var(--border)', 'Fine (couleur des cadres)'], ['1px solid #ffffff', 'Fine blanche'], ['2px solid currentColor', 'Épaisse (couleur du texte)']],
+  'border-width': [['0', 'Aucune'], ['1px', 'Fine'], ['2px', 'Moyenne'], ['4px', 'Épaisse']],
+  'border-style': [['none', 'Aucune'], ['solid', 'Pleine'], ['dashed', 'Tirets'], ['dotted', 'Pointillés'], ['double', 'Double']],
+  'border-radius': [['0', 'Carré'], ['4px', 'Léger'], ['8px', 'Moyen'], ['14px', 'Fort'], ['999px', 'Pilule'], ['50%', 'Rond']],
+  'outline': [['none', 'Aucun'], ['1px solid #ffffff', 'Fin blanc'], ['2px solid #ffffff', 'Blanc'], ['2px solid var(--accent)', 'Jaune'], ['2px dashed #ffffff', 'Tirets']],
+  'outline-offset': [['0', 'Collé'], ['2px', 'Décollé'], ['-2px', 'À l\'intérieur']],
+  'box-shadow': [['none', 'Aucune'], ['0 2px 8px rgba(0,0,0,0.5)', 'Ombre légère'], ['0 6px 20px rgba(0,0,0,0.7)', 'Ombre forte'],
+    ['0 0 12px rgba(56,189,248,0.6)', 'Halo bleu'], ['0 0 12px rgba(232,197,71,0.6)', 'Halo jaune'], ['0 0 12px rgba(80,220,140,0.6)', 'Halo vert'],
+    ['inset 0 0 0 1px rgba(255,255,255,0.15)', 'Contour intérieur']],
+  'stroke-width': [['1', 'Fin'], ['2', 'Normal'], ['3', 'Épais']],
+  'stroke-linecap': [['round', 'Arrondi'], ['butt', 'Droit'], ['square', 'Carré']],
+  'stroke-linejoin': [['round', 'Arrondi'], ['miter', 'Pointu'], ['bevel', 'Biseauté']],
+  'width': AS_SIZE_CHOICES, 'height': AS_SIZE_CHOICES,
+  'min-width': [['0', 'Aucune'], ['auto', 'Automatique']], 'min-height': [['0', 'Aucune'], ['auto', 'Automatique']],
+  'max-width': [['none', 'Aucune'], ['100%', 'Toute la place']], 'max-height': [['none', 'Aucune'], ['100%', 'Toute la place']],
+  'padding': [['0', 'Aucune'], ['4px', 'Petite'], ['8px', 'Moyenne'], ['16px', 'Grande']],
+  'margin': [['0', 'Aucune'], ['auto', 'Centré'], ['4px', 'Petite'], ['8px', 'Moyenne'], ['16px', 'Grande']],
+  'gap': [['0', 'Aucun'], ['4px', 'Petit'], ['8px', 'Moyen'], ['16px', 'Grand']],
+  'filter': [['none', 'Aucun'], ['brightness(1.2)', 'Plus clair'], ['brightness(0.8)', 'Plus sombre'], ['saturate(1.5)', 'Plus saturé'],
+    ['grayscale(1)', 'Noir et blanc'], ['blur(2px)', 'Flou'], ['drop-shadow(0 2px 4px rgba(0,0,0,0.6))', 'Ombre portée']],
+  'backdrop-filter': [['none', 'Aucun'], ['blur(6px)', 'Flouter l\'arrière-plan']],
+  'transform': [['none', 'Aucune'], ['scale(1.1)', 'Agrandi'], ['scale(0.9)', 'Réduit'], ['rotate(-3deg)', 'Penché'], ['translateY(-2px)', 'Remonté']],
+  'transition': [['none', 'Aucune'], ['all 0.15s ease', 'Rapide'], ['all 0.3s ease', 'Douce'], ['all 0.6s ease', 'Lente']],
+  'animation': [['none', 'Aucune']],
+  'cursor': [['default', 'Flèche'], ['pointer', 'Main'], ['text', 'Texte'], ['move', 'Déplacer'], ['grab', 'Saisir'], ['not-allowed', 'Interdit'], ['crosshair', 'Viseur']],
+  'content': [['none', 'Aucun'], ['""', 'Vide']],
+  'visibility': [['visible', 'Visible'], ['hidden', 'Caché (garde sa place)']],
+  'display': [['none', 'Caché'], ['block', 'Bloc'], ['inline-block', 'En ligne (bloc)'], ['inline', 'En ligne'], ['flex', 'Flex'], ['inline-flex', 'Flex en ligne'], ['grid', 'Grille']],
+  'z-index': [['auto', 'Automatique'], ['1', 'Devant'], ['100', 'Très devant'], ['-1', 'Derrière']],
+  'position': [['static', 'Normale'], ['relative', 'Relative'], ['absolute', 'Absolue'], ['fixed', 'Fixe à l\'écran'], ['sticky', 'Collante']],
+  'flex-direction': [['row', 'En ligne →'], ['row-reverse', 'En ligne ←'], ['column', 'En colonne ↓'], ['column-reverse', 'En colonne ↑']],
+  'flex-wrap': [['nowrap', 'Une seule ligne'], ['wrap', 'Passer à la ligne']],
+  'justify-content': [['flex-start', 'Au début'], ['center', 'Au centre'], ['flex-end', 'À la fin'], ['space-between', 'Écartés'], ['space-around', 'Espacés'], ['space-evenly', 'Espacés égal']],
+  'align-items': [['stretch', 'Étirés'], ['flex-start', 'Début'], ['center', 'Centre'], ['flex-end', 'Fin'], ['baseline', 'Ligne du texte']],
+  'align-self': [['auto', 'Automatique'], ['flex-start', 'Début'], ['center', 'Centre'], ['flex-end', 'Fin'], ['stretch', 'Étiré']],
+  'overflow': AS_OVERFLOW_CHOICES, 'overflow-x': AS_OVERFLOW_CHOICES, 'overflow-y': AS_OVERFLOW_CHOICES,
+  'object-fit': [['cover', 'Remplir (rogner)'], ['contain', 'Tout montrer'], ['fill', 'Étirer']],
+  'pointer-events': [['auto', 'Cliquable'], ['none', 'Non cliquable']],
+  'user-select': [['auto', 'Normal'], ['none', 'Non sélectionnable'], ['text', 'Sélectionnable']],
+  'vertical-align': [['top', 'Haut'], ['middle', 'Milieu'], ['bottom', 'Bas'], ['baseline', 'Ligne du texte']],
+  'box-sizing': [['border-box', 'Bordure comprise'], ['content-box', 'Bordure en plus']],
+  'background-size': [['cover', 'Couvrir'], ['contain', 'Contenir'], ['auto', 'Automatique']],
+  'background-repeat': [['no-repeat', 'Sans répétition'], ['repeat', 'Répéter']],
+  'background-position': [['center', 'Centre'], ['top', 'Haut'], ['bottom', 'Bas'], ['left', 'Gauche'], ['right', 'Droite']],
+  'mix-blend-mode': [['normal', 'Normal'], ['multiply', 'Produit'], ['screen', 'Éclaircir'], ['overlay', 'Incrustation']],
+  'aspect-ratio': [['auto', 'Libre'], ['1', 'Carré'], ['16 / 9', '16/9'], ['4 / 3', '4/3']],
+};
+// Libellés en français (liste « Ajouter une propriété » et lignes de « Tout le CSS »).
+const AS_PROP_LABELS = Object.assign(Object.fromEntries(AS_PROPS.flatMap(g => g[1].map(p => [p[0], p[1]]))), {
+  'outline-color': 'Couleur du contour', 'outline-offset': 'Écart du contour', 'accent-color': 'Couleur des cases à cocher',
+  'font-variant': 'Variante de police', 'text-overflow': 'Texte trop long', 'word-break': 'Coupure des mots',
+  'backdrop-filter': 'Effet sur l\'arrière-plan', 'animation': 'Animation', 'border': 'Bordure complète',
+  'stroke-linecap': 'Bouts des traits (icônes)', 'stroke-linejoin': 'Angles des traits (icônes)',
+  'position': 'Positionnement', 'top': 'Décalage haut', 'right': 'Décalage droite', 'bottom': 'Décalage bas', 'left': 'Décalage gauche',
+  'flex-direction': 'Sens des éléments', 'flex-wrap': 'Passage à la ligne des éléments', 'justify-content': 'Répartition des éléments',
+  'align-items': 'Alignement des éléments', 'align-self': 'Alignement de l\'élément', 'flex': 'Part de la place (flex)',
+  'overflow': 'Contenu qui dépasse', 'overflow-x': 'Dépassement horizontal', 'overflow-y': 'Dépassement vertical',
+  'object-fit': 'Ajustement des images', 'pointer-events': 'Clics', 'user-select': 'Sélection du texte',
+  'vertical-align': 'Alignement vertical', 'box-sizing': 'Calcul de la taille', 'aspect-ratio': 'Proportions',
+  'background-size': 'Taille de l\'image de fond', 'background-repeat': 'Répétition du fond', 'background-position': 'Position du fond',
+  'mix-blend-mode': 'Mélange des couleurs',
+});
+// Aides (curseur, couleur) des propriétés hors AS_PROPS qu'on peut ajouter à la main.
+const AS_EXTRA_KINDS = {
+  'outline-color': 'color', 'accent-color': 'color', 'outline-offset': 'range:-10:20:1:px', 'flex': 'range:0:10:1:',
+  'top': 'range:-200:600:1:px', 'right': 'range:-200:600:1:px', 'bottom': 'range:-200:600:1:px', 'left': 'range:-200:600:1:px',
+};
+const _asPropLabel = p => AS_PROP_LABELS[p] || p;
+const AS_ADDABLE = [...new Set(Object.keys(AS_PROP_LABELS).concat(Object.keys(AS_CHOICES)))]
+  .sort((a, b) => _asPropLabel(a).localeCompare(_asPropLabel(b), 'fr'));
+// Type d'aide pour une propriété : celle d'AS_PROPS si elle y est, sinon déduite de la valeur.
+function _asKindOfProp(p, v) {
+  const known = AS_PROPS.flatMap(g => g[1]).find(x => x[0] === p);
+  if (known) return known[2];
+  if (AS_EXTRA_KINDS[p]) return AS_EXTRA_KINDS[p];
+  return _asKindFor(p, v || '');
+}
+function _asChoicesFor(p, kind) {
+  if (AS_CHOICES[p]) return AS_CHOICES[p];
+  if (p === '--transition') return AS_CHOICES.transition;
+  if (/^--radius/.test(p)) return AS_CHOICES['border-radius'];
+  return kind === 'color' ? AS_COLOR_CHOICES : null;
+}
+// Boutons de choix sous le champ : bleu = valeur choisie, pointillés = valeur d'origine.
+function _asChipsHtml(prop, kind, value, placeholder) {
+  const ch = _asChoicesFor(prop, kind);
+  if (!ch) return '';
+  return '<div class="as-chips">' + ch.map(([v, l]) => '<button type="button" class="as-chip'
+    + (value !== '' && value === v ? ' as-on' : '') + (value === '' && placeholder === v ? ' as-orig' : '')
+    + '" data-act="choice" data-v="' + _asEsc(v) + '">' + _asEsc(l) + '</button>').join('') + '</div>';
+}
+let _asPending = {}; // propriétés ajoutées par la liste, pas encore réglées : { 'e:<id>' | 'r:<id>': [prop] }
+const AS_FONTS = ["'Brygada 1918', serif", "Arial, sans-serif", "'Syne', sans-serif", "'Space Mono', monospace",
+  "Verdana, sans-serif", "Tahoma, sans-serif", "'Trebuchet MS', sans-serif", "'Segoe UI', sans-serif",
+  "system-ui, sans-serif", "Georgia, serif", "'Times New Roman', serif", "'Courier New', monospace",
+  "Impact, sans-serif", "'Comic Sans MS', cursive"];
+const AS_CATALOG = [
+  ['Général', [['Page entière (fond + tout le texte)', 'body'], ['Champs de saisie', 'input, textarea, select'], ['Toutes les icônes', 'svg.lucide']]],
+  ['Boutons', [['Tous les boutons', 'button'], ['Tous les boutons (au survol)', 'button:hover'],
+    ['Gros bouton Chemin', '.btn-path'], ['Boutons "+ …" verts', '.btn-plus-green'], ['Boutons d\'action (Créer, OK…)', '.btn-action'],
+    ['Boutons de la Tier List', '.tl-toolbar-btn'], ['Bouton LesMichels (haut gauche)', '.page-switcher'],
+    ['Logo "Les"', '.logo-les'], ['Logo "Michels"', '.logo-michels'], ['Bouton Profil', '.btn-profile-header']]],
+  ['Cadres et fenêtres', [['Modals (cadre)', '.modal-box'], ['Fond sombre des modals', '.modal-overlay'],
+    ['Titres des modals', '.modal-header h3'], ['Menus contextuels', '.ctx-menu'], ['Lignes des menus', '.ctx-menu-item'],
+    ['Lignes des menus (au survol)', '.ctx-menu-item:hover'], ['Drawers / panneaux', '.folders-panel'],
+    ['Cadre Dossiers', '.fp-tree-frame'], ['Lignes de dossiers', '.fp-folder-row'], ['Panneau Cases', '.cases-sidebar']]],
+  ['Bingo', [['Grilles', '.bingo-grid'], ['Cases', '.bingo-cell'], ['Texte des cases', '.bingo-cell-text'], ['Cadre New/Stats/Idées', '.bingo-tools-frame']]],
+  ['Tier List', [['Rangées de tiers', '.tl-tier-row'], ['Étiquettes des tiers', '.tl-tier-label-cell'], ['Images', '.tl-img-card'],
+    ['Noms des images', '.tl-img-label'], ['Zone Non placés', '.tl-unplaced-section']]],
+];
+const AS_VAR_LABELS = {
+  '--bg': 'Fond de la page', '--surface': 'Fond des cadres', '--surface-2': 'Fond des cadres (niveau 2)',
+  '--surface-3': 'Fond des cadres (niveau 3)', '--border': 'Bordures', '--accent': 'Accent (jaune)',
+  '--accent-dim': 'Accent atténué', '--accent-glow': 'Halo accent', '--text': 'Texte', '--text-muted': 'Texte secondaire',
+  '--text-faint': 'Texte très discret', '--bingo-glow': 'Halo bingo', '--bingo-line': 'Ligne de bingo',
+  '--bingo-green': 'Vert bingo', '--bingo-green-dim': 'Vert bingo atténué', '--danger': 'Danger (rouge)',
+  '--success': 'Succès (vert)', '--radius': 'Arrondi', '--radius-lg': 'Arrondi (grand)', '--font-ui': 'Police interface',
+  '--font-mono': 'Police mono', '--transition': 'Transition', '--plus-green': 'Boutons "+" verts',
+  '--plus-green-soft': 'Survol "+ Tier list"', '--plus-blue': 'Boutons "+ Dossier" bleus', '--plus-gap': 'Écart des boutons "+"',
+};
+const AS_X_LIMIT = 60;    // règles affichées à la fois dans "Tout le CSS"
+const AS_GAL_LIMIT = 150; // icônes affichées à la fois dans la galerie
+
+let _asCur = { base: AS_BASE, vars: {}, rules: {}, edits: {}, icons: {}, css: '', fonts: '' };
+let _asOutdated = false;      // page avec un style.css plus ancien que les réglages (cf AS_BASE)
+let _asCommittedJSON = null;  // état connu de Firebase (empreinte stable), base de "Annuler"
+let _asUndo = [];             // empreintes des états précédents
+let _asListening = false;
+let _asSetups = {};
+let _asAutoBackup = null;
+let _asSetupsListening = false;
+let _asTab = 'rules';
+let _asOpenRuleId = null;     // règle générale dépliée (onglet Éléments)
+let _asXOpen = null;          // règle de style.css dépliée (Tout le CSS + "Choisir dans la page")
+let _asXQuery = '';
+let _asXModOnly = false;
+let _asXTimer = null;
+let _asPreviewOff = false;
+let _asPickCandidates = null; // { desc, list, now, other, icon } après "Choisir dans la page"
+let _asPicking = false;
+let _asArmed = null;          // bouton en attente de confirmation (2e clic)
+let _asArmedTimer = null;
+let _asPanel = null;
+let _asIconNames = null;      // icônes utilisées par l'appli (page + code), chargées à la 1re ouverture de l'onglet
+let _asIconTarget = null;     // icône à remplacer par le prochain clic dans la galerie
+let _asIconUsedQuery = '';
+let _asIconGalQuery = '';
+
+const _asRef = () => window._db.ref('appStyle');
+function _asEsc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function _asStable(x) {
+  if (x && typeof x === 'object') return '{' + Object.keys(x).sort().map(k => JSON.stringify(k) + ':' + _asStable(x[k])).join(',') + '}';
+  return JSON.stringify(x === undefined ? null : x);
+}
+const _asObj = v => (v && typeof v === 'object') ? Object.assign({}, v) : {};
+const _asStr = v => typeof v === 'string' ? v : '';
+function _asNormalize(v) {
+  v = (v && typeof v === 'object') ? v : {};
+  const rules = {}, edits = {}, icons = {};
+  for (const id in _asObj(v.rules)) {
+    const r = v.rules[id];
+    if (!r || typeof r !== 'object') continue;
+    rules[id] = { sel: _asStr(r.sel), label: _asStr(r.label), order: +r.order || 0, deep: !!r.deep, props: _asObj(r.props) };
+  }
+  for (const id in _asObj(v.edits)) {
+    const e = v.edits[id];
+    if (!e || typeof e !== 'object') continue;
+    edits[id] = { sel: _asStr(e.sel), media: _asStr(e.media), n: +e.n || 1, props: _asObj(e.props) };
+  }
+  for (const k in _asObj(v.icons)) if (typeof v.icons[k] === 'string') icons[k] = v.icons[k];
+  return { base: +v.base || 0, vars: _asObj(v.vars), rules, edits, icons, css: _asStr(v.css), fonts: _asStr(v.fonts) };
+}
+// Retire les valeurs vides (Firebase les supprimerait de toute façon).
+function _asPrune(cur) {
+  const empty = v => String(v == null ? '' : v).trim() === '';
+  for (const k in cur.vars) if (empty(cur.vars[k])) delete cur.vars[k];
+  for (const k in cur.icons) if (empty(cur.icons[k])) delete cur.icons[k];
+  for (const id in cur.rules) {
+    const p = cur.rules[id].props;
+    for (const k in p) if (empty(p[k])) delete p[k];
+  }
+  for (const id in cur.edits) {
+    const p = cur.edits[id].props;
+    for (const k in p) if (empty(p[k])) delete p[k];
+    if (!Object.keys(p).length) delete cur.edits[id];
+  }
+}
+function _asSortedRules(cur) {
+  return Object.keys(cur.rules).map(id => Object.assign({ id }, cur.rules[id])).sort((a, b) => a.order - b.order);
+}
+
+// ── Sélecteurs ──
+function _asSplitTop(sel) {
+  const out = [];
+  let depth = 0, cur = '', q = null;
+  for (const ch of sel) {
+    if (q) { cur += ch; if (ch === q) q = null; continue; }
+    if (ch === '"' || ch === "'") { q = ch; cur += ch; continue; }
+    if (ch === '(' || ch === '[') depth++;
+    else if (ch === ')' || ch === ']') depth--;
+    if (ch === ',' && depth === 0) { if (cur.trim()) out.push(cur.trim()); cur = ''; continue; }
+    cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+// Position d'un pseudo-élément (::before, :after…) en fin de sélecteur, -1 sinon.
+function _asPseudoElIdx(part) {
+  let depth = 0;
+  for (let i = 0; i < part.length; i++) {
+    const c = part[i];
+    if (c === '(' || c === '[') depth++;
+    else if (c === ')' || c === ']') depth--;
+    else if (depth === 0 && c === ':' && part[i + 1] === ':') return i;
+  }
+  const m = /:(before|after|first-line|first-letter)\s*$/i.exec(part);
+  return m ? m.index : -1;
+}
+// Dernier sélecteur composé (après le dernier espace / > / + / ~) : l'élément réellement visé.
+function _asLastCompound(p) {
+  let depth = 0, cut = 0;
+  for (let i = 0; i < p.length; i++) {
+    const c = p[i];
+    if (c === '(' || c === '[') depth++;
+    else if (c === ')' || c === ']') depth--;
+    else if (depth === 0 && (c === ' ' || c === '>' || c === '+' || c === '~')) cut = i + 1;
+  }
+  return p.slice(cut);
+}
+function _asScopeSel(sel, deepSuffix) {
+  return _asSplitTop(sel).map(p => {
+    const i = _asPseudoElIdx(p);
+    if (deepSuffix) return i >= 0 ? null : p + deepSuffix + AS_EXCL;
+    return i < 0 ? p + AS_EXCL : p.slice(0, i) + AS_EXCL + p.slice(i);
+  }).filter(Boolean).join(',\n');
+}
+const _asCleanVal = v => String(v == null ? '' : v).replace(/!important/gi, '').replace(/[{};]/g, '').trim();
+const _asCleanSel = s => String(s || '').replace(/[{}]/g, '').trim();
+// Sélecteur sans pseudo-élément ni état (survol, focus…), pour trouver les éléments concernés dans la page.
+function _asStripPart(p) {
+  const i = _asPseudoElIdx(p);
+  return (i < 0 ? p : p.slice(0, i)).replace(AS_STATE_RE, '').trim();
+}
+function _asQuerySel(sel) {
+  return _asSplitTop(_asCleanSel(sel)).map(_asStripPart).filter(Boolean).join(',');
+}
+// Éléments de l'appli correspondant au sélecteur (jamais ceux du panneau), null si sélecteur invalide.
+function _asQSA(sel) {
+  try { return [...document.querySelectorAll(sel)].filter(e => !e.closest('#as-panel')); } catch (e) { return null; }
+}
+function _asCount(sel) {
+  const l = _asQSA(_asCleanSel(sel));
+  return l ? l.length : -1;
+}
+function _asFirstMatch(sel) {
+  const q = _asQuerySel(sel);
+  const l = q ? _asQSA(q) : null;
+  return l && l.length ? l[0] : null;
+}
+function _asComputed(sel, prop) {
+  const el = _asFirstMatch(sel);
+  if (!el) return '';
+  return (getComputedStyle(el).getPropertyValue(prop) || '').trim();
+}
+function _asToHex(val) {
+  val = String(val || '').trim();
+  let m = /^#([0-9a-f]{6})$/i.exec(val);
+  if (m) return '#' + m[1].toLowerCase();
+  m = /^#([0-9a-f]{3})$/i.exec(val);
+  if (m) return '#' + m[1].split('').map(c => c + c).join('').toLowerCase();
+  m = /^rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/i.exec(val);
+  if (m) return '#' + [m[1], m[2], m[3]].map(n => (+n).toString(16).padStart(2, '0')).join('');
+  return '';
+}
+
+// ── Génération du CSS (vars, règles générales, CSS libre) ──
+function _asBuildCss(cur) {
+  let out = '';
+  (cur.fonts || '').split(',').map(s => s.trim()).filter(Boolean).forEach(f => {
+    out += "@import url('https://fonts.googleapis.com/css2?family=" + encodeURIComponent(f).replace(/%20/g, '+') + "&display=swap');\n";
+  });
+  const vars = Object.keys(cur.vars).filter(k => /^--[\w-]+$/.test(k) && _asCleanVal(cur.vars[k]) !== '');
+  if (vars.length) out += ':root {\n' + vars.map(k => '  ' + k + ': ' + _asCleanVal(cur.vars[k]) + ' !important;').join('\n') + '\n}\n';
+  _asSortedRules(cur).forEach(r => {
+    const sel = _asCleanSel(r.sel);
+    const props = Object.keys(r.props).filter(p => /^-{0,2}[a-zA-Z][\w-]*$/.test(p) && _asCleanVal(r.props[p]) !== '');
+    if (!sel || !props.length) return;
+    const decl = ps => ps.map(p => '  ' + p + ': ' + _asCleanVal(r.props[p]) + ' !important;').join('\n');
+    out += _asScopeSel(sel, '') + ' {\n' + decl(props) + '\n}\n';
+    const deepAll = props.filter(p => AS_ALWAYS_DEEP.includes(p));
+    if (deepAll.length) { const s = _asScopeSel(sel, ' *'); if (s) out += s + ' {\n' + decl(deepAll) + '\n}\n'; }
+    if (r.deep && props.includes('color')) { const s = _asScopeSel(sel, ' *:not(svg):not(svg *)'); if (s) out += s + ' {\n' + decl(['color']) + '\n}\n'; }
+  });
+  if (cur.css.trim()) out += '/* CSS libre */\n' + cur.css + '\n';
+  return out;
+}
+
+// ── Règles de style.css modifiées sur place ──
+let _asRuleIndex = null;   // [{rule, sel, media, n, id, orig}] dans l'ordre de style.css
+let _asRuleMap = null;     // id → entrée
+const _asEditedRules = new Set();
+function _asHash(s) {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return 'e' + h.toString(36) + s.length.toString(36);
+}
+function _asIndexRules() {
+  if (_asRuleIndex) return _asRuleIndex;
+  const sh = [...document.styleSheets].find(s => s.href && /\/style\.css(\?|$)/.test(s.href));
+  let top;
+  try { top = sh && sh.cssRules; } catch (e) { top = null; }
+  if (!top) return [];
+  const out = [], counts = {};
+  const walk = (rules, media) => {
+    for (const r of rules) {
+      if (r.selectorText !== undefined && r.style) {
+        const k = media + '|' + r.selectorText;
+        const n = counts[k] = (counts[k] || 0) + 1;
+        out.push({ rule: r, sel: r.selectorText, media, n, id: _asHash(k + '|' + n), orig: r.style.cssText });
+      } else if (r.cssRules && (r.conditionText !== undefined || r.media)) {
+        const cond = r.conditionText !== undefined ? r.conditionText : r.media.mediaText;
+        walk(r.cssRules, media ? media + ' and ' + cond : cond);
+      }
+    }
+  };
+  walk(top, '');
+  _asRuleIndex = out;
+  _asRuleMap = new Map(out.map(en => [en.id, en]));
+  return out;
+}
+function _asRuleById(id) { _asIndexRules(); return _asRuleMap ? _asRuleMap.get(id) : null; }
+function _asApplyEdits() {
+  if (!_asIndexRules().length) return;
+  _asEditedRules.forEach(en => { en.rule.style.cssText = en.orig; });
+  _asEditedRules.clear();
+  if (_asPreviewOff) return;
+  for (const id in _asCur.edits) {
+    const en = _asRuleById(id);
+    if (!en) continue;
+    const props = _asCur.edits[id].props;
+    for (const p in props) {
+      let v = String(props[p] == null ? '' : props[p]).trim();
+      if (!v || !/^-{0,2}[a-zA-Z][\w-]*$/.test(p)) continue;
+      // Priorité d'origine gardée (sinon les états perdraient face à la base) ; "!important" tapé = forcer.
+      const prio = /!important\s*$/i.test(v) ? 'important' : en.rule.style.getPropertyPriority(p);
+      v = _asCleanVal(v);
+      if (!v) continue;
+      en.rule.style.setProperty(p, v, prio);
+      _asEditedRules.add(en);
+    }
+  }
+}
+// Déclarations d'origine d'une règle ("prop: valeur !important;" …), raccourcis (border, padding…) gardés.
+function _asParseDecls(text) {
+  const out = [];
+  let depth = 0, cur = '', q = null;
+  const push = s => {
+    const i = s.indexOf(':');
+    if (i < 0) return;
+    let p = s.slice(0, i).trim();
+    if (!p.startsWith('--')) p = p.toLowerCase();
+    let v = s.slice(i + 1).trim();
+    const imp = /!important$/i.test(v);
+    v = v.replace(/!important$/i, '').trim();
+    if (p) out.push({ p, v, imp });
+  };
+  for (const ch of text) {
+    if (q) { cur += ch; if (ch === q) q = null; continue; }
+    if (ch === '"' || ch === "'") { q = ch; cur += ch; continue; }
+    if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+    if (ch === ';' && depth === 0) { push(cur); cur = ''; continue; }
+    cur += ch;
+  }
+  push(cur);
+  return out;
+}
+// Aide de saisie selon la propriété / la valeur d'origine : couleur, curseur numérique, police ou texte.
+function _asKindFor(p, v) {
+  if (p === 'font-family') return 'font';
+  if (/color$/.test(p) || p === 'fill' || p === 'stroke'
+    || (p === 'background' && !/gradient|url\(/i.test(v) && /^(#[0-9a-f]{3,8}|rgba?\([^)]*\)|hsla?\([^)]*\)|var\(--[\w-]+\)|[a-z]+)$/i.test(v))) return 'color';
+  const m = /^(-?\d*\.?\d+)(px|rem|em|%|vh|vw)?$/.exec(v);
+  if (!m) return '';
+  const n = parseFloat(m[1]), unit = m[2] || '';
+  if (p === 'opacity') return 'range:0:1:0.05:';
+  if (unit === 'px') return 'range:' + (n < 0 ? -200 : 0) + ':' + Math.max(100, Math.ceil(Math.abs(n) * 4)) + ':1:px';
+  if (unit === '%') return 'range:0:100:1:%';
+  if (unit === 'vh' || unit === 'vw') return 'range:0:100:1:' + unit;
+  return 'range:' + (n < 0 ? -5 : 0) + ':' + Math.max(5, Math.ceil(Math.abs(n) * 4)) + ':' + (unit || n % 1 ? 0.05 : 1) + ':' + unit;
+}
+
+// ── Icônes Lucide ──
+function _asIconKey(s) {
+  s = String(s || '').trim();
+  if (!s || !window.lucide || !lucide.icons) return '';
+  if (lucide.icons[s]) return s;
+  const p = s.split(/[-_\s]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('');
+  return lucide.icons[p] ? p : '';
+}
+function _asIconNode(s) {
+  const k = _asIconKey(s);
+  if (!k) return null;
+  let ic = lucide.icons[k];
+  if (Array.isArray(ic) && typeof ic[0] === 'string') ic = ic[2] || []; // ancien format ['svg', attrs, enfants]
+  return Array.isArray(ic) ? ic : null;
+}
+function _asIconInner(s) {
+  const kids = _asIconNode(s);
+  if (!kids) return '';
+  return kids.map(([tag, attrs]) => '<' + tag + Object.keys(attrs || {}).map(k => ' ' + k + '="' + _asEsc(attrs[k]) + '"').join('') + '></' + tag + '>').join('');
+}
+function _asIconSvg(s) {
+  const inner = _asIconInner(s);
+  return inner
+    ? '<svg class="as-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>'
+    : '<span class="as-ico as-n">?</span>';
+}
+function _asIconNameOf(svg) {
+  const a = svg.getAttribute('data-lucide');
+  if (a) return a;
+  const c = [...svg.classList].find(x => x.startsWith('lucide-') && x !== 'lucide-icon');
+  return c ? c.slice(7) : '';
+}
+const _asIconOrig = new WeakMap();
+let _asIconsApplied = '{}';
+let _asIconObs = null;
+function _asSwapIconsIn(root) {
+  const map = _asPreviewOff ? {} : _asCur.icons;
+  const list = root.matches && root.matches('svg.lucide') ? [root] : (root.querySelectorAll ? root.querySelectorAll('svg.lucide') : []);
+  list.forEach(svg => {
+    if (svg.closest('#as-panel')) return;
+    const target = map[_asIconNameOf(svg)];
+    if (target) {
+      if (svg.dataset.asIcon === target) return;
+      const inner = _asIconInner(target);
+      if (!inner) return;
+      if (!_asIconOrig.has(svg)) _asIconOrig.set(svg, svg.innerHTML);
+      svg.innerHTML = inner;
+      svg.dataset.asIcon = target;
+    } else if (_asIconOrig.has(svg)) {
+      svg.innerHTML = _asIconOrig.get(svg);
+      _asIconOrig.delete(svg);
+      delete svg.dataset.asIcon;
+    }
+  });
+}
+function _asApplyIcons(force) {
+  const map = _asPreviewOff ? {} : _asCur.icons;
+  const json = _asStable(map);
+  if (!force && json === _asIconsApplied) return;
+  _asIconsApplied = json;
+  _asSwapIconsIn(document.documentElement);
+  const active = Object.keys(map).length > 0;
+  if (active && !_asIconObs) {
+    _asIconObs = new MutationObserver(muts => {
+      muts.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) _asSwapIconsIn(n); }));
+    });
+    _asIconObs.observe(document.documentElement, { childList: true, subtree: true });
+  } else if (!active && _asIconObs) {
+    _asIconObs.disconnect();
+    _asIconObs = null;
+  }
+}
+// Icônes utilisées par l'appli : présentes dans la page + citées dans index.html / app.js.
+function _asLoadIconNames() {
+  if (_asIconNames) return;
+  _asIconNames = [];
+  const set = new Set();
+  document.querySelectorAll('[data-lucide]').forEach(e => { if (!e.closest('#as-panel')) set.add(e.getAttribute('data-lucide')); });
+  const appSrc = (document.querySelector('script[src*="app.js"]') || {}).src || 'app.js';
+  Promise.all(['index.html', appSrc].map(u => fetch(u).then(r => r.text()).catch(() => ''))).then(texts => {
+    texts.forEach(t => {
+      for (const m of t.matchAll(/data-lucide=\\?["']([a-z0-9-]+)/g)) set.add(m[1]);
+      for (const m of t.matchAll(/['"]data-lucide['"]\s*,\s*['"]([a-z0-9-]+)['"]/g)) set.add(m[1]);
+      for (const m of t.matchAll(/icon\w*['"]?\s*[:=]\s*['"]([a-z0-9-]+)['"]/gi)) set.add(m[1]);
+    });
+    _asIconNames = [...set].filter(n => _asIconNode(n)).sort();
+    if (_asTab === 'icons') _asRender();
+  });
+}
+
+function _asApply() {
+  const css = _asBuildCss(_asCur);
+  let el = document.getElementById('lm-app-style');
+  if (!el) { el = document.createElement('style'); el.id = 'lm-app-style'; document.head.appendChild(el); }
+  if (el.textContent !== css) el.textContent = css;
+  el.disabled = _asPreviewOff;
+  _asApplyEdits();
+  _asApplyIcons(false);
+  try {
+    if (css) localStorage.setItem('lmAppStyleCss', css); else localStorage.removeItem('lmAppStyleCss');
+    localStorage.setItem('lmAppStyleBase', String(_asCur.base));
+    if (Object.keys(_asCur.edits).length || Object.keys(_asCur.icons).length) {
+      localStorage.setItem('lmAppStyleState', JSON.stringify({ base: _asCur.base, edits: _asCur.edits, icons: _asCur.icons }));
+    } else localStorage.removeItem('lmAppStyleState');
+  } catch (e) {}
+}
+
+// ── Firebase ──
+function _asListen() {
+  if (_asListening) return;
+  _asListening = true;
+  _asRef().child('current').on('value', snap => {
+    _asCur = _asNormalize(snap.val());
+    _asOutdated = _asCur.base > AS_BASE;
+    if (_asCur.base !== AS_BASE) {
+      const integrated = _asCur.base < AS_BASE && !_asIsEmpty(_asCur);
+      _asCur = _asNormalize({ base: _asOutdated ? _asCur.base : AS_BASE });
+      if (integrated && isAdmin()) { _asUndo = []; _asWrite(_asStable(_asCur)); }
+    }
+    const json = _asStable(_asCur);
+    const changed = json !== _asCommittedJSON;
+    _asCommittedJSON = json;
+    _asApply();
+    // Écho de sa propre écriture : pas de re-rendu (garderait le champ en cours de saisie).
+    if (changed && _asPanelOpen()) _asRender();
+  }, e => console.warn('appStyle load error:', e));
+}
+function _asUnlisten() {
+  if (!_asListening) return;
+  _asListening = false;
+  _asRef().child('current').off();
+  _asClosePanel();
+}
+function _asWrite(json) {
+  _asCommittedJSON = json;
+  _asRef().child('current').set(sanitizeForFirebase(JSON.parse(json))).catch(e => console.warn('appStyle save error:', e));
+}
+// Enregistre l'état actuel pour tout le monde (+ point de retour pour "Annuler").
+function _asIsEmpty(cur) {
+  return !Object.keys(cur.vars).length && !Object.keys(cur.rules).length && !Object.keys(cur.edits).length
+    && !Object.keys(cur.icons).length && !cur.css.trim() && !cur.fonts.trim();
+}
+function _asCommit() {
+  if (_asOutdated) return;
+  _asCur.base = AS_BASE;
+  _asPrune(_asCur);
+  _asApply();
+  const json = _asStable(_asCur);
+  if (json === _asCommittedJSON) return;
+  if (_asCommittedJSON != null) { _asUndo.push(_asCommittedJSON); if (_asUndo.length > 100) _asUndo.shift(); }
+  _asWrite(json);
+  _asUpdateUndoBtn();
+}
+function _asDoUndo() {
+  if (!_asUndo.length || _asOutdated) return;
+  const json = _asUndo.pop();
+  _asCur = _asNormalize(JSON.parse(json));
+  _asApply();
+  _asWrite(json);
+  _asRender();
+}
+function _asSaveAutoBackup() {
+  _asRef().child('autoBackup').set(sanitizeForFirebase({ savedAt: Date.now(), data: JSON.parse(_asStable(_asCur)) }))
+    .catch(e => console.warn('appStyle backup error:', e));
+}
+function _asListenSetups(on) {
+  if (on === _asSetupsListening) return;
+  _asSetupsListening = on;
+  const s = _asRef().child('setups'), b = _asRef().child('autoBackup');
+  if (!on) { s.off(); b.off(); return; }
+  s.on('value', snap => { _asSetups = snap.val() || {}; if (_asTab === 'setups') _asRender(); });
+  b.on('value', snap => { _asAutoBackup = snap.val() || null; if (_asTab === 'setups') _asRender(); });
+}
+
+// ── Outils ──
+// Pointillés magenta sur les éléments touchés par un sélecteur (survol d'une ligne du panneau).
+let _asFlashSel = null;
+function _asFlash(sel) {
+  if (sel === _asFlashSel) return;
+  _asFlashSel = sel;
+  document.querySelectorAll('.as-flash').forEach(e => e.classList.remove('as-flash'));
+  const q = sel ? _asQuerySel(sel) : '';
+  if (!q) return;
+  (_asQSA(q) || []).forEach(e => e.classList.add('as-flash'));
+}
+function _asNewId(prefix) { return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function _asAddRule(sel, label) {
+  _asTab = 'rules';
+  const existing = sel && Object.keys(_asCur.rules).find(id => _asCur.rules[id].sel === sel);
+  if (existing) { _asOpenRuleId = existing; _asRender(); return; }
+  const id = _asNewId('r');
+  const max = Object.values(_asCur.rules).reduce((m, r) => Math.max(m, r.order), 0);
+  _asCur.rules[id] = { sel, label: label || '', order: max + 1, deep: /button|btn/i.test(sel), props: {} };
+  _asOpenRuleId = id;
+  _asCommit();
+  _asRender();
+  if (!sel) setTimeout(() => { const i = _asPanel.querySelector('[data-rid="' + id + '"] [data-rf="sel"]'); if (i) i.focus(); }, 0);
+}
+// 2 clics pour les actions qui écrasent/suppriment : le 1er "arme" le bouton (3 s).
+function _asConfirm2(key, btn) {
+  if (_asArmed === key) { _asArmed = null; clearTimeout(_asArmedTimer); return true; }
+  _asArmed = key;
+  btn.textContent = 'Confirmer ?';
+  btn.classList.add('as-armed');
+  clearTimeout(_asArmedTimer);
+  _asArmedTimer = setTimeout(() => { _asArmed = null; _asRender(); }, 3000);
+  return false;
+}
+
+// ── Choisir un élément dans la page ──
+function _asPickBox() {
+  let b = document.getElementById('as-pick-box');
+  if (!b) { b = document.createElement('div'); b.id = 'as-pick-box'; document.documentElement.appendChild(b); }
+  return b;
+}
+function _asPickTarget(e) {
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  if (!el || el.closest('#as-panel')) return null;
+  return el.closest('svg') || el;
+}
+function _asPickMove(e) {
+  const el = _asPickTarget(e), b = _asPickBox();
+  if (!el) { b.style.display = 'none'; return; }
+  const r = el.getBoundingClientRect();
+  Object.assign(b.style, { display: 'block', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+}
+function _asPickBlock(e) {
+  if (e.target.closest && e.target.closest('#as-panel')) return;
+  e.preventDefault();
+  e.stopPropagation();
+}
+function _asPickClick(e) {
+  if (e.target.closest && e.target.closest('#as-panel')) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const el = _asPickTarget(e);
+  if (el) { _asPickCandidates = _asCandidates(el); _asTab = 'rules'; _asXOpen = null; }
+  _asStopPick();
+}
+function _asPickKey(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); _asStopPick(); } }
+const _AS_PICK_EVENTS = [['mousemove', _asPickMove], ['click', _asPickClick], ['mousedown', _asPickBlock],
+  ['pointerdown', _asPickBlock], ['mouseup', _asPickBlock], ['pointerup', _asPickBlock], ['dblclick', _asPickBlock],
+  ['contextmenu', _asPickBlock], ['keydown', _asPickKey]];
+function _asStartPick() {
+  if (_asPicking) return;
+  _asPicking = true;
+  _AS_PICK_EVENTS.forEach(([t, f]) => document.addEventListener(t, f, true));
+  _asRender();
+}
+function _asStopPick() {
+  if (!_asPicking) return;
+  _asPicking = false;
+  _AS_PICK_EVENTS.forEach(([t, f]) => document.removeEventListener(t, f, true));
+  _asPickBox().style.display = 'none';
+  _asRender();
+}
+// Pour l'élément cliqué : règles de style.css qui le touchent (now, survol/focus compris) et ses autres
+// états/variantes (other : règles dont l'élément visé porte une de ses classes, ex. .bingo-cell.checked
+// pour une case non cochée), + sélecteurs pour créer une règle générale (list).
+function _asCandidates(el) {
+  const list = [], seen = new Set();
+  const add = (sel, who) => {
+    if (!sel || seen.has(sel)) return;
+    const l = _asQSA(sel), n = l ? l.length : 0;
+    if (!n) return;
+    seen.add(sel);
+    list.push({ sel, n, who });
+  };
+  const clsOf = x => [...x.classList].filter(c => !/^(hidden|active|open|selected|as-flash)$/.test(c)).map(c => '.' + CSS.escape(c));
+  const descr = x => {
+    const t = (x.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30);
+    return '<' + x.tagName.toLowerCase() + '>' + (t ? ' « ' + t + ' »' : '');
+  };
+  let anc = el.parentElement;
+  while (anc && !anc.id && anc !== document.body) anc = anc.parentElement;
+  let x = el, depth = 0;
+  while (x && x !== document.documentElement && depth < 4) {
+    const who = depth === 0 ? 'Élément cliqué ' + descr(x) : 'Parent ' + depth + ' ' + descr(x);
+    const tag = x.tagName.toLowerCase(), cls = clsOf(x);
+    if (x.id) add('#' + CSS.escape(x.id), who);
+    if (cls.length > 1) add(cls.join(''), who);
+    cls.forEach(c => add(c, who));
+    if (depth === 0 && anc && anc.id) add('#' + CSS.escape(anc.id) + ' ' + (cls[0] || tag), who + ' — seulement dans #' + anc.id);
+    if (depth === 0) add(tag, who + ' — tous les <' + tag + '>');
+    x = x.parentElement;
+    depth++;
+  }
+  const tokens = [...el.classList].filter(c => c !== 'as-flash').map(c => '\\.' + c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (el.id) tokens.push('#' + el.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const tokRe = tokens.length ? new RegExp('(' + tokens.join('|') + ')(?![\\w-])') : null;
+  const now = [], other = [];
+  _asIndexRules().forEach(en => {
+    let match = false, related = false;
+    for (const p of _asSplitTop(en.sel)) {
+      const base = _asStripPart(p);
+      if (base) { try { if (el.matches(base)) { match = true; break; } } catch (e) {} }
+      if (tokRe && tokRe.test(_asLastCompound(p))) related = true;
+    }
+    if (match) now.push(en); else if (related) other.push(en);
+  });
+  const icon = el.matches('svg.lucide') ? _asIconNameOf(el) : '';
+  return { desc: descr(el), list, now, other, icon };
+}
+
+// ── Panneau ──
+function _asPanelOpen() { return !!(_asPanel && !_asPanel.classList.contains('hidden')); }
+function _asUpdateUndoBtn() {
+  const b = _asPanel && _asPanel.querySelector('[data-act="undo"]');
+  if (!b) return;
+  b.textContent = '↶ Annuler (' + _asUndo.length + ')';
+  b.disabled = !_asUndo.length;
+}
+function _asSavePos() {
+  const r = _asPanel.getBoundingClientRect();
+  try { localStorage.setItem('lmAsPanelPos', JSON.stringify({ x: r.left, y: r.top, w: r.width, h: r.height })); } catch (e) {}
+}
+function _asBuildPanel() {
+  const p = document.createElement('div');
+  p.id = 'as-panel';
+  p.className = 'hidden';
+  p.innerHTML = '<div class="as-head"><span class="as-title">Réglages d\'affichage — appliqués à tout le monde</span>'
+    + '<button type="button" class="as-close" data-act="close" title="Fermer">✕</button></div>'
+    + '<div class="as-tabs"></div><div class="as-bar"></div><div class="as-body"></div>';
+  // Hors de <body> : un réglage sur body (opacité, cacher…) ne peut pas rendre le panneau inutilisable.
+  document.documentElement.appendChild(p);
+  let pos = null;
+  try { pos = JSON.parse(localStorage.getItem('lmAsPanelPos') || 'null'); } catch (e) {}
+  const w = Math.min((pos && pos.w) || 520, window.innerWidth - 20);
+  const h = Math.min((pos && pos.h) || window.innerHeight - 40, window.innerHeight - 20);
+  const x = pos ? pos.x : window.innerWidth - w - 20, y = pos ? pos.y : 20;
+  Object.assign(p.style, {
+    width: w + 'px', height: h + 'px',
+    left: Math.max(0, Math.min(x, window.innerWidth - 80)) + 'px',
+    top: Math.max(0, Math.min(y, window.innerHeight - 40)) + 'px',
+  });
+  // Déplacement par la barre de titre.
+  const head = p.querySelector('.as-head');
+  head.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    e.preventDefault();
+    const r = p.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    head.setPointerCapture(e.pointerId);
+    const move = ev => {
+      p.style.left = Math.max(0, Math.min(ev.clientX - dx, window.innerWidth - 80)) + 'px';
+      p.style.top = Math.max(0, Math.min(ev.clientY - dy, window.innerHeight - 40)) + 'px';
+    };
+    const up = () => { head.removeEventListener('pointermove', move); head.removeEventListener('pointerup', up); _asSavePos(); };
+    head.addEventListener('pointermove', move);
+    head.addEventListener('pointerup', up);
+  });
+  // Redimensionnement (coin bas droit, CSS resize) mémorisé.
+  p.addEventListener('mouseup', () => { if (_asPanelOpen()) _asSavePos(); });
+  // Le panneau n'agit jamais sur l'appli (raccourcis clavier, désélections, menus…).
+  ['mousedown', 'pointerdown', 'click', 'dblclick', 'contextmenu', 'keydown', 'keyup', 'wheel'].forEach(t => p.addEventListener(t, e => e.stopPropagation()));
+  p.addEventListener('click', _asOnClick);
+  p.addEventListener('input', e => _asOnField(e, false));
+  p.addEventListener('change', e => _asOnField(e, true));
+  p.addEventListener('mouseover', e => {
+    const f = e.target.closest('[data-flash]');
+    _asFlash(f ? f.dataset.flash : null);
+  });
+  p.addEventListener('mouseleave', () => _asFlash(null));
+  return p;
+}
+function openAppStylePanel() {
+  if (!isAdmin()) return;
+  if (!_asPanel) _asPanel = _asBuildPanel();
+  _asPanel.classList.remove('hidden');
+  _asListenSetups(true);
+  _asRender();
+}
+function _asClosePanel() {
+  if (!_asPanelOpen()) return;
+  const ae = document.activeElement;
+  if (ae && _asPanel.contains(ae)) ae.blur(); // valide le champ en cours (événement change)
+  _asStopPick();
+  _asFlash(null);
+  _asListenSetups(false);
+  _asPanel.classList.add('hidden');
+}
+
+function _asRender() {
+  if (!_asPanelOpen()) return;
+  const p = _asPanel;
+  const tabs = [['rules', 'Éléments'], ['all', 'Tout le CSS'], ['icons', 'Icônes'], ['vars', 'Couleurs et variables'], ['css', 'CSS libre'], ['setups', 'Setups']];
+  p.querySelector('.as-tabs').innerHTML = tabs.map(([k, l]) => '<button type="button" data-act="tab" data-tab="' + k + '" class="' + (_asTab === k ? 'as-on' : '') + '">' + l + '</button>').join('');
+  p.querySelector('.as-bar').innerHTML = '<button type="button" data-act="undo"></button>'
+    + '<label><input type="checkbox" data-f="preview"' + (_asPreviewOff ? ' checked' : '') + '> Voir l\'appli sans les réglages (moi seul)</label>';
+  _asUpdateUndoBtn();
+  const body = p.querySelector('.as-body');
+  const scroll = body.scrollTop;
+  if (_asOutdated) {
+    body.innerHTML = '<div class="as-hint">Une nouvelle version de l\'appli a été mise en ligne depuis l\'ouverture de cette page. '
+      + 'Recharge la page (F5) avant de modifier les réglages.</div>';
+    return;
+  }
+  const r = { rules: _asRenderRules, all: _asRenderAll, icons: _asRenderIcons, vars: _asRenderVars, css: _asRenderCss, setups: _asRenderSetups }[_asTab] || _asRenderRules;
+  body.innerHTML = r();
+  _asMountColorPickers(body);
+  body.scrollTop = scroll;
+}
+
+function _asPropRow(prop, label, kind, value, placeholder) {
+  let helper = '';
+  if (kind === 'color') helper = '<span data-color-helper></span>';
+  else if (kind === 'font') {
+    const fonts = (_asCur.fonts || '').split(',').map(s => s.trim()).filter(Boolean).map(f => "'" + f + "', sans-serif").concat(AS_FONTS);
+    helper = '<select data-font><option value="">Choisir…</option>' + fonts.map(f => '<option value="' + _asEsc(f) + '">' + _asEsc(f.split(',')[0].replace(/'/g, '')) + '</option>').join('') + '</select>';
+  } else if (kind.startsWith('range:')) {
+    const [, min, max, step, unit] = kind.split(':');
+    const n = parseFloat(value !== '' ? value : placeholder);
+    helper = '<input type="range" data-range data-unit="' + unit + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + (isNaN(n) ? min : n) + '">';
+  }
+  return '<div class="as-prop' + (value !== '' ? ' as-set' : '') + '" data-prop="' + _asEsc(prop) + '">'
+    + '<span class="as-pl" title="' + _asEsc(prop) + '">' + _asEsc(label) + '</span>'
+    + '<input type="text" data-pv value="' + _asEsc(value) + '" placeholder="' + _asEsc(placeholder) + '" spellcheck="false">'
+    + helper
+    + '<button type="button" data-act="clr" title="Revenir à l\'origine">✕</button>'
+    + _asChipsHtml(prop, kind, value, placeholder) + '</div>';
+}
+const _asAddPropRow = () => '<div class="as-row"><select data-f="addprop"><option value="">+ Ajouter une propriété…</option>'
+  + AS_ADDABLE.map(p => '<option value="' + p + '">' + _asEsc(_asPropLabel(p)) + (AS_PROP_LABELS[p] ? ' (' + p + ')' : '') + '</option>').join('')
+  + '</select></div>';
+
+// Bloc d'une règle de style.css (Tout le CSS, Choisir dans la page) : en-tête + éditeur si dépliée.
+function _asXBlock(en) {
+  const ed = _asCur.edits[en.id], nb = ed ? Object.keys(ed.props).length : 0, open = _asXOpen === en.id;
+  let h = '<div class="as-rule' + (open ? ' as-open' : '') + '" data-eid="' + en.id + '">'
+    + '<div class="as-rule-head" data-act="xtoggle" data-flash="' + _asEsc(en.sel) + '">'
+    + '<span class="as-rule-name">' + (open ? '▾ ' : '▸ ') + '<code>' + _asEsc(en.sel) + '</code>'
+    + (en.media ? ' <span class="as-n">@' + _asEsc(en.media) + '</span>' : '') + '</span>'
+    + (nb ? '<span class="as-mod">' + nb + ' modif.</span>' : '') + '</div>';
+  if (open) {
+    const decls = _asParseDecls(en.orig), props = ed ? ed.props : {};
+    h += '<div class="as-ed"><div class="as-hint">Texte gris = valeur d\'origine. Ajoute « !important » à une valeur pour la forcer.</div>';
+    const lbl = p => AS_PROP_LABELS[p] ? AS_PROP_LABELS[p] + ' · ' + p : p;
+    decls.forEach(d => { h += _asPropRow(d.p, lbl(d.p) + (d.imp ? ' !' : ''), _asKindFor(d.p, d.v) || _asKindOfProp(d.p, d.v), props[d.p] || '', d.v); });
+    const added = Object.keys(props).concat(_asPending['e:' + en.id] || []).filter((k, i, a) => a.indexOf(k) === i && !decls.some(d => d.p === k));
+    added.forEach(k => { h += _asPropRow(k, lbl(k), _asKindOfProp(k, props[k]), props[k] || '', ''); });
+    h += '<div class="as-grp">Ajouter une propriété à cette règle</div>' + _asAddPropRow()
+      + (nb ? '<div class="as-row"><button type="button" data-act="xreset" class="as-danger">Remettre cette règle d\'origine</button></div>' : '')
+      + '</div>';
+  }
+  return h + '</div>';
+}
+function _asRenderRules() {
+  let h = '<div class="as-row">'
+    + '<button type="button" data-act="pick"' + (_asPicking ? ' class="as-armed"' : '') + '>' + (_asPicking ? 'Clique un élément de l\'appli… (Échap = annuler)' : 'Choisir dans la page') + '</button>'
+    + '<button type="button" data-act="add-sel">+ Sélecteur CSS</button></div>'
+    + '<div class="as-row"><select data-f="catalog"><option value="">+ Ajouter une cible courante…</option>'
+    + AS_CATALOG.map(([g, items]) => '<optgroup label="' + _asEsc(g) + '">' + items.map(([l, s]) => '<option value="' + _asEsc(s) + '">' + _asEsc(l) + '</option>').join('') + '</optgroup>').join('')
+    + '</select></div>';
+  const pc = _asPickCandidates;
+  if (pc) {
+    h += '<div class="as-pick"><div class="as-row"><span>Élément choisi : ' + _asEsc(pc.desc) + '</span><button type="button" data-act="pick-close">✕</button></div>'
+      + (pc.icon ? '<div class="as-row"><button type="button" data-act="icon-from-pick" data-icon="' + _asEsc(pc.icon) + '">Remplacer le dessin de cette icône (' + _asEsc(pc.icon) + ')</button></div>' : '')
+      + '<div class="as-hint">Survole une ligne pour voir en pointillés ce qui est touché. Les règles de l\'appli se modifient sur place : les autres états (survol, cochée…) restent corrects.</div>'
+      + '<div class="as-grp">Règles de l\'appli qui s\'appliquent à cet élément (' + pc.now.length + ')</div>'
+      + pc.now.map(_asXBlock).join('')
+      + '<div class="as-grp">Ses autres états et variantes (' + pc.other.length + ')</div>'
+      + (pc.other.length ? pc.other.map(_asXBlock).join('') : '<div class="as-hint">Aucun.</div>')
+      + '<div class="as-grp">Ou créer une règle générale (forcée, écrase aussi les états)</div>'
+      + pc.list.map((c, i) => '<div class="as-cand" data-act="cand" data-i="' + i + '" data-flash="' + _asEsc(c.sel) + '">'
+        + '<code>' + _asEsc(c.sel) + '</code> <span class="as-n">' + c.n + ' élément' + (c.n > 1 ? 's' : '') + '</span><div class="as-who">' + _asEsc(c.who) + '</div></div>').join('')
+      + '</div>';
+  }
+  const rules = _asSortedRules(_asCur);
+  h += '<div class="as-grp">Règles générales (' + rules.length + ')</div>';
+  if (!rules.length) h += '<div class="as-hint">Aucune. Choisis un élément dans la page ou une cible courante.</div>';
+  rules.forEach((r, i) => {
+    const n = _asCount(r.sel), open = _asOpenRuleId === r.id, nb = Object.keys(r.props).length;
+    h += '<div class="as-rule' + (open ? ' as-open' : '') + '" data-rid="' + r.id + '">'
+      + '<div class="as-rule-head" data-act="toggle" data-flash="' + _asEsc(r.sel) + '">'
+      + '<span class="as-rule-name">' + (open ? '▾ ' : '▸ ') + _asEsc(r.label || r.sel || '(sans sélecteur)') + '</span>'
+      + '<span class="as-n">' + (n < 0 ? 'sélecteur invalide' : n + ' élém.') + ' · ' + nb + ' réglage' + (nb > 1 ? 's' : '') + '</span>'
+      + '<button type="button" data-act="up"' + (i ? '' : ' disabled') + '>↑</button>'
+      + '<button type="button" data-act="down"' + (i < rules.length - 1 ? '' : ' disabled') + '>↓</button>'
+      + '<button type="button" data-act="del-rule" class="as-danger">Supprimer</button></div>';
+    if (open) {
+      h += '<div class="as-ed">'
+        + '<label class="as-line"><span>Nom</span><input type="text" data-rf="label" value="' + _asEsc(r.label) + '" placeholder="(facultatif)"></label>'
+        + '<label class="as-line"><span>Sélecteur</span><input type="text" data-rf="sel" value="' + _asEsc(r.sel) + '" spellcheck="false" placeholder="ex. .btn-path, button:hover"></label>'
+        + '<label class="as-check"><input type="checkbox" data-rf="deep"' + (r.deep ? ' checked' : '') + '> Couleur du texte appliquée aussi à tout le contenu (nécessaire pour le texte des boutons)</label>'
+        + '<div class="as-hint">Texte gris d\'un champ = valeur actuelle d\'origine. Tout format CSS accepté (px, rem, %, rgba(…)…).</div>';
+      AS_PROPS.forEach(([g, props]) => {
+        h += '<div class="as-grp">' + _asEsc(g) + '</div>';
+        props.forEach(([prop, label, kind]) => { h += _asPropRow(prop, label, kind, r.props[prop] || '', _asComputed(r.sel, prop)); });
+      });
+      h += '<div class="as-grp">Autres propriétés CSS</div>';
+      Object.keys(r.props).concat(_asPending['r:' + r.id] || []).filter((k, i, a) => a.indexOf(k) === i && !AS_KNOWN_PROPS.includes(k))
+        .forEach(k => { h += _asPropRow(k, _asPropLabel(k), _asKindOfProp(k, r.props[k]), r.props[k] || '', _asComputed(r.sel, k)); });
+      h += _asAddPropRow() + '</div>';
+    }
+    h += '</div>';
+  });
+  return h;
+}
+function _asRenderAll() {
+  return '<div class="as-hint">Toutes les règles CSS de l\'appli (' + _asIndexRules().length + '). Les modifier ici change la règle elle-même : '
+    + 'tous les états (survol, case cochée, ligne de bingo, dernière case…) gardent leur logique. '
+    + 'Recherche par sélecteur, propriété ou valeur (ex. « bingo-cell », « checked », « #e8c547 », « lucide »).</div>'
+    + '<div class="as-row"><input type="text" data-f="xsearch" value="' + _asEsc(_asXQuery) + '" placeholder="Rechercher…" spellcheck="false"></div>'
+    + '<label class="as-check"><input type="checkbox" data-f="xmod"' + (_asXModOnly ? ' checked' : '') + '> Seulement les règles modifiées</label>'
+    + '<div class="as-xres">' + _asRenderAllResults() + '</div>';
+}
+function _asRenderAllResults() {
+  const idx = _asIndexRules(), q = _asXQuery.trim().toLowerCase();
+  let h = '';
+  // Modifications dont la règle n'existe plus (style.css changé depuis) : supprimables.
+  const orphans = Object.keys(_asCur.edits).filter(id => !_asRuleById(id));
+  orphans.forEach(id => {
+    const e = _asCur.edits[id];
+    h += '<div class="as-setup" data-oid="' + id + '"><span class="as-setup-name">Introuvable : <code>' + _asEsc(e.sel) + '</code></span>'
+      + '<button type="button" data-act="xdel-orphan" class="as-danger">Supprimer</button></div>';
+  });
+  const list = idx.filter(en => (!_asXModOnly || _asCur.edits[en.id]) && (!q || (en.sel + ' ' + en.media + ' ' + en.orig).toLowerCase().includes(q)));
+  let shown = list.slice(0, AS_X_LIMIT);
+  const open = _asXOpen && list.find(en => en.id === _asXOpen);
+  if (open && !shown.includes(open)) shown = [open].concat(shown);
+  h += shown.map(_asXBlock).join('');
+  if (!list.length) h += '<div class="as-hint">Aucune règle trouvée.</div>';
+  else if (list.length > AS_X_LIMIT) h += '<div class="as-hint">' + (list.length - AS_X_LIMIT) + ' autres règles : affine la recherche.</div>';
+  return h;
+}
+function _asRefreshAllResults() {
+  const box = _asPanel && _asPanel.querySelector('.as-xres');
+  if (!box) return;
+  box.innerHTML = _asRenderAllResults();
+  _asMountColorPickers(box);
+}
+function _asRenderIcons() {
+  _asLoadIconNames();
+  const map = _asCur.icons;
+  const hasLucide = !!(window.lucide && lucide.icons);
+  let h = '<div class="as-hint">Remplace le dessin d\'une icône partout dans l\'appli : « Galerie » sur une ligne, puis clic sur une icône de la galerie (ou tape son nom). '
+    + 'Couleur, taille, épaisseur : bouton « Style ».</div>';
+  if (!hasLucide) return h + '<div class="as-hint">Bibliothèque Lucide indisponible.</div>';
+  const names = [...new Set((_asIconNames || []).concat(Object.keys(map)))].sort();
+  const uq = _asIconUsedQuery.trim().toLowerCase();
+  h += '<div class="as-row"><input type="text" data-f="iused" value="' + _asEsc(_asIconUsedQuery) + '" placeholder="Filtrer les icônes de l\'appli…" spellcheck="false"></div>'
+    + '<div class="as-icon-list">';
+  if (!_asIconNames || (!_asIconNames.length && !names.length)) h += '<div class="as-hint">Recherche des icônes utilisées…</div>';
+  names.filter(n => !uq || n.includes(uq) || (map[n] || '').toLowerCase().includes(uq)).forEach(n => {
+    const rep = map[n] || '';
+    h += '<div class="as-icon-row' + (rep ? ' as-set' : '') + (_asIconTarget === n ? ' as-target' : '') + '" data-icon="' + _asEsc(n) + '" data-flash="svg[data-lucide=&quot;' + _asEsc(n) + '&quot;]">'
+      + _asIconSvg(n) + '<span class="as-icon-name">' + _asEsc(n) + '</span><span>→</span>' + (rep ? _asIconSvg(rep) : '<span class="as-ico"></span>')
+      + '<input type="text" data-iconrep value="' + _asEsc(rep) + '" placeholder="remplacer par…" spellcheck="false">'
+      + '<button type="button" data-act="icon-target">Galerie</button>'
+      + '<button type="button" data-act="icon-style">Style</button>'
+      + '<button type="button" data-act="icon-clr" title="Icône d\'origine">✕</button></div>';
+  });
+  h += '</div><div class="as-grp">Galerie Lucide — '
+    + (_asIconTarget ? 'clic = remplacer « ' + _asEsc(_asIconTarget) + ' »' : 'clique d\'abord « Galerie » sur une ligne') + '</div>'
+    + '<div class="as-row"><input type="text" data-f="igal" value="' + _asEsc(_asIconGalQuery) + '" placeholder="Rechercher une icône (en anglais : star, heart, arrow…)" spellcheck="false"></div>'
+    + '<div class="as-igal">' + _asRenderGallery() + '</div>';
+  return h;
+}
+function _asRenderGallery() {
+  const q = _asIconGalQuery.trim().toLowerCase().replace(/[-_\s]+/g, '');
+  const keys = Object.keys(lucide.icons).filter(k => !q || k.toLowerCase().includes(q));
+  return keys.slice(0, AS_GAL_LIMIT).map(k => '<button type="button" class="as-gal-btn" data-act="icon-pick" data-key="' + _asEsc(k) + '" title="' + _asEsc(k) + '">' + _asIconSvg(k) + '</button>').join('')
+    + (keys.length > AS_GAL_LIMIT ? '<div class="as-hint">' + (keys.length - AS_GAL_LIMIT) + ' autres : affine la recherche.</div>' : '');
+}
+function _asRootVars() {
+  const out = [];
+  for (const sh of document.styleSheets) {
+    if (sh.ownerNode && sh.ownerNode.id === 'lm-app-style') continue;
+    let rules;
+    try { rules = sh.cssRules; } catch (e) { continue; }
+    for (const r of rules) {
+      if (r.selectorText !== ':root') continue;
+      for (let i = 0; i < r.style.length; i++) {
+        const n = r.style[i];
+        if (n.startsWith('--') && !out.some(o => o.name === n)) out.push({ name: n, def: r.style.getPropertyValue(n).trim() });
+      }
+    }
+  }
+  return out;
+}
+function _asRenderVars() {
+  let h = '<div class="as-hint">Couleurs de base utilisées partout dans l\'appli. Les autres variables se trouvent dans « Tout le CSS ».</div>'
+    + '<label class="as-line"><span>Polices Google à charger</span><input type="text" data-f="fonts" value="' + _asEsc(_asCur.fonts) + '" placeholder="ex. Roboto, Lobster" spellcheck="false"></label>'
+    + '<div class="as-hint">Noms exacts de fonts.google.com, séparés par des virgules ; elles apparaissent ensuite dans le choix « Police ».</div>';
+  const root = getComputedStyle(document.documentElement);
+  _asRootVars().forEach(v => {
+    const isColor = /^(#|rgb|hsl)/i.test(v.def);
+    // Valeur d'origine en gris : celle du thème de couleur actif (calculée), sauf si déjà réglée (alors celle de style.css).
+    const placeholder = _asCur.vars[v.name] ? v.def : root.getPropertyValue(v.name).trim();
+    h += '<div class="as-var" data-var="' + _asEsc(v.name) + '">'
+      + _asPropRow(v.name, AS_VAR_LABELS[v.name] || v.name, isColor ? 'color' : /^--font/.test(v.name) ? 'font' : _asKindFor(v.name, v.def), _asCur.vars[v.name] || '', placeholder)
+      + '</div>';
+  });
+  return h;
+}
+function _asRenderCss() {
+  return '<div class="as-hint">CSS écrit à la main, appliqué en dernier, à tout le monde. Validé quand tu cliques en dehors du champ. '
+    + 'Attention : contrairement aux autres onglets, il peut aussi modifier ce panneau.</div>'
+    + '<textarea data-f="css" spellcheck="false" placeholder=".btn-path { color: red !important; }">' + _asEsc(_asCur.css) + '</textarea>';
+}
+function _asFmtDate(t) {
+  if (!t) return '';
+  const d = new Date(t);
+  return d.toLocaleDateString('fr-FR') + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+function _asRenderSetups() {
+  let h = '<div class="as-row"><input type="text" data-new="setup" placeholder="Nom du setup" maxlength="60">'
+    + '<button type="button" data-act="save-setup">Enregistrer l\'état actuel</button></div>';
+  const ids = Object.keys(_asSetups).sort((a, b) => (_asSetups[b].savedAt || 0) - (_asSetups[a].savedAt || 0));
+  if (!ids.length) h += '<div class="as-hint">Aucun setup enregistré.</div>';
+  ids.forEach(id => {
+    const s = _asSetups[id];
+    h += '<div class="as-setup" data-sid="' + _asEsc(id) + '"><span class="as-setup-name">' + _asEsc(s.name || '(sans nom)') + '</span>'
+      + '<span class="as-n">' + _asFmtDate(s.savedAt) + '</span>'
+      + '<button type="button" data-act="load-setup">Charger</button>'
+      + '<button type="button" data-act="over-setup">Écraser</button>'
+      + '<button type="button" data-act="del-setup" class="as-danger">Supprimer</button></div>';
+  });
+  if (_asAutoBackup && _asAutoBackup.data) {
+    h += '<div class="as-grp">Sauvegarde automatique</div><div class="as-setup" data-sid="__auto__"><span class="as-setup-name">État avant le dernier chargement / réinitialisation</span>'
+      + '<span class="as-n">' + _asFmtDate(_asAutoBackup.savedAt) + '</span><button type="button" data-act="load-setup">Charger</button></div>';
+  }
+  h += '<div class="as-grp">Retour à l\'origine</div>'
+    + '<div class="as-row"><button type="button" data-act="reset-all" class="as-danger">Tout réinitialiser (apparence d\'origine)</button></div>'
+    + '<div class="as-grp">Rendre un setup définitif</div>'
+    + '<div class="as-hint">Demande à Claude « intègre le setup &lt;nom&gt; » : il l\'écrit dans le CSS d\'origine. '
+    + 'Après le push et le déploiement, les réglages de ce panneau se vident tout seuls (ils font alors partie de l\'origine).</div>'
+    + '<div class="as-hint">Charger un setup ou tout réinitialiser enregistre d\'abord l\'état actuel dans la sauvegarde automatique. Le bouton « Annuler » permet aussi de revenir en arrière étape par étape.</div>';
+  return h;
+}
+function _asMountColorPickers(root) {
+  root.querySelectorAll('[data-color-helper]').forEach(slot => {
+    const row = slot.closest('[data-prop]');
+    const txt = row.querySelector('[data-pv]');
+    const picker = buildColorPicker(_asToHex(txt.value) || _asToHex(txt.placeholder) || '#808080');
+    slot.replaceWith(picker);
+    const sync = commit => {
+      txt.value = picker.value;
+      _asSetField(row, picker.value);
+      row.classList.add('as-set');
+      if (commit) _asCommit(); else _asApply();
+    };
+    picker.addEventListener('input', () => sync(false));
+    picker.addEventListener('change', () => sync(true));
+  });
+}
+// Écrit la valeur d'une ligne (règle de style.css, variable ou règle générale) dans l'état local.
+function _asSetField(row, val) {
+  const eidEl = row.closest('[data-eid]');
+  if (eidEl) {
+    const id = eidEl.dataset.eid;
+    let ed = _asCur.edits[id];
+    if (!ed) {
+      const en = _asRuleById(id);
+      if (!en) return;
+      ed = _asCur.edits[id] = { sel: en.sel, media: en.media, n: en.n, props: {} };
+    }
+    ed.props[row.dataset.prop] = val;
+    return;
+  }
+  const varEl = row.closest('[data-var]');
+  if (varEl) { _asCur.vars[varEl.dataset.var] = val; return; }
+  const ruleEl = row.closest('[data-rid]');
+  const r = ruleEl && _asCur.rules[ruleEl.dataset.rid];
+  if (r) r.props[row.dataset.prop] = val;
+}
+
+function _asOnField(e, commit) {
+  const t = e.target;
+  if (t.closest('.color-picker-field')) return;
+  const f = t.dataset.f;
+  if (f === 'preview') { _asPreviewOff = t.checked; _asApply(); return; }
+  if (f === 'catalog') {
+    if (!commit || !t.value) return;
+    _asAddRule(t.value, t.options[t.selectedIndex].textContent);
+    return;
+  }
+  if (f === 'css') { _asCur.css = t.value; if (commit) _asCommit(); else _asApply(); return; }
+  if (f === 'fonts') { if (commit) { _asCur.fonts = t.value; _asCommit(); _asRender(); } return; }
+  if (f === 'xsearch') {
+    if (commit) return;
+    _asXQuery = t.value;
+    clearTimeout(_asXTimer);
+    _asXTimer = setTimeout(_asRefreshAllResults, 150);
+    return;
+  }
+  if (f === 'addprop') {
+    if (!commit || !t.value) return;
+    const eEl = t.closest('[data-eid]'), rEl = t.closest('[data-rid]');
+    const key = eEl ? 'e:' + eEl.dataset.eid : rEl ? 'r:' + rEl.dataset.rid : null;
+    if (!key) return;
+    (_asPending[key] = _asPending[key] || []).push(t.value);
+    _asRender();
+    return;
+  }
+  if (f === 'xmod') { _asXModOnly = t.checked; if (commit) _asRefreshAllResults(); return; }
+  if (f === 'iused') { if (!commit) { _asIconUsedQuery = t.value; clearTimeout(_asXTimer); _asXTimer = setTimeout(() => { _asRender(); const i = _asPanel.querySelector('[data-f="iused"]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 200); } return; }
+  if (f === 'igal') {
+    if (commit) return;
+    _asIconGalQuery = t.value;
+    clearTimeout(_asXTimer);
+    _asXTimer = setTimeout(() => { const g = _asPanel.querySelector('.as-igal'); if (g) g.innerHTML = _asRenderGallery(); }, 150);
+    return;
+  }
+  if (t.hasAttribute('data-iconrep')) {
+    if (!commit) return;
+    const name = t.closest('[data-icon]').dataset.icon, v = t.value.trim();
+    if (v && !_asIconKey(v)) { t.classList.add('as-bad'); return; }
+    if (v) _asCur.icons[name] = _asIconKey(v); else delete _asCur.icons[name];
+    _asCommit(); _asRender();
+    return;
+  }
+  const row = t.closest('[data-prop]');
+  if (row) {
+    const txt = row.querySelector('[data-pv]');
+    if (t.hasAttribute('data-range')) txt.value = t.value + (t.dataset.unit || '');
+    else if (t.hasAttribute('data-font')) { if (!t.value) return; txt.value = t.value; t.value = ''; commit = true; }
+    else if (t.hasAttribute('data-pv')) {
+      const rg = row.querySelector('[data-range]');
+      const n = parseFloat(t.value);
+      if (rg && !isNaN(n)) rg.value = n;
+      const cp = row.querySelector('.color-picker-field');
+      if (cp && _asToHex(t.value)) cp.value = _asToHex(t.value);
+    } else return;
+    _asSetField(row, txt.value);
+    row.classList.toggle('as-set', txt.value.trim() !== '');
+    row.querySelectorAll('.as-chip').forEach(c => c.classList.toggle('as-on', c.dataset.v === txt.value));
+    if (commit) _asCommit(); else _asApply();
+    return;
+  }
+  const rf = t.dataset.rf;
+  const ruleEl = t.closest('[data-rid]');
+  const r = ruleEl && _asCur.rules[ruleEl.dataset.rid];
+  if (!rf || !r) return;
+  if (rf === 'label') r.label = t.value;
+  else if (rf === 'sel') r.sel = t.value;
+  else if (rf === 'deep') r.deep = t.checked;
+  if (rf === 'deep' || rf === 'sel') { if (commit) _asCommit(); else _asApply(); }
+  else if (commit) _asCommit();
+  if (commit && (rf === 'sel' || rf === 'label')) _asRender(); // titre, nombre d'éléments, valeurs d'origine
+}
+
+function _asOnClick(e) {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  const act = b.dataset.act;
+  const ruleEl = b.closest('[data-rid]');
+  const rid = ruleEl && ruleEl.dataset.rid;
+  const eidEl = b.closest('[data-eid]');
+  const eid = eidEl && eidEl.dataset.eid;
+  const setupEl = b.closest('[data-sid]');
+  const sid = setupEl && setupEl.dataset.sid;
+  const iconEl = b.closest('[data-icon]');
+  const icon = iconEl && iconEl.dataset.icon;
+  switch (act) {
+    case 'close': _asClosePanel(); break;
+    case 'tab': _asTab = b.dataset.tab; _asRender(); break;
+    case 'undo': _asDoUndo(); break;
+    case 'pick': if (_asPicking) _asStopPick(); else _asStartPick(); break;
+    case 'pick-close': _asPickCandidates = null; _asFlash(null); _asRender(); break;
+    case 'cand': {
+      const c = _asPickCandidates && _asPickCandidates.list[+b.dataset.i];
+      if (!c) return;
+      _asPickCandidates = null;
+      _asFlash(null);
+      _asAddRule(c.sel, '');
+      break;
+    }
+    case 'add-sel': _asAddRule('', ''); break;
+    case 'toggle': _asOpenRuleId = _asOpenRuleId === rid ? null : rid; _asRender(); break;
+    case 'xtoggle': _asXOpen = _asXOpen === eid ? null : eid; _asRender(); break;
+    case 'xreset':
+      if (!_asConfirm2('xreset:' + eid, b)) return;
+      delete _asCur.edits[eid];
+      _asCommit(); _asRender();
+      break;
+    case 'xdel-orphan':
+      delete _asCur.edits[b.closest('[data-oid]').dataset.oid];
+      _asCommit(); _asRender();
+      break;
+    case 'up': case 'down': {
+      const list = _asSortedRules(_asCur);
+      const i = list.findIndex(r => r.id === rid), j = act === 'up' ? i - 1 : i + 1;
+      if (i < 0 || j < 0 || j >= list.length) return;
+      list.forEach((r, k) => { _asCur.rules[r.id].order = k + 1; });
+      _asCur.rules[list[i].id].order = j + 1;
+      _asCur.rules[list[j].id].order = i + 1;
+      _asCommit(); _asRender();
+      break;
+    }
+    case 'del-rule':
+      if (!_asConfirm2('del-rule:' + rid, b)) return;
+      delete _asCur.rules[rid];
+      if (_asOpenRuleId === rid) _asOpenRuleId = null;
+      _asFlash(null);
+      _asCommit(); _asRender();
+      break;
+    case 'clr': {
+      const row = b.closest('[data-prop]');
+      const varEl = b.closest('[data-var]');
+      if (eid) { if (_asCur.edits[eid]) delete _asCur.edits[eid].props[row.dataset.prop]; }
+      else if (varEl) delete _asCur.vars[varEl.dataset.var];
+      else if (_asCur.rules[rid]) delete _asCur.rules[rid].props[row.dataset.prop];
+      _asCommit(); _asRender();
+      break;
+    }
+    case 'choice': {
+      const row = b.closest('[data-prop]');
+      const txt = row.querySelector('[data-pv]'), v = b.dataset.v;
+      txt.value = v;
+      const rg = row.querySelector('[data-range]'), n = parseFloat(v);
+      if (rg && !isNaN(n)) rg.value = n;
+      const cp = row.querySelector('.color-picker-field');
+      if (cp && _asToHex(v)) cp.value = _asToHex(v);
+      _asSetField(row, v);
+      row.classList.add('as-set');
+      row.querySelectorAll('.as-chip').forEach(c => { c.classList.toggle('as-on', c.dataset.v === v); c.classList.remove('as-orig'); });
+      _asCommit();
+      break;
+    }
+    case 'icon-target': _asIconTarget = _asIconTarget === icon ? null : icon; _asRender(); break;
+    case 'icon-pick':
+      if (!_asIconTarget) return;
+      _asCur.icons[_asIconTarget] = b.dataset.key;
+      _asCommit(); _asRender();
+      break;
+    case 'icon-clr': delete _asCur.icons[icon]; _asCommit(); _asRender(); break;
+    case 'icon-style': _asAddRule('svg[data-lucide="' + icon + '"], svg.lucide-' + icon, 'Icône ' + icon); break;
+    case 'icon-from-pick':
+      _asIconTarget = b.dataset.icon;
+      _asIconUsedQuery = b.dataset.icon;
+      _asTab = 'icons';
+      _asRender();
+      break;
+    case 'save-setup': {
+      const input = b.closest('.as-row').querySelector('[data-new="setup"]');
+      const name = input.value.trim() || ('Setup du ' + _asFmtDate(Date.now()));
+      _asRef().child('setups/' + _asNewId('s')).set(sanitizeForFirebase({ name, savedAt: Date.now(), data: JSON.parse(_asStable(_asCur)) }))
+        .catch(err => console.warn('appStyle setup save error:', err));
+      input.value = '';
+      break;
+    }
+    case 'over-setup':
+      if (!_asConfirm2('over:' + sid, b)) return;
+      _asRef().child('setups/' + sid).update(sanitizeForFirebase({ savedAt: Date.now(), data: JSON.parse(_asStable(_asCur)) }))
+        .catch(err => console.warn('appStyle setup save error:', err));
+      break;
+    case 'del-setup':
+      if (!_asConfirm2('del:' + sid, b)) return;
+      _asRef().child('setups/' + sid).remove();
+      break;
+    case 'load-setup': {
+      const src = sid === '__auto__' ? _asAutoBackup : _asSetups[sid];
+      if (!src) return;
+      if (sid !== '__auto__') _asSaveAutoBackup();
+      _asCur = _asNormalize(src.data);
+      _asOpenRuleId = null;
+      _asCommit(); _asRender();
+      break;
+    }
+    case 'reset-all':
+      if (!_asConfirm2('reset', b)) return;
+      _asSaveAutoBackup();
+      _asCur = _asNormalize(null);
+      _asOpenRuleId = null;
+      _asCommit(); _asRender();
+      break;
+  }
+}
+document.getElementById('btn-open-appstyle').addEventListener('click', () => { closePrefsModal(); openAppStylePanel(); });
+// Démarrage : règles de style.css modifiées et icônes remplacées réappliquées tout de suite (dernière
+// version connue), avant l'affichage de la page ; Firebase prend le relais à la connexion.
+try {
+  const st = JSON.parse(localStorage.getItem('lmAppStyleState') || 'null');
+  if (st && (+st.base || 0) === AS_BASE) {
+    const n = _asNormalize(st);
+    _asCur.edits = n.edits;
+    _asCur.icons = n.icons;
+    _asApplyEdits();
+    _asApplyIcons(true);
+  }
+} catch (e) {}

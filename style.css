@@ -4,11 +4,12 @@
 ═══════════════════════════════════════════════ */
 
 :root {
-  --bg:           #0e0e10;
-  --surface:      #18181c;
-  --surface-2:    #22222a;
-  --surface-3:    #2a2a35;
-  --border:       #2e2e3a;
+  /* Fond + cadres : bleu imposé à tous (2026-12-02, plus de choix Gris/Bleu/Rouge/Vert dans Préférences). */
+  --bg:           #0a0e16;
+  --surface:      #121a28;
+  --surface-2:    #1a2436;
+  --surface-3:    #212d42;
+  --border:       #2a3850;
   --accent:       #e8c547;
   --accent-dim:   #a88c28;
   --accent-glow:  rgba(232, 197, 71, 0.15);
@@ -32,29 +33,6 @@
   --plus-green-soft:  rgba(21, 128, 61, 0.14); /* survol de "+ Tier list" dans les menus seulement */
   --plus-blue:        #1d4ed8;
   --plus-gap:         20px;
-}
-/* Couleurs au choix (Profil > Préférences > Couleurs) : fond (--bg) + cadres (--surface*, --border).
-   Sans attribut = gris d'origine ci-dessus. Les aperçus des boutons reprennent ces valeurs (index.html). */
-html[data-color-theme="blue"] {
-  --bg:        #0a0e16;
-  --surface:   #121a28;
-  --surface-2: #1a2436;
-  --surface-3: #212d42;
-  --border:    #2a3850;
-}
-html[data-color-theme="red"] {
-  --bg:        #120a0b;
-  --surface:   #1e1214;
-  --surface-2: #2a1a1d;
-  --surface-3: #332024;
-  --border:    #3d272c;
-}
-html[data-color-theme="green"] {
-  --bg:        #0a110d;
-  --surface:   #121c16;
-  --surface-2: #1a271f;
-  --surface-3: #203027;
-  --border:    #283a2f;
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1891,10 +1869,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   flex-wrap: nowrap;
   align-items: stretch;
 }
-/* Préférence "favorite à droite" (modal Préférences) : la colonne secondaire passe à gauche. */
-.grid-wrapper.grid-wrapper-has-main.grid-wrapper-main-right {
-  flex-direction: row-reverse;
-}
 /* Autres grilles centrées verticalement dans leur colonne (marges auto plutôt que
    justify-content:center, qui rendrait le haut inaccessible si la colonne déborde et défile). */
 .grid-wrapper.grid-wrapper-has-main .grid-wrapper-secondary-col > .grid-view-wrapper:first-child { margin-top: auto; }
@@ -2947,95 +2921,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
 }
 .prefs-chip:hover { border-color: var(--accent-dim); color: var(--text); }
 .prefs-chip.active { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
-.prefs-side-options {
-  display: flex;
-  gap: 6px;
-}
-.prefs-side-option {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 6px;
-  border-radius: var(--radius);
-  background: var(--surface-2);
-  border: 2px solid var(--border);
-  color: var(--text-dim);
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.15s, color 0.15s, background 0.15s;
-}
-.prefs-side-option:hover { border-color: var(--accent-dim); color: var(--text); }
-.prefs-side-option.active { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
-/* Schéma : grande case (favorite, étoile) + petites cases (autres grilles) ; pss-reverse = favorite à droite. */
-.prefs-side-schema {
-  display: flex;
-  gap: 4px;
-  height: 40px;
-}
-.prefs-side-schema.pss-reverse { flex-direction: row-reverse; }
-/* Choix des couleurs : chaque bouton montre un aperçu (fond + deux cadres) avec ses propres couleurs. */
-.prefs-color-options {
-  display: flex;
-  gap: 6px;
-}
-.prefs-color-option {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 6px;
-  border-radius: var(--radius);
-  background: var(--surface-2);
-  border: 2px solid var(--border);
-  color: var(--text-dim);
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.15s, color 0.15s;
-}
-.prefs-color-option:hover { border-color: var(--accent-dim); color: var(--text); }
-.prefs-color-option.active { border-color: var(--accent); color: var(--accent); }
-.pco-schema {
-  width: 100%;
-  height: 40px;
-  display: flex;
-  gap: 4px;
-  padding: 5px;
-  border-radius: 4px;
-  background: var(--pv-bg);
-  border: 1px solid var(--pv-border);
-}
-.pco-frame {
-  flex: 1;
-  border-radius: 3px;
-  background: var(--pv-surface);
-  border: 1px solid var(--pv-border);
-}
-.pss-main {
-  width: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid currentColor;
-  border-radius: 4px;
-}
-.pss-main [data-lucide] { width: 16px; height: 16px; margin-right: 0; fill: #f5c518; stroke: #f5c518; }
-.pss-col {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.pss-col > span {
-  width: 18px;
-  height: 18px;
-  border: 2px solid currentColor;
-  border-radius: 3px;
-  opacity: 0.6;
-}
 
 /* ══════════════════════════════════════════════════
    TIER LIST
@@ -4808,3 +4693,127 @@ button:not(.ctx-menu-item) *:not(svg):not(svg *):not(.logo-michels) {
 *, *::before, *::after {
   font-family: 'Brygada 1918', Georgia, serif !important;
 }
+
+/* ═══════════════════ Panneau Réglages d'affichage (#as-panel, réservé à jerome, cf app.js) ═══════════════════
+   Couleurs fixes (jamais de var(--…)) : le panneau doit rester lisible quels que soient les réglages. */
+#as-panel {
+  position: fixed;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  min-width: 320px;
+  min-height: 200px;
+  resize: both;
+  overflow: hidden;
+  background: #16161b;
+  border: 1px solid #555;
+  border-radius: 8px;
+  color: #ddd;
+  font-size: 13px;
+}
+#as-panel.hidden { display: none !important; }
+#as-panel .as-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 10px;
+  background: #24242c;
+  border-bottom: 1px solid #444;
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+}
+#as-panel .as-title { flex: 1; font-size: 13px; }
+#as-panel button {
+  background: #33333d;
+  border: 1px solid #555;
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+#as-panel button:hover { background: #44444f; }
+#as-panel button:disabled { opacity: 0.4; cursor: default; }
+#as-panel .as-close { background: #c62828; border-color: #e53935; width: 26px; height: 26px; padding: 0; font-size: 14px; }
+#as-panel .as-close:hover { background: #e53935; }
+#as-panel .as-danger { background: #5a1f1f; border-color: #8a3030; }
+#as-panel .as-armed { background: #b45309; border-color: #f59e0b; }
+#as-panel .as-tabs { display: flex; gap: 2px; padding: 6px 6px 0; border-bottom: 1px solid #444; }
+#as-panel .as-tabs button { border-radius: 4px 4px 0 0; border-bottom: none; }
+#as-panel .as-tabs button.as-on { background: #1d4ed8; border-color: #3b82f6; }
+#as-panel .as-bar { display: flex; align-items: center; gap: 10px; padding: 6px; border-bottom: 1px solid #333; }
+#as-panel .as-bar label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+#as-panel .as-body { flex: 1; min-height: 0; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+#as-panel input[type="text"], #as-panel select, #as-panel textarea {
+  background: #0d0d10;
+  color: #eee;
+  border: 1px solid #444;
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-size: 12px;
+  min-width: 0;
+}
+#as-panel input[type="text"]::placeholder, #as-panel textarea::placeholder { color: #6a6a78; }
+#as-panel textarea { width: 100%; min-height: 300px; flex: 1; font-family: 'Courier New', monospace !important; resize: vertical; }
+#as-panel .as-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#as-panel .as-row > input[type="text"], #as-panel .as-row > select { flex: 1; }
+#as-panel .as-hint { color: #8a8a99; font-size: 11px; }
+#as-panel .as-n { color: #8a8a99; font-size: 11px; white-space: nowrap; }
+#as-panel .as-grp { margin-top: 6px; padding-bottom: 2px; border-bottom: 1px solid #333; color: #f0b429; font-size: 12px; }
+#as-panel .as-line { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 6px; }
+#as-panel .as-check { display: flex; align-items: flex-start; gap: 6px; cursor: pointer; font-size: 12px; }
+#as-panel .as-pick { border: 1px solid #a21caf; border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+#as-panel .as-pick .as-row > span { flex: 1; }
+#as-panel .as-cand { padding: 4px 6px; border-radius: 4px; background: #202028; cursor: pointer; }
+#as-panel .as-cand:hover { background: #3b1d43; }
+#as-panel .as-cand code { color: #7dd3fc; font-family: 'Courier New', monospace !important; }
+#as-panel .as-who { color: #8a8a99; font-size: 11px; }
+#as-panel .as-rule { border: 1px solid #333; border-radius: 6px; }
+#as-panel .as-rule.as-open { border-color: #3b82f6; }
+#as-panel .as-rule-head { display: flex; align-items: center; gap: 6px; padding: 4px 6px; cursor: pointer; background: #1e1e25; border-radius: 6px; }
+#as-panel .as-rule-head:hover { background: #262630; }
+#as-panel .as-rule-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#as-panel .as-ed { display: flex; flex-direction: column; gap: 4px; padding: 6px; }
+#as-panel .as-prop { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+#as-panel .as-prop.as-set .as-pl { color: #4ade80; }
+#as-panel .as-pl { width: 150px; flex-shrink: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#as-panel .as-prop > input[type="text"] { flex: 1; min-width: 80px; }
+#as-panel .as-prop > input[type="range"] { width: 90px; flex-shrink: 0; }
+#as-panel .as-prop > select { width: 90px; flex-shrink: 0; }
+#as-panel .as-prop .color-picker-field { flex-shrink: 0; }
+#as-panel .as-prop .color-picker-field:has(.color-picker:not(.hidden)) { flex-basis: 100%; order: 10; }
+#as-panel .as-setup { display: flex; align-items: center; gap: 6px; padding: 4px 6px; background: #1e1e25; border-radius: 4px; }
+#as-panel .as-setup-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Survol d'une cible dans le panneau : éléments touchés en pointillés magenta. */
+.as-flash { outline: 2px dashed #ff00ff !important; outline-offset: 1px !important; }
+/* "Choisir dans la page" : cadre qui suit l'élément sous la souris. */
+#as-pick-box {
+  display: none;
+  position: fixed;
+  z-index: 10001;
+  pointer-events: none;
+  outline: 2px solid #ff00ff;
+  background: rgba(255, 0, 255, 0.12);
+}
+/* Panneau Réglages d'affichage : onglets Tout le CSS et Icônes. */
+#as-panel .as-tabs { flex-wrap: wrap; }
+#as-panel .as-rule-name code { color: #7dd3fc; font-family: 'Courier New', monospace !important; font-size: 12px; }
+#as-panel .as-mod { color: #4ade80; font-size: 11px; white-space: nowrap; }
+#as-panel .as-ico { width: 20px; height: 20px; flex-shrink: 0; display: inline-block; color: #ddd; }
+#as-panel .as-icon-list { display: flex; flex-direction: column; gap: 2px; max-height: 45%; overflow-y: auto; flex-shrink: 0; }
+#as-panel .as-icon-row { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-radius: 4px; }
+#as-panel .as-icon-row:hover { background: #202028; }
+#as-panel .as-icon-row.as-set .as-icon-name { color: #4ade80; }
+#as-panel .as-icon-row.as-target { outline: 1px solid #f59e0b; }
+#as-panel .as-icon-name { width: 130px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+#as-panel .as-icon-row input[type="text"] { flex: 1; min-width: 60px; }
+#as-panel .as-bad { border-color: #e53935 !important; }
+#as-panel .as-igal { display: flex; flex-wrap: wrap; gap: 3px; }
+#as-panel .as-gal-btn { padding: 4px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; }
+/* Panneau Réglages d'affichage : boutons de choix sous chaque champ (bleu = choisi, pointillés = valeur d'origine). */
+#as-panel .as-chips { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 3px; padding-left: 154px; }
+#as-panel .as-chip { padding: 1px 6px; font-size: 11px; background: #26262f; border-color: #444; }
+#as-panel .as-chip.as-on { background: #1d4ed8; border-color: #3b82f6; }
+#as-panel .as-chip.as-orig { border-style: dashed; border-color: #9a9aaa; }
+#as-panel .as-prop { padding: 2px 0; }
