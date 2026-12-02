@@ -48,7 +48,8 @@
 #as-panel .as-tabs { display: flex; gap: 2px; padding: 6px 6px 0; border-bottom: 1px solid #444; }
 #as-panel .as-tabs button { border-radius: 4px 4px 0 0; border-bottom: none; }
 #as-panel .as-tabs button.as-on { background: #1d4ed8; border-color: #3b82f6; }
-#as-panel .as-bar { display: flex; align-items: center; gap: 10px; padding: 6px; border-bottom: 1px solid #333; }
+#as-panel .as-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px; border-bottom: 1px solid #333; }
+#as-panel .as-bar .as-temp { flex-basis: 100%; order: 9; }
 #as-panel .as-bar label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
 #as-panel .as-body { flex: 1; min-height: 0; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 6px; }
 #as-panel input[type="text"], #as-panel select, #as-panel textarea {

@@ -14407,7 +14407,7 @@ document.getElementById('home-btn-current-event')?.addEventListener('click', _go
 // Réglages temporaires (session en cours, admin seul) : au chargement de la page, CSS d'origine pour tout le monde,
 // admin compris, et rien n'est chargé ni calculé. Le panneau (appstyle.js + appstyle.css) n'est chargé qu'à son
 // ouverture. Incrémenter ?v= ci-dessous à chaque modification de appstyle.js.
-const AS_PANEL_SCRIPT = 'appstyle.js?v=3';
+const AS_PANEL_SCRIPT = 'appstyle.js?v=11';
 const _asLoads = {};
 function _asLoad(src) {
   if (!_asLoads[src]) {

@@ -4,7 +4,7 @@
 // Ses styles sont dans appstyle.css (version AS_CSS_VERSION ci-dessous, à incrémenter à chaque modif de
 // appstyle.css ; la version de ce fichier-ci est AS_PANEL_SCRIPT dans app.js).
 // ──────────────────────────────────────────────
-const AS_CSS_VERSION = 1;
+const AS_CSS_VERSION = 2;
 (function () {
   const l = document.createElement('link');
   l.rel = 'stylesheet';
@@ -23,6 +23,8 @@ const AS_CSS_VERSION = 1;
 //     edits : {<id>: {sel, media, n, props}}           modifications EN PLACE d'une règle de style.css
 //     icons : {'nom-lucide': 'NomRemplacant'}          dessin d'une icône Lucide remplacé partout
 //   autoBackup : {savedAt, data} — réglages en cours sauvegardés automatiquement avant un chargement / une réinitialisation
+//   sessions   : {<id du chargement de page>: {savedAt, data}} — état en cours enregistré en continu (cf _asSaveSession),
+//                pour le retrouver après une fermeture accidentelle ; jamais réappliqué tout seul (onglet Setups > Charger)
 // Un setup devient définitif (pour tout le monde) quand Claude l'intègre au CSS d'origine (« intègre le setup X »).
 // Trois mécanismes d'application :
 // - vars/rules/css/fonts → CSS généré dans <style id="lm-app-style">. Chaque sélecteur reçoit
@@ -36,7 +38,9 @@ const AS_CSS_VERSION = 1;
 // - icons → contenu des <svg class="lucide"> concernés remplacé (MutationObserver pour les icônes créées plus
 //   tard, seulement tant qu'un remplacement est actif), original gardé pour la restauration.
 const AS_EXCL = ':not(#as-panel):not(#as-panel *)';
-const AS_ALWAYS_DEEP = ['font-family', 'font-weight'];
+// Appliqués aussi à tout le contenu de l'élément (sinon un sous-élément qui a sa propre valeur ne changerait pas,
+// ex. le texte d'une case ou d'un bouton) — alignement, italique, majuscules ajoutés le 2026-12-02.
+const AS_ALWAYS_DEEP = ['font-family', 'font-weight', 'text-align', 'font-style', 'text-transform'];
 let _asCur = { base: 0, vars: {}, rules: {}, edits: {}, icons: {}, css: '', fonts: '' };
 let _asCommittedJSON = null;  // dernier état validé (empreinte stable), base de "Annuler" — posé après _asStable
 let _asUndo = [];             // empreintes des états précédents
@@ -357,7 +361,7 @@ const AS_CHOICES = {
   'font-weight': [['400', 'Normal'], ['700', 'Gras']],
   'font-variant': [['normal', 'Normal'], ['small-caps', 'Petites capitales']],
   'text-transform': [['none', 'Normal'], ['uppercase', 'MAJUSCULES'], ['lowercase', 'minuscules'], ['capitalize', 'Première Lettre']],
-  'text-decoration': [['none', 'Aucun'], ['underline', 'Souligné'], ['line-through', 'Barré'], ['overline', 'Trait au-dessus']],
+  'text-decoration': [['none', 'Aucun'], ['underline', 'Souligné'], ['line-through', 'Barré']],
   'text-align': [['left', 'Gauche'], ['center', 'Centré'], ['right', 'Droite'], ['justify', 'Justifié']],
   'white-space': [['normal', 'Retour à la ligne'], ['nowrap', 'Sur une seule ligne'], ['pre-wrap', 'Garder les espaces']],
   'text-overflow': [['clip', 'Couper'], ['ellipsis', 'Points de suspension …']],
@@ -487,7 +491,7 @@ const AS_GAL_LIMIT = 150; // icônes affichées à la fois dans la galerie
 let _asSetups = {};
 let _asAutoBackup = null;
 let _asSetupsListening = false;
-let _asTab = 'inspect';
+let _asTab = 'simple';
 let _asOpenRuleId = null;     // règle générale dépliée (onglet Éléments)
 let _asXOpen = null;          // règle de style.css dépliée (Tout le CSS + "Choisir dans la page")
 let _asXQuery = '';
@@ -629,6 +633,7 @@ function _asCommit() {
   if (_asUndo.length > 100) _asUndo.shift();
   _asCommittedJSON = json;
   _asUpdateUndoBtn();
+  _asScheduleSession();
 }
 function _asDoUndo() {
   if (!_asUndo.length) return;
@@ -637,6 +642,47 @@ function _asDoUndo() {
   _asCommittedJSON = json;
   _asApply();
   _asRender();
+  _asScheduleSession();
+}
+// Sauvegarde continue de la session (demandé 2026-12-02, en cas de fermeture accidentelle ou d'oubli d'enregistrer) :
+// 1 s après chaque modif validée, l'état va dans appStyle/sessions/<id de ce chargement de page> (+ tout de suite à la
+// fermeture du panneau ou de la page). Jamais réappliqué au chargement (réglages temporaires) : onglet Setups > Charger.
+// Seules les AS_SESSION_KEEP sessions les plus récentes sont gardées.
+const AS_SESSION_KEEP = 3;
+const _asSessionId = _asNewId('x');
+let _asSessions = {};
+let _asSessionTimer = null;
+let _asSessionWritten = false;
+let _asSessionHinted = false;
+const _asIsEmptyState = d => _asStable(_asNormalize(d)) === _asStable(_asNormalize(null));
+function _asSaveSession() {
+  clearTimeout(_asSessionTimer);
+  _asSessionTimer = null;
+  if (!isAdmin()) return;
+  _asSessionWritten = true;
+  _asRef().child('sessions/' + _asSessionId).set(sanitizeForFirebase({ savedAt: Date.now(), data: JSON.parse(_asCommittedJSON) }))
+    .catch(e => console.warn('appStyle session save error:', e));
+}
+function _asScheduleSession() { clearTimeout(_asSessionTimer); _asSessionTimer = setTimeout(_asSaveSession, 1000); }
+function _asFlushSession() { if (_asSessionTimer) _asSaveSession(); }
+window.addEventListener('pagehide', _asFlushSession);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') _asFlushSession(); });
+function _asSortedSessions() {
+  return Object.keys(_asSessions).filter(id => _asSessions[id] && typeof _asSessions[id] === 'object')
+    .sort((a, b) => (_asSessions[b].savedAt || 0) - (_asSessions[a].savedAt || 0));
+}
+function _asOnSessions(snap) {
+  _asSessions = snap.val() || {};
+  // Ménage (seulement une fois que cette page a écrit sa session) : garder les plus récentes, dont celle-ci.
+  if (_asSessionWritten) _asSortedSessions().filter(id => id !== _asSessionId).slice(AS_SESSION_KEEP - 1)
+    .forEach(id => _asRef().child('sessions/' + id).remove());
+  // À la 1re ouverture du panneau après un rechargement : signaler qu'une session précédente peut être reprise.
+  if (!_asSessionHinted) {
+    _asSessionHinted = true;
+    const prev = _asSortedSessions().find(id => id !== _asSessionId && !_asIsEmptyState(_asSessions[id].data));
+    if (prev && _asIsEmptyState(JSON.parse(_asCommittedJSON))) _asMsg('Tes réglages de la session précédente sont sauvegardés : onglet Setups > Charger.');
+  }
+  if (_asTab === 'setups') _asRender();
 }
 function _asSaveAutoBackup() {
   _asRef().child('autoBackup').set(sanitizeForFirebase({ savedAt: Date.now(), data: JSON.parse(_asStable(_asCur)) }))
@@ -645,10 +691,11 @@ function _asSaveAutoBackup() {
 function _asListenSetups(on) {
   if (on === _asSetupsListening) return;
   _asSetupsListening = on;
-  const s = _asRef().child('setups'), b = _asRef().child('autoBackup');
-  if (!on) { s.off(); b.off(); return; }
+  const s = _asRef().child('setups'), b = _asRef().child('autoBackup'), x = _asRef().child('sessions');
+  if (!on) { s.off(); b.off(); x.off(); return; }
   s.on('value', snap => { _asSetups = snap.val() || {}; if (_asTab === 'setups') _asRender(); });
   b.on('value', snap => { _asAutoBackup = snap.val() || null; if (_asTab === 'setups') _asRender(); });
+  x.on('value', _asOnSessions);
 }
 
 // ── Outils ──
@@ -698,8 +745,13 @@ function _asPickTarget(e) {
   if (!el || el.closest('#as-panel')) return null;
   return el.closest('svg') || el;
 }
+// Mode simple : un clic sur le texte ou l'icône d'un bouton choisit le bouton (l'icône reste accessible dans le fil).
+function _asPickChoice(el) {
+  if (!el || _asTab !== 'simple' || el.matches('button')) return el;
+  return el.closest('button') || el;
+}
 function _asPickMove(e) {
-  const el = _asPickTarget(e), b = _asPickBox();
+  const el = _asPickChoice(_asPickTarget(e)), b = _asPickBox();
   if (!el) { b.style.display = 'none'; return; }
   const r = el.getBoundingClientRect();
   Object.assign(b.style, { display: 'block', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
@@ -714,7 +766,7 @@ function _asPickClick(e) {
   e.preventDefault();
   e.stopPropagation();
   const el = _asPickTarget(e);
-  if (el) _asInspect(el);
+  if (el) { _asSClicked = el; _asInspect(_asPickChoice(el)); }
   _asStopPick();
 }
 function _asPickKey(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); _asStopPick(); } }
@@ -1224,7 +1276,7 @@ let _asGenOpen = {};
 function _asRenderGeneral() {
   const idx = _asIndexRules();
   let h = '<div class="as-hint">' + AS_BADGE_GEN + ' = s\'applique à toute l\'appli d\'un coup (ex. la police de tous les textes, tous les boutons grisés). '
-    + AS_BADGE_SPE + ' = un seul élément ou un endroit précis : passe plutôt par l\'onglet « Un élément précis ». Clique une catégorie pour la déplier.</div>';
+    + AS_BADGE_SPE + ' = un seul élément ou un endroit précis : passe plutôt par l\'onglet « Réglages ». Clique une catégorie pour la déplier.</div>';
   const sec = (key, title, count, body) => '<div class="as-gen-cat' + (_asGenOpen[key] ? ' as-open' : '') + '">'
     + '<div class="as-gen-head" data-act="gen-toggle" data-key="' + key + '">' + (_asGenOpen[key] ? '▾ ' : '▸ ') + _asEsc(title)
     + (count != null ? ' <span class="as-n">(' + count + ')</span>' : '') + '</div>'
@@ -1241,7 +1293,7 @@ function _asRenderGeneral() {
   return h;
 }
 
-// ── Inspecteur (onglet « Un élément précis ») ──
+// ── Inspecteur (onglet « Inspecteur détaillé », mode avancé) ──
 // Pour l'élément cliqué : ses états (classes d'état ou survol/focus trouvés dans les règles qui le visent), puis
 // pour chaque réglage la règle qui l'emporte (cascade CSS : !important, spécificité, ordre) et la règle à
 // modifier : la sienne la plus précise (celle de l'état choisi hors « Comme affiché »), en !important si une
@@ -1414,7 +1466,7 @@ function _asInspect(el) {
   _asInspScope = {};
   _asPickCandidates = _asCandidates(el);
   _asInspStates = _asStatesFor(el);
-  _asTab = 'inspect';
+  if (_asTab !== 'simple') _asTab = 'inspect';
   _asXOpen = null;
 }
 function _asRenderInspect() {
@@ -1519,13 +1571,254 @@ function _asVerifyInsp(row) {
   _asRender();
 }
 
+// ── Mode simple (onglet « Réglages », par défaut — demandé 2026-12-02) ──
+// L'inspecteur détaillé était trop compliqué et ses réglages parfois sans effet (une autre règle de style.css
+// l'emportait). Ici : seulement les réglages essentiels, et chaque réglage est un réglage FORCÉ (rules) sur l'élément
+// cliqué et ses semblables, dans l'état choisi : il passe toujours devant style.css. Un réglage de l'état
+// « Comme affiché » vaut aussi pour les autres états (survol…), sauf si on règle cet état à part (sélecteur plus
+// précis). Les anciens onglets restent derrière la case « Mode avancé ».
+// Seuls les réglages qui ont une valeur réelle sur l'élément sont affichés (pas d'ombre → pas de ligne « Ombre ») ;
+// les autres sont proposés dans « + Ajouter un réglage » (demandé 2026-12-02), cf _asSimpleIsDefault.
+const AS_SIMPLE_PROPS = [
+  ['Couleurs', [['background', 'Couleur du fond'], ['color', 'Couleur du texte'], ['opacity', 'Opacité']]],
+  ['Texte', [['font-size', 'Taille du texte'], ['font-family', 'Police'], ['font-weight', 'Gras'], ['text-align', 'Alignement du texte'],
+    ['font-style', 'Italique'], ['text-decoration', 'Souligné / barré'], ['text-transform', 'MAJUSCULES / minuscules']]],
+  ['Bordure', [['border', 'Bordure (épaisseur, style, couleur)'], ['border-radius', 'Arrondi des coins']]],
+  ['Taille et espacement', [['width', 'Largeur'], ['height', 'Hauteur'], ['padding', 'Marge intérieure'], ['margin', 'Marge extérieure'],
+    ['gap', 'Espace entre ce qu\'il contient']]],
+  ['Effets', [['box-shadow', 'Ombre / halo'], ['filter', 'Luminosité, contraste, flou…']]],
+];
+const AS_SIMPLE_ICON_PROPS = [
+  ['Icône', [['stroke', 'Couleur de l\'icône'], ['fill', 'Remplissage'], ['stroke-width', 'Épaisseur du trait'], ['width', 'Largeur'], ['height', 'Hauteur'],
+    ['opacity', 'Opacité'], ['margin', 'Marge extérieure'], ['filter', 'Luminosité, contraste, flou…']]],
+];
+// « + Ajouter un réglage » = les réglages ci-dessus non affichés (valeur vide / par défaut) et utiles pour cet élément.
+// Ne jamais y remettre de réglage rarement utile (« plein de trucs ne servent à rien », 2026-12-02).
+const _asSExtra = new Set(); // 'sélecteur|propriété' ajoutés par « + Ajouter un réglage », pas encore réglés (✕ = fermer)
+// Le texte peut-il bouger avec l'alignement ? Non si l'élément est exactement aussi large que son contenu (ex. bouton
+// Mode). Mesure : largeur réelle comparée à la largeur « juste le contenu » (style posé puis remis aussitôt, sans affichage).
+function _asAlignable(el) {
+  if (!el || el.tagName.toLowerCase() === 'svg' || !(el.textContent || '').trim()) return false;
+  const prev = el.getAttribute('style'), w0 = el.getBoundingClientRect().width;
+  [['width', 'max-content'], ['min-width', '0'], ['max-width', 'none'], ['flex', 'none']].forEach(([p, v]) => el.style.setProperty(p, v, 'important'));
+  const w1 = el.getBoundingClientRect().width;
+  if (prev === null) el.removeAttribute('style'); else el.setAttribute('style', prev);
+  return Math.abs(w0 - w1) > 4; // plus large que le texte, ou texte sur plusieurs lignes
+}
+// Réglage sans valeur réelle (rien, ou valeur par défaut) → pas affiché d'office. ctx = { text, alignable, cs }
+function _asSimpleIsDefault(prop, v, ctx) {
+  v = String(v || '').trim();
+  const zero = s => !s || _asSplitSpace(s).every(t => /^-?0(\.0+)?(px|%|em|rem)?$/.test(t));
+  switch (prop) {
+    case 'color': case 'font-size': case 'font-family': return !ctx.text;
+    case 'font-weight': return !ctx.text || (+v < 600 && v !== 'bold');
+    case 'text-align': return !ctx.alignable || /^(start|left|-webkit-auto|auto)?$/.test(v);
+    case 'font-style': return v === '' || v === 'normal';
+    case 'text-decoration': return !v || /^none/.test(v);
+    case 'text-transform': return !v || v === 'none';
+    case 'background': return !v || /^(none|transparent|rgba\(0, 0, 0, 0\))$/.test(v);
+    case 'opacity': return v === '' || +v === 1;
+    case 'border': { const b = _asParseBorder(v); return b.style === 'none' || !b.w; }
+    case 'border-radius': case 'padding': case 'margin': return zero(v);
+    case 'gap': return v === 'normal' || zero(v);
+    case 'box-shadow': case 'filter': case 'fill': return !v || v === 'none';
+    case 'stroke': case 'stroke-width': return false;
+  }
+  return true; // largeur, hauteur… : seulement sur demande
+}
+// Réglage utile pour cet élément (sinon jamais proposé, ex. « Gras » sur un cadre sans texte).
+function _asSimplePossible(prop, ctx) {
+  if (['color', 'font-size', 'font-family', 'font-weight', 'font-style', 'text-decoration', 'text-transform'].includes(prop)) return ctx.text;
+  if (prop === 'text-align') return ctx.alignable;
+  if (prop === 'gap') return !ctx.cs || /flex|grid/.test(ctx.cs.display);
+  return true;
+}
+// Alignement d'un élément en flex : text-align ne déplace pas son contenu → même choix posé sur la répartition flex.
+const AS_ALIGN_FLEX = { left: 'flex-start', start: 'flex-start', center: 'center', right: 'flex-end', end: 'flex-end' };
+function _asSyncAlign(wrap, r, prop, val) {
+  if (prop !== 'text-align' || !wrap || !r) return;
+  const p = wrap.dataset.jc === 'row' ? 'justify-content' : wrap.dataset.jc === 'col' ? 'align-items' : null;
+  if (!p) return;
+  const m = AS_ALIGN_FLEX[String(val || '').trim()];
+  if (m) r.props[p] = m; else delete r.props[p];
+}
+let _asSClicked = null; // élément réellement cliqué (peut être DANS l'élément réglé, ex. texte ou icône d'un bouton)
+// Sélecteur du réglage forcé : l'élément et ses semblables (_asBestSel), ses classes d'état actuelles, puis l'état choisi.
+// Une icône est limitée au type d'élément qui la contient (sinon toutes les icônes de ce dessin de l'appli).
+function _asSimpleSel(el, st) {
+  let base = _asBestSel(el);
+  if (el.tagName.toLowerCase() === 'svg' && el.parentElement && el.parentElement !== document.body) base = _asBestSel(el.parentElement) + ' ' + base;
+  const now = [...el.classList].filter(c => AS_STATE_NAMES[c] && !/^as-/.test(c));
+  const cls = [...new Set(now.concat(st.add))].filter(c => !st.rm.includes(c));
+  return base + cls.map(c => '.' + CSS.escape(c)).join('') + st.rm.map(c => ':not(.' + CSS.escape(c) + ')').join('') + st.ps.map(p => ':' + p).join('');
+}
+// Valeur affichée « Actuellement » : celle de l'écran pour l'état affiché, sinon celle que donnerait style.css dans cet état.
+function _asSimpleCur(el, st, prop, cs) {
+  if (st.key === 'now') {
+    if (prop === 'background') return cs.backgroundImage && cs.backgroundImage !== 'none' ? cs.backgroundImage : cs.backgroundColor;
+    if (prop === 'border') return cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor;
+    return cs.getPropertyValue(prop).trim();
+  }
+  const win = _asWinnerFor(el, _asInspMatched(st), prop);
+  if (win && win.d) return win.d.v;
+  if (win && win.inline) return win.inline;
+  return _asSimpleCur(el, AS_NOW, prop, cs);
+}
+// Supprime un réglage forcé qui n'a plus aucune valeur (après un ✕ / ↺ Origine en mode simple ou dans Mes modifications).
+function _asDropEmptyRule(id) {
+  const r = _asCur.rules[id];
+  if (r && !Object.keys(r.props).some(k => String(r.props[k] == null ? '' : r.props[k]).trim())) delete _asCur.rules[id];
+}
+function _asRenderSimple() {
+  let h = '<div class="as-row"><button type="button" data-act="pick" class="as-big' + (_asPicking ? ' as-armed' : '') + '">'
+    + (_asPicking ? 'Clique maintenant un élément de l\'appli… (Échap = annuler)' : 'Cliquer un élément de l\'appli à modifier') + '</button></div>';
+  const el = _asInspEl;
+  // Onglet unique « Réglages » : sans élément choisi, la page « toute l'appli » ; avec, ses réglages + « Retour ».
+  if (!el) {
+    return h + '<div class="as-hint">Clique ce bouton, puis n\'importe quoi dans l\'appli (bouton, case, texte, cadre, icône…) pour régler juste cet élément. '
+      + '« ↺ Origine » enlève un réglage ; tout ce que tu as changé est dans « Mes modifications ».</div>' + _asRenderSGeneral();
+  }
+  h += '<div class="as-row"><button type="button" data-act="s-back">← Retour aux réglages de toute l\'appli</button></div>';
+  if (!el.isConnected) return h + '<div class="as-hint">L\'appli a redessiné cet élément entre-temps : clique-le à nouveau.</div>';
+  const from = _asSClicked && _asSClicked.isConnected && el.contains(_asSClicked) ? _asSClicked : el;
+  _asInspChain = [];
+  for (let x = from; x && x !== document.body && x !== document.documentElement && _asInspChain.length < 6; x = x.parentElement) _asInspChain.unshift(x);
+  const st = _asInspStates.find(s => s.key === _asInspStateKey) || AS_NOW;
+  const sel = _asSimpleSel(el, st);
+  const n = _asCount(_asQuerySel(sel));
+  const own = _asOwnRules(el, _asInspMatched(AS_NOW));
+  const main = own.length ? own.reduce((a, b) => ((_asCmpSpec(a.spec, b.spec) || (b.order - a.order)) > 0 ? b : a)) : null;
+  const info = main ? _asSrcInfo(main.en) : null;
+  const txt = _asElText(el);
+  h += '<div class="as-crumbs">' + _asInspChain.map((x, i) => '<button type="button" data-act="insp-anc" data-i="' + i + '" class="as-chip' + (x === el ? ' as-on' : '') + '">'
+    + _asEsc(_asElName(x)) + '</button>').join('<span class="as-n">›</span>') + '</div>'
+    + '<div class="as-hint">Pas le bon élément ? Clique un autre nom ci-dessus (à gauche le bloc qui le contient, à droite ce qu\'il y a dedans).</div>'
+    + '<div class="as-insp-title">' + _asEsc(_asElName(el)) + '</div>'
+    + (txt ? '<div class="as-n">' + _asEsc(txt) + '</div>' : '')
+    + (info && (info.section || info.sub) ? '<div class="as-where">Partie de l\'appli : ' + _asEsc([info.section, info.sub].filter(Boolean).join(' › ')) + '</div>' : '')
+    + '<div class="as-row"><button type="button" data-act="insp-show">Montrer dans la page</button>'
+    + (_asPickCandidates && _asPickCandidates.icon ? '<button type="button" data-act="icon-from-pick" data-icon="' + _asEsc(_asPickCandidates.icon) + '">Changer le dessin de cette icône</button>' : '')
+    + '</div>';
+  if (_asInspStates.length > 1) {
+    h += '<div class="as-grp">État à régler</div><div class="as-chips as-chips-free">'
+      + _asInspStates.map(s => '<button type="button" data-act="insp-state" data-key="' + _asEsc(s.key) + '" class="as-chip' + (s.key === st.key ? ' as-on' : '') + '">' + _asEsc(s.label) + '</button>').join('')
+      + '</div><div class="as-hint">' + (st.key === 'now'
+        ? 'Un réglage fait ici vaut aussi pour les autres états (survol…), sauf ceux que tu règles à part.'
+        : 'Tu règles l\'élément quand il est : ' + _asEsc(st.label.toLowerCase()) + '.') + '</div>';
+  }
+  h += '<div class="as-where" data-flash="' + _asEsc(sel) + '">S\'applique à : ' + (n === 1 ? 'cet élément'
+    : n > 1 ? n + ' éléments semblables (survole cette ligne pour les voir)' : 'ce type d\'élément (aucun n\'est dans cet état à l\'écran pour l\'instant)') + '</div>';
+  const cs = getComputedStyle(el);
+  return h + _asSimpleRows({ sel, label: _asElName(el) + (st.key === 'now' ? '' : ' — ' + st.label.toLowerCase()), icon: el.tagName.toLowerCase() === 'svg',
+    el, cs, cur: p => _asSimpleCur(el, st, p, cs), n, hide: true });
+}
+// Lignes de réglages d'une cible (élément cliqué, groupe ou toute l'appli), toutes écrites dans le réglage forcé o.sel.
+// o = { sel, label, gen (réglage général : passe après tout réglage précis), deep, icon, groups, el (élément de référence :
+// seuls ses réglages qui ont une valeur sont affichés, les autres vont dans « + Ajouter un réglage »), cs, cur(prop), n, hide }
+function _asSimpleRows(o) {
+  const rid = Object.keys(_asCur.rules).find(k => _asCur.rules[k].sel === o.sel);
+  const rule = rid ? _asCur.rules[rid] : null;
+  const jc = o.cs && /flex/.test(o.cs.display) ? (/^column/.test(o.cs.flexDirection) ? 'col' : 'row') : '';
+  const wrap = (rid ? ' data-rid="' + rid + '"' : ' data-newrule="' + _asEsc(o.sel) + '" data-label="' + _asEsc(o.label) + '"'
+    + (o.gen ? ' data-gen="1"' : '') + (o.deep !== undefined ? ' data-deep="' + (o.deep ? '1' : '0') + '"' : '')) + (jc ? ' data-jc="' + jc + '"' : '');
+  const isSet = p => !!(rule && String(rule.props[p] == null ? '' : rule.props[p]).trim());
+  const key = p => o.sel + '|' + p;
+  const row = (prop, plabel, cur) => '<div class="as-iprop"' + wrap + ' data-flash="' + _asEsc(o.sel) + '">'
+    + _asPropRow(prop, plabel, '', isSet(prop) ? String(rule.props[prop]) : '', cur,
+      !isSet(prop) && _asSExtra.has(key(prop)) ? '<button type="button" data-act="s-close" data-k="' + _asEsc(key(prop)) + '" class="as-danger" title="Fermer ce réglage">✕ Fermer</button>' : '')
+    + '</div>';
+  const filter = !o.groups && !!o.el;
+  const ctx = filter ? { text: !!(o.el.textContent || '').trim() && !o.icon, alignable: _asAlignable(o.el), cs: o.cs } : null;
+  const more = [];
+  let h = '';
+  (o.groups || (o.icon ? AS_SIMPLE_ICON_PROPS : AS_SIMPLE_PROPS)).forEach(([g, props]) => {
+    let rows = '';
+    props.forEach(([prop, plabel]) => {
+      const cur = o.cur(prop);
+      if (!filter || isSet(prop) || _asSExtra.has(key(prop)) || !_asSimpleIsDefault(prop, cur, ctx)) rows += row(prop, plabel, cur);
+      else if (_asSimplePossible(prop, ctx)) more.push([prop, plabel]);
+    });
+    if (rows) h += (g ? '<div class="as-grp">' + _asEsc(g) + '</div>' : '') + rows;
+  });
+  if (o.hide) h += '<div class="as-iprop"' + wrap + '><div data-prop="display"><label class="as-check"><input type="checkbox" data-f="s-hide"'
+    + (rule && rule.props.display === 'none' ? ' checked' : '') + '> Cacher ' + (o.n > 1 ? 'ces éléments' : 'cet élément') + '</label></div></div>';
+  if (more.length) h += '<div class="as-row"><select data-f="s-addprop" data-sel="' + _asEsc(o.sel) + '"><option value="">+ Ajouter un réglage…</option>'
+    + more.map(([p, l]) => '<option value="' + p + '">' + _asEsc(l) + '</option>').join('') + '</select></div>';
+  return h;
+}
+
+// ── Réglages généraux (mode simple, demandé 2026-12-02) : valeurs par défaut de TOUTE l'appli + groupes courants ──
+// Un réglage précis (élément cliqué) passe TOUJOURS devant : les généraux sont soit des variables de :root, soit des
+// réglages forcés dont le sélecteur est dans :where() (spécificité nulle : seule reste celle de AS_EXCL, que tout
+// réglage précis dépasse) et rangés en tête (ordre négatif, cf data-gen dans _asSetField) pour perdre les égalités.
+const AS_SGEN_BUTTONS = ':where(button:not(.ctx-menu-item))';
+const AS_SGEN_VARS = [
+  ['Couleurs de base', ['--text', '--text-muted', '--text-faint', '--bg', '--surface', '--surface-2', '--surface-3', '--border',
+    '--accent', '--accent-dim', '--accent-glow', '--danger', '--success']],
+  ['Couleurs du bingo', ['--bingo-green', '--bingo-green-dim', '--bingo-line', '--bingo-glow']],
+  ['Boutons « + … »', ['--plus-green', '--plus-blue', '--plus-green-soft', '--plus-gap']],
+  ['Arrondi des coins', ['--radius', '--radius-lg']],
+];
+// Groupes courants : [nom, sélecteur, couleur du texte appliquée aussi au contenu (boutons)].
+const AS_SGROUPS = [
+  ['Tous les boutons', AS_SGEN_BUTTONS, true], ['Toutes les cases de bingo', ':where(.bingo-cell)'], ['Toutes les fenêtres', ':where(.modal-box)'],
+  ['Tous les menus (clic droit, déroulants)', ':where(.ctx-menu)'], ['Lignes des menus', ':where(.ctx-menu-item)'],
+  ['Champs de saisie', ':where(input, textarea, select)'], ['Toutes les icônes', ':where(svg.lucide)'],
+  ['Images de la Tier List', ':where(.tl-img-card)'], ['Rangées de tiers', ':where(.tl-tier-row)'],
+];
+let _asSGroup = -1, _asSGroupHover = false;
+let _asSOpen = {}; // rubriques dépliées de la page « toute l'appli » (une seule à la fois)
+// Page affichée dans l'onglet « Réglages » tant qu'aucun élément n'est choisi : rubriques repliables (demandé 2026-12-02 :
+// tout trouver facilement, sans multiplier les onglets). Le nombre de modifs de chaque rubrique est affiché sur son titre.
+function _asRenderSGeneral() {
+  const bodyCs = getComputedStyle(document.body), root = getComputedStyle(document.documentElement);
+  const nRule = sel => { const id = Object.keys(_asCur.rules).find(k => _asCur.rules[k].sel === sel); return id ? Object.keys(_asCur.rules[id].props).length : 0; };
+  const sec = (k, title, nMod, body) => '<div class="as-gen-head" data-act="s-sec" data-k="' + k + '">' + (_asSOpen[k] ? '▾ ' : '▸ ') + _asEsc(title)
+    + (nMod ? ' <span class="as-mod">' + nMod + ' modif.</span>' : '') + '</div>' + (_asSOpen[k] ? '<div class="as-gen-body">' + body() + '</div>' : '');
+  let h = '<div class="as-hint">…ou règle ici l\'apparence de toute l\'appli (clique une rubrique pour l\'ouvrir). Un réglage fait sur un élément précis '
+    + 'passe toujours devant : une police choisie pour les cases de bingo reste la leur même si tu changes la police de toute l\'appli.</div>';
+  h += sec('texte', 'Police et gras de tout le texte', nRule('*'), () => _asSimpleRows({ sel: '*', label: 'Toute l\'appli', gen: true, deep: false,
+    groups: [['', [['font-family', 'Police de tout le texte'], ['font-weight', 'Gras pour tout le texte']]]], cur: p => bodyCs.getPropertyValue(p).trim() })
+    + '<div class="as-hint">Ajouter des polices au choix (clic = ajouter / retirer) :</div><div class="as-colorctl">'
+    + AS_GOOGLE_FONTS.map(f => '<button type="button" class="as-chip' + ((_asCur.fonts || '').split(',').map(x => x.trim()).includes(f) ? ' as-on' : '')
+      + '" data-act="gfont" data-v="' + _asEsc(f) + '">' + _asEsc(f) + '</button>').join('') + '</div>');
+  h += sec('boutons', 'Texte des boutons', nRule(AS_SGEN_BUTTONS), () => {
+    const btn = _asFirstMatch(AS_SGEN_BUTTONS);
+    return _asSimpleRows({ sel: AS_SGEN_BUTTONS, label: 'Tous les boutons', gen: true, deep: true,
+      groups: [['', [['color', 'Couleur du texte de tous les boutons']]]], cur: p => btn ? getComputedStyle(btn).getPropertyValue(p).trim() : '' });
+  });
+  AS_SGEN_VARS.forEach(([g, names], i) => {
+    h += sec('v' + i, g, names.filter(n => _asCur.vars[n]).length, () => names.map(name => '<div class="as-var" data-var="' + name + '">'
+      + _asPropRow(name, AS_VAR_LABELS[name] || name, '', _asCur.vars[name] || '', root.getPropertyValue(name).trim()) + '</div>').join(''));
+  });
+  const nGroups = AS_SGROUPS.reduce((n, [, gs]) => n + nRule(gs) + nRule(gs + ':hover'), 0);
+  h += sec('groupes', 'Régler un groupe d\'éléments d\'un coup (tous les boutons, toutes les cases…)', nGroups, () => {
+    let g = '<div class="as-hint">Choisis un groupe : ses réglages s\'appliquent à tous les éléments de ce type (un réglage fait sur un élément précis reste prioritaire).</div>'
+      + '<div class="as-chips as-chips-free">' + AS_SGROUPS.map(([l], i) => '<button type="button" data-act="sgroup" data-i="' + i + '" class="as-chip' + (i === _asSGroup ? ' as-on' : '') + '">' + _asEsc(l) + '</button>').join('') + '</div>';
+    const grp = AS_SGROUPS[_asSGroup];
+    if (grp) {
+      const [gl, gs, gdeep] = grp, first = _asFirstMatch(gs), cs = first ? getComputedStyle(first) : null, n = _asCount(_asQuerySel(gs));
+      g += '<div class="as-insp-title">' + _asEsc(gl) + '</div>'
+        + '<div class="as-where" data-flash="' + _asEsc(gs) + '">' + (n > 0 ? n + ' à l\'écran en ce moment (survole cette ligne pour les voir)' : 'Aucun à l\'écran en ce moment') + '</div>'
+        + '<div class="as-chips as-chips-free">' + [['0', 'Normal'], ['1', 'Au survol de la souris']].map(([v, l]) => '<button type="button" data-act="sgroup-hover" data-v="' + v + '" class="as-chip'
+          + ((_asSGroupHover ? '1' : '0') === v ? ' as-on' : '') + '">' + l + '</button>').join('') + '</div>'
+        + _asSimpleRows({ sel: _asSGroupHover ? gs + ':hover' : gs, label: gl + (_asSGroupHover ? ' — au survol' : ''), gen: true, deep: !!gdeep,
+          icon: /svg/.test(gs), el: first, cs, cur: p => first ? _asSimpleCur(first, AS_NOW, p, cs) : '', n });
+    }
+    return g;
+  });
+  return h;
+}
+
 // ── Éditeurs visuels : chaque réglage se fait à la souris, sans connaître la syntaxe CSS ──
 // Chaque ligne (_asPropRow) choisit un éditeur selon la propriété (_asEditorFor) : couleur, taille, marges par
 // côté, bordure, ombre, filtre, transformation, fond, police, choix… Ses contrôles portent data-c ; à chaque
 // mouvement, _asCtlChanged recompose la valeur CSS (_asCompose) et l'écrit comme une saisie. La valeur exacte
 // (champ texte) n'apparaît qu'avec « Détails techniques », sauf pour les réglages vraiment techniques.
-let _asTech = false; // case « Détails techniques » (noms CSS, sélecteurs, valeur exacte)
-try { _asTech = localStorage.getItem('lmAsTech') === '1'; } catch (e) {}
+let _asTech = false; // case « Détails techniques » (noms CSS, sélecteurs, valeur exacte) — seulement en mode avancé
+// Mode avancé retiré de l'interface (2026-12-02) : toujours faux. Les anciens onglets (inspecteur détaillé, règles
+// générales, parcourir, CSS libre) ne sont plus accessibles ; leur code reste pour l'instant.
+const _asAdvanced = false;
 Object.assign(AS_PROP_LABELS, {
   'display': 'Affichage (visible ou caché)', 'background': 'Fond (couleur ou dégradé)', 'color': 'Couleur du texte', 'padding': 'Marge intérieure',
   'font-size': 'Taille du texte', 'gap': 'Espace entre les éléments', 'border': 'Bordure', 'border-radius': 'Arrondi des coins',
@@ -1858,7 +2151,7 @@ function _asEditorHtml(prop, ed, cur) {
       const fonts = (_asCur.fonts || '').split(',').map(s => s.trim()).filter(Boolean).map(f => "'" + f + "', sans-serif").concat(AS_FONTS);
       return '<select data-c="kw"><option value="">Choisir une police…</option>'
         + fonts.map(f => '<option value="' + _asEsc(f) + '"' + (f === cur ? ' selected' : '') + ' style="font-family:' + _asEsc(f) + '">' + _asEsc(f.split(',')[0].replace(/'/g, '')) + '</option>').join('')
-        + '</select><span class="as-hint">D\'autres polices : « Réglages généraux » › Couleurs de base et polices.</span>';
+        + '</select>' + (_asAdvanced ? '<span class="as-hint">D\'autres polices : « Réglages généraux » › Couleurs de base et polices.</span>' : '');
     }
     case 'length': {
       const unit = prop === 'stroke-width' ? '' : /%$/.test(rcur) ? '%' : 'px';
@@ -2035,7 +2328,7 @@ function _asFriendly(prop, ed, v) {
   if (ed === 'font') return pre + _asEsc(v.split(',')[0].replace(/['"]/g, ''));
   return pre + _asEsc(v.length > 60 ? v.slice(0, 57) + '…' : v);
 }
-function _asPropRow(prop, label, kind, value, placeholder) {
+function _asPropRow(prop, label, kind, value, placeholder, extraBtn) {
   const cur = value !== '' ? value : placeholder;
   const ed = _asEditorFor(prop, cur);
   const rawVisible = ed === 'text' || (ed === 'background' && _asBgMode(cur) === 'raw');
@@ -2044,7 +2337,7 @@ function _asPropRow(prop, label, kind, value, placeholder) {
     + (ed === 'background' ? ' data-mode="' + _asBgMode(cur) + '"' : '') + '>'
     + '<div class="as-prop-head"><span class="as-pl">' + _asEsc(label) + (_asTech && !prop.startsWith('--') && label.indexOf(prop) < 0 ? ' <code>' + _asEsc(prop) + '</code>' : '') + '</span>'
     + '<span class="as-cur">' + _asFriendly(prop, ed, cur) + '</span>'
-    + '<button type="button" data-act="clr" class="as-clr">↺ Origine</button>'
+    + '<button type="button" data-act="clr" class="as-clr">↺ Origine</button>' + (extraBtn || '')
     + (_asTech && !rawVisible ? '<button type="button" data-act="raw">Valeur exacte</button>' : '') + '</div>'
     + '<div class="as-ctl">' + _asEditorHtml(prop, ed, cur) + '</div>'
     + '<input type="text" data-pv class="as-raw' + (rawVisible ? '' : ' hidden') + '" value="' + _asEsc(value) + '" placeholder="' + _asEsc(placeholder) + '" spellcheck="false">'
@@ -2099,6 +2392,8 @@ function _asUpdateUndoBtn() {
   if (!b) return;
   b.textContent = '↶ Annuler (' + _asUndo.length + ')';
   b.disabled = !_asUndo.length;
+  const m = _asPanel.querySelector('[data-tab="mine"]');
+  if (m) m.textContent = 'Mes modifications (' + _asModCount() + ')';
 }
 function _asSavePos() {
   const r = _asPanel.getBoundingClientRect();
@@ -2165,6 +2460,7 @@ function _asClosePanel() {
   if (ae && _asPanel.contains(ae)) ae.blur(); // valide le champ en cours (événement change)
   _asStopPick();
   _asFlash(null);
+  _asFlushSession();
   _asListenSetups(false);
   _asPanel.classList.add('hidden');
 }
@@ -2172,27 +2468,32 @@ function _asClosePanel() {
 function _asRender() {
   if (!_asPanelOpen()) return;
   const p = _asPanel;
-  const tabs = [['inspect', 'Un élément précis'], ['general', 'Réglages généraux'], ['browse', 'Parcourir l\'appli'], ['icons', 'Icônes'],
-    ['setups', 'Setups']].concat(_asTech ? [['css', 'CSS libre (expert)']] : []);
-  if (_asTab === 'css' && !_asTech) _asTab = 'inspect';
+  // Interface UNIQUE (demandé 2026-12-02 : plus de mode simple / mode avancé, trop confus) : 3 onglets. Icônes
+  // (remplacer un dessin) n'apparaît que quand on y va depuis « Changer le dessin de cette icône ».
+  const tabs = [['simple', 'Réglages'], ['mine', 'Mes modifications'], ['setups', 'Setups']];
+  if (_asTab === 'icons') tabs.push(['icons', 'Icônes']);
+  if (!tabs.some(([k]) => k === _asTab)) _asTab = 'simple';
   p.querySelector('.as-tabs').innerHTML = tabs.map(([k, l]) => '<button type="button" data-act="tab" data-tab="' + k + '" class="' + (_asTab === k ? 'as-on' : '') + '">' + l + '</button>').join('');
   p.querySelector('.as-bar').innerHTML = '<button type="button" data-act="undo"></button>'
-    + '<span class="as-temp">Réglages temporaires : ils disparaissent au rechargement de la page. Enregistre un setup pour les garder.</span>'
+    + '<span class="as-temp">Réglages temporaires : enregistre un setup (onglet Setups) pour les garder.</span>'
     + '<label><input type="checkbox" data-f="preview"' + (_asPreviewOff ? ' checked' : '') + '> Voir l\'appli d\'origine (sans tes réglages)</label>'
-    + '<label><input type="checkbox" data-f="tech"' + (_asTech ? ' checked' : '') + '> Détails techniques</label>'
     + '<span class="as-msg">' + _asEsc(_asMsgText) + '</span>';
   _asUpdateUndoBtn();
   const body = p.querySelector('.as-body');
   const scroll = body.scrollTop;
-  const r = { inspect: _asRenderInspect, general: _asRenderGeneral, browse: _asRenderBrowse, rules: _asRenderRules, icons: _asRenderIcons, vars: _asRenderVars,
-    css: _asRenderCss, setups: _asRenderSetups }[_asTab] || _asRenderInspect;
+  const r = { simple: _asRenderSimple, mine: _asRenderMine, inspect: _asRenderInspect, general: _asRenderGeneral, browse: _asRenderBrowse, rules: _asRenderRules,
+    icons: _asRenderIcons, vars: _asRenderVars, css: _asRenderCss, setups: _asRenderSetups }[_asTab] || _asRenderSimple;
   body.innerHTML = r();
   _asMountColorPickers(body);
   body.scrollTop = scroll;
 }
 
+// Liste « + Ajouter un réglage » des onglets avancés : l'essentiel seulement ; la liste complète (AS_ADDABLE, 100+
+// propriétés) uniquement avec « Détails techniques » (demandé 2026-12-02).
+const AS_ADD_ESSENTIAL = ['background', 'color', 'opacity', 'font-size', 'font-family', 'font-weight', 'font-style', 'text-align', 'text-decoration',
+  'text-transform', 'border', 'border-radius', 'box-shadow', 'width', 'height', 'padding', 'margin', 'gap', 'filter', 'display'];
 const _asAddPropRow = () => '<div class="as-row"><select data-f="addprop"><option value="">+ Ajouter un réglage…</option>'
-  + AS_ADDABLE.map(p => '<option value="' + p + '">' + _asEsc(_asPropLabel(p)) + (_asTech && AS_PROP_LABELS[p] ? ' (' + p + ')' : '') + '</option>').join('')
+  + (_asTech ? AS_ADDABLE : AS_ADD_ESSENTIAL).map(p => '<option value="' + p + '">' + _asEsc(_asPropLabel(p)) + (_asTech && AS_PROP_LABELS[p] ? ' (' + p + ')' : '') + '</option>').join('')
   + '</select></div>';
 
 // Bloc d'une règle de style.css (Tout le CSS, Choisir dans la page) : en-tête + éditeur si dépliée.
@@ -2227,7 +2528,7 @@ function _asXBlock(en) {
 }
 function _asRenderRules() {
   let h = '<div class="as-hint">Réglage forcé = une valeur imposée dans tous les états (survol, cochée…), soit à un groupe '
-    + '(' + AS_BADGE_GEN + ', ex. tous les boutons), soit à un élément précis (' + AS_BADGE_SPE + ', créé depuis « Un élément précis »).</div>'
+    + '(' + AS_BADGE_GEN + ', ex. tous les boutons), soit à un élément précis (' + AS_BADGE_SPE + ', créé depuis « Réglages »).</div>'
     + '<div class="as-row"><select data-f="catalog"><option value="">+ Ajouter un groupe courant…</option>'
     + AS_CATALOG.map(([g, items]) => '<optgroup label="' + _asEsc(g) + '">' + items.map(([l, s]) => '<option value="' + _asEsc(s) + '">' + _asEsc(l) + '</option>').join('') + '</optgroup>').join('')
     + '</select>' + (_asTech ? '<button type="button" data-act="add-sel">+ Sélecteur CSS</button>' : '') + '</div>';
@@ -2312,7 +2613,7 @@ function _asRenderIcons() {
   const map = _asCur.icons;
   const hasLucide = !!(window.lucide && lucide.icons);
   let h = '<div class="as-hint">Remplace le dessin d\'une icône partout dans l\'appli : « Galerie » sur une ligne, puis clic sur une icône de la galerie. '
-    + 'Couleur, taille, épaisseur : bouton « Style ».</div>';
+    + (_asAdvanced ? 'Couleur, taille, épaisseur : bouton « Style ».' : 'Couleur, taille, épaisseur : onglet « Réglages », puis clic sur l\'icône dans l\'appli.') + '</div>';
   if (!hasLucide) return h + '<div class="as-hint">Bibliothèque Lucide indisponible.</div>';
   const names = [...new Set((_asIconNames || []).concat(Object.keys(map)))].sort();
   const uq = _asIconUsedQuery.trim().toLowerCase();
@@ -2325,7 +2626,7 @@ function _asRenderIcons() {
       + _asIconSvg(n) + '<span class="as-icon-name">' + _asEsc(n) + '</span><span>→</span>' + (rep ? _asIconSvg(rep) : '<span class="as-ico"></span>')
       + (_asTech ? '<input type="text" data-iconrep value="' + _asEsc(rep) + '" placeholder="remplacer par…" spellcheck="false">' : '<span class="as-flex1"></span>')
       + '<button type="button" data-act="icon-target">Galerie</button>'
-      + '<button type="button" data-act="icon-style">Style</button>'
+      + (_asAdvanced ? '<button type="button" data-act="icon-style">Style</button>' : '')
       + '<button type="button" data-act="icon-clr" title="Icône d\'origine">✕</button></div>';
   });
   h += '</div><div class="as-grp">Galerie Lucide — '
@@ -2399,9 +2700,20 @@ function _asRenderSetups() {
       + '<button type="button" data-act="over-setup">Écraser</button>'
       + '<button type="button" data-act="del-setup" class="as-danger">Supprimer</button></div>';
   });
+  const sess = _asSortedSessions().filter(id => !_asIsEmptyState(_asSessions[id].data));
+  if (sess.length || (_asAutoBackup && _asAutoBackup.data)) h += '<div class="as-grp">Sauvegarde automatique</div>';
+  sess.forEach(id => {
+    const cur = id === _asSessionId;
+    h += '<div class="as-setup" data-sid="~' + _asEsc(id) + '"><span class="as-setup-name">'
+      + (cur ? 'Session en cours (sauvegardée à chaque modif)' : 'Session précédente (réglages au moment de la fermeture)') + '</span>'
+      + '<span class="as-n">' + _asFmtDate(_asSessions[id].savedAt) + '</span>'
+      + (cur ? '' : '<button type="button" data-act="load-setup">Charger</button>')
+      + '<button type="button" data-act="del-setup" class="as-danger">Supprimer</button></div>';
+  });
   if (_asAutoBackup && _asAutoBackup.data) {
-    h += '<div class="as-grp">Sauvegarde automatique</div><div class="as-setup" data-sid="__auto__"><span class="as-setup-name">État avant le dernier chargement / réinitialisation</span>'
-      + '<span class="as-n">' + _asFmtDate(_asAutoBackup.savedAt) + '</span><button type="button" data-act="load-setup">Charger</button></div>';
+    h += '<div class="as-setup" data-sid="__auto__"><span class="as-setup-name">État avant le dernier chargement / réinitialisation</span>'
+      + '<span class="as-n">' + _asFmtDate(_asAutoBackup.savedAt) + '</span><button type="button" data-act="load-setup">Charger</button>'
+      + '<button type="button" data-act="del-setup" class="as-danger">Supprimer</button></div>';
   }
   h += '<div class="as-grp">Retour à l\'origine</div>'
     + '<div class="as-row"><button type="button" data-act="reset-all" class="as-danger">Tout réinitialiser (apparence d\'origine)</button></div>'
@@ -2409,6 +2721,63 @@ function _asRenderSetups() {
     + '<div class="as-hint">Demande à Claude « intègre le setup &lt;nom&gt; » : il l\'écrit dans le CSS d\'origine, pour tout le monde. '
     + 'Après le push et le déploiement, tout le monde le voit, toi compris, même sans ouvrir ce panneau.</div>'
     + '<div class="as-hint">Charger un setup ou tout réinitialiser enregistre d\'abord l\'état actuel dans la sauvegarde automatique. Le bouton « Annuler » permet aussi de revenir en arrière étape par étape.</div>';
+  return h;
+}
+// Onglet « Mes modifications » (demandé 2026-12-02) : TOUT ce qui a été changé, chaque réglage avec un ✕ (immédiat,
+// « Annuler » pour revenir) — réglages forcés, règles de l'appli modifiées, couleurs de base, icônes, CSS libre.
+function _asModCount() {
+  const nProps = o => Object.values(o).reduce((n, x) => n + Object.keys(x.props || {}).length, 0);
+  return nProps(_asCur.rules) + nProps(_asCur.edits) + Object.keys(_asCur.vars).length + Object.keys(_asCur.icons).length
+    + (_asCur.css.trim() ? 1 : 0) + (_asCur.fonts.trim() ? 1 : 0);
+}
+function _asRenderMine() {
+  const line = (prop, v) => '<div class="as-setup" data-mprop="' + _asEsc(prop) + '"><span class="as-setup-name">' + _asEsc(_asPropLabel(prop)) + ' : '
+    + _asFriendly(prop, _asEditorFor(prop, v), v).replace(/^Actuellement : /, '') + '</span>'
+    + '<button type="button" data-act="mine-del" class="as-danger" title="Enlever ce réglage">✕</button></div>';
+  const head = (name, extra, showAct) => '<div class="as-rule-head"><span class="as-rule-name">' + _asEsc(name) + '</span>' + extra
+    + '<button type="button" data-act="' + showAct + '">Montrer</button>'
+    + '<button type="button" data-act="mine-del-all" class="as-danger">Tout enlever</button></div>';
+  let h = '<div class="as-hint">Tout ce que tu as changé. ✕ enlève un réglage tout de suite (le bouton « Annuler » en haut permet de revenir en arrière). '
+    + 'Survole un bloc : les éléments concernés s\'entourent de pointillés roses.</div>';
+  if (!_asModCount() && !Object.keys(_asCur.rules).length) return h + '<div class="as-hint">Aucune modification pour l\'instant.</div>';
+  const rules = _asSortedRules(_asCur);
+  if (rules.length) h += '<div class="as-grp">Réglages sur des éléments (' + rules.length + ')</div>';
+  rules.forEach(r => {
+    const n = _asCount(_asQuerySel(r.sel)), props = Object.keys(r.props);
+    h += '<div class="as-rule" data-rid="' + r.id + '" data-flash="' + _asEsc(r.sel) + '">'
+      + head(r.label || r.sel || '(sans nom)', '<span class="as-n">' + (n < 0 ? 'introuvable' : n + ' élém. à l\'écran') + '</span>', 'mine-show')
+      + (props.length ? props.filter(p => !(r.props['text-align'] && (p === 'justify-content' || p === 'align-items'))) // posés avec l'alignement
+        .map(p => line(p, r.props[p])).join('') : '<div class="as-hint">Aucun réglage.</div>') + '</div>';
+  });
+  const eids = Object.keys(_asCur.edits);
+  if (eids.length) h += '<div class="as-grp">Règles de l\'appli modifiées (' + eids.length + ')</div>';
+  eids.forEach(id => {
+    const e = _asCur.edits[id], en = _asRuleById(id);
+    h += '<div class="as-rule" data-eid="' + id + '"' + (en ? ' data-flash="' + _asEsc(en.sel) + '"' : '') + '>'
+      + head(en ? _asRuleTitle(en) : 'Règle qui n\'existe plus dans l\'appli', '', 'xshow')
+      + Object.keys(e.props).map(p => line(p, e.props[p])).join('') + '</div>';
+  });
+  const vars = Object.keys(_asCur.vars);
+  if (vars.length) h += '<div class="as-grp">Couleurs et valeurs de base (' + vars.length + ')</div>';
+  vars.forEach(k => {
+    const v = _asCur.vars[k];
+    h += '<div class="as-setup" data-var="' + _asEsc(k) + '"><span class="as-setup-name">' + _asEsc(AS_VAR_LABELS[k] || k) + ' : '
+      + _asFriendly(k, _asEditorFor(k, v), v).replace(/^Actuellement : /, '') + '</span>'
+      + '<button type="button" data-act="mine-del-all" class="as-danger" title="Enlever ce réglage">✕</button></div>';
+  });
+  const icons = Object.keys(_asCur.icons);
+  if (icons.length) h += '<div class="as-grp">Icônes remplacées (' + icons.length + ')</div>';
+  icons.forEach(k => {
+    h += '<div class="as-setup" data-icon="' + _asEsc(k) + '">' + _asIconSvg(k) + '<span>→</span>' + _asIconSvg(_asCur.icons[k])
+      + '<span class="as-setup-name">' + _asEsc(k) + ' → ' + _asEsc(_asCur.icons[k]) + '</span>'
+      + '<button type="button" data-act="icon-clr" class="as-danger" title="Icône d\'origine">✕</button></div>';
+  });
+  if (_asCur.fonts.trim() || _asCur.css.trim()) h += '<div class="as-grp">Divers</div>';
+  if (_asCur.fonts.trim()) h += '<div class="as-setup"><span class="as-setup-name">Polices ajoutées : ' + _asEsc(_asCur.fonts) + '</span>'
+    + '<button type="button" data-act="mine-fonts" class="as-danger">✕</button></div>';
+  if (_asCur.css.trim()) h += '<div class="as-setup"><span class="as-setup-name">CSS libre (écrit à la main)</span>'
+    + '<button type="button" data-act="mine-css" class="as-danger">✕</button></div>';
+  h += '<div class="as-grp">Tout enlever</div><div class="as-row"><button type="button" data-act="reset-all" class="as-danger">Tout réinitialiser (apparence d\'origine)</button></div>';
   return h;
 }
 // Écrit la valeur d'une ligne (règle de style.css, variable ou règle générale) dans l'état local.
@@ -2419,10 +2788,14 @@ function _asSetField(row, val) {
     let id = Object.keys(_asCur.rules).find(k => _asCur.rules[k].sel === sel);
     if (!id) {
       id = _asNewId('r');
-      const max = Object.values(_asCur.rules).reduce((m, r) => Math.max(m, r.order), 0);
-      _asCur.rules[id] = { sel, label: _asInspEl ? _asElName(_asInspEl) : sel, order: max + 1, deep: !!(_asInspEl && _asInspEl.closest('button')), props: {} };
+      const orders = Object.values(_asCur.rules).map(r => r.order);
+      // Réglage général (data-gen) : rangé en tête, pour qu'un réglage précis de même force passe devant.
+      const order = nrEl.dataset.gen === '1' ? Math.min(0, ...orders) - 1 : Math.max(0, ...orders) + 1;
+      const deep = nrEl.dataset.deep !== undefined ? nrEl.dataset.deep === '1' : !!(_asInspEl && _asInspEl.closest('button'));
+      _asCur.rules[id] = { sel, label: nrEl.dataset.label || (_asInspEl ? _asElName(_asInspEl) : sel), order, deep, props: {} };
     }
     _asCur.rules[id].props[row.dataset.prop] = val;
+    _asSyncAlign(nrEl, _asCur.rules[id], row.dataset.prop, val);
     nrEl.removeAttribute('data-newrule');
     nrEl.dataset.rid = id;
     return;
@@ -2443,7 +2816,7 @@ function _asSetField(row, val) {
   if (varEl) { _asCur.vars[varEl.dataset.var] = val; return; }
   const ruleEl = row.closest('[data-rid]');
   const r = ruleEl && _asCur.rules[ruleEl.dataset.rid];
-  if (r) r.props[row.dataset.prop] = val;
+  if (r) { r.props[row.dataset.prop] = val; _asSyncAlign(ruleEl, r, row.dataset.prop, val); }
 }
 
 function _asOnField(e, commit) {
@@ -2453,6 +2826,21 @@ function _asOnField(e, commit) {
   if (f === 'preview') { _asPreviewOff = t.checked; _asApply(); return; }
   if (f === 'tech') {
     if (commit) { _asTech = t.checked; try { localStorage.setItem('lmAsTech', _asTech ? '1' : '0'); } catch (err) {} _asRender(); }
+    return;
+  }
+  if (f === 's-addprop') {
+    if (!commit || !t.value) return;
+    _asSExtra.add(t.dataset.sel + '|' + t.value);
+    _asRender();
+    return;
+  }
+  if (f === 's-hide') {
+    if (!commit) return;
+    const row = t.closest('[data-prop]');
+    _asSetField(row, t.checked ? 'none' : '');
+    const w = row.closest('[data-rid]');
+    if (w && _asCur.rules[w.dataset.rid]) { delete _asCur.rules[w.dataset.rid].props.display; if (t.checked) _asCur.rules[w.dataset.rid].props.display = 'none'; else _asDropEmptyRule(w.dataset.rid); }
+    _asCommit(); _asRender();
     return;
   }
   if (f === 'catalog') {
@@ -2590,10 +2978,57 @@ function _asOnClick(e) {
       const varEl = b.closest('[data-var]');
       if (eid) { if (_asCur.edits[eid]) delete _asCur.edits[eid].props[row.dataset.prop]; }
       else if (varEl) delete _asCur.vars[varEl.dataset.var];
-      else if (_asCur.rules[rid]) delete _asCur.rules[rid].props[row.dataset.prop];
+      else if (_asCur.rules[rid]) {
+        const r = _asCur.rules[rid], p = row.dataset.prop;
+        delete r.props[p];
+        if (p === 'text-align') { delete r.props['justify-content']; delete r.props['align-items']; }
+        _asSExtra.delete(r.sel + '|' + p);
+        if (_asTab === 'simple') _asDropEmptyRule(rid);
+      }
       _asCommit(); _asRender();
       break;
     }
+    case 'mine-del': {
+      const p = b.closest('[data-mprop]').dataset.mprop;
+      if (rid && _asCur.rules[rid]) {
+        delete _asCur.rules[rid].props[p];
+        if (p === 'text-align') { delete _asCur.rules[rid].props['justify-content']; delete _asCur.rules[rid].props['align-items']; }
+        _asDropEmptyRule(rid);
+      }
+      else if (eid && _asCur.edits[eid]) delete _asCur.edits[eid].props[p];
+      _asFlash(null); _asCommit(); _asRender();
+      _asMsg('Réglage enlevé (« Annuler » en haut pour revenir en arrière).');
+      break;
+    }
+    case 'mine-del-all': {
+      const varEl = b.closest('[data-var]');
+      if (varEl) delete _asCur.vars[varEl.dataset.var];
+      else if (rid) delete _asCur.rules[rid];
+      else if (eid) delete _asCur.edits[eid];
+      _asFlash(null); _asCommit(); _asRender();
+      _asMsg('Enlevé (« Annuler » en haut pour revenir en arrière).');
+      break;
+    }
+    case 's-close': { // ferme un réglage ajouté (et enlève sa valeur s'il en a reçu une entre-temps)
+      const k = b.dataset.k, i = k.lastIndexOf('|'), sel = k.slice(0, i), p = k.slice(i + 1);
+      _asSExtra.delete(k);
+      const id = Object.keys(_asCur.rules).find(x => _asCur.rules[x].sel === sel);
+      if (id) {
+        delete _asCur.rules[id].props[p];
+        if (p === 'text-align') { delete _asCur.rules[id].props['justify-content']; delete _asCur.rules[id].props['align-items']; }
+        _asDropEmptyRule(id);
+        _asCommit();
+      }
+      _asFlash(null); _asRender();
+      break;
+    }
+    case 's-back': _asInspEl = null; _asSClicked = null; _asFlash(null); _asRender(); break;
+    case 's-sec': { const k = b.dataset.k, o = !_asSOpen[k]; _asSOpen = {}; if (o) _asSOpen[k] = true; _asFlash(null); _asRender(); break; }
+    case 'sgroup': _asSGroup = _asSGroup === +b.dataset.i ? -1 : +b.dataset.i; _asSGroupHover = false; _asFlash(null); _asRender(); break;
+    case 'sgroup-hover': _asSGroupHover = b.dataset.v === '1'; _asRender(); break;
+    case 'mine-show': { const r = _asCur.rules[rid]; if (r) _asShowEls(_asQSA(_asQuerySel(r.sel)) || []); break; }
+    case 'mine-fonts': _asCur.fonts = ''; _asCommit(); _asRender(); break;
+    case 'mine-css': _asCur.css = ''; _asCommit(); _asRender(); break;
     case 'ctl-chip': {
       const row = b.closest('[data-ed]'), h = row && row.querySelector('[data-c="' + b.dataset.target + '"]');
       if (!h) return;
@@ -2637,10 +3072,14 @@ function _asOnClick(e) {
       break;
     case 'del-setup':
       if (!_asConfirm2('del:' + sid, b)) return;
-      _asRef().child('setups/' + sid).remove();
+      // Sauvegardes automatiques supprimables aussi (demandé 2026-12-02) ; celle de la session en cours se
+      // recrée à la prochaine modif.
+      if (sid === '__auto__') _asRef().child('autoBackup').remove();
+      else if (sid[0] === '~') { if (sid.slice(1) === _asSessionId) clearTimeout(_asSessionTimer); _asRef().child('sessions/' + sid.slice(1)).remove(); }
+      else _asRef().child('setups/' + sid).remove();
       break;
     case 'load-setup': {
-      const src = sid === '__auto__' ? _asAutoBackup : _asSetups[sid];
+      const src = sid === '__auto__' ? _asAutoBackup : sid[0] === '~' ? _asSessions[sid.slice(1)] : _asSetups[sid];
       if (!src) return;
       if (sid !== '__auto__') _asSaveAutoBackup();
       _asCur = _asNormalize(src.data);
