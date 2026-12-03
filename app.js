@@ -3485,8 +3485,7 @@ function buildSingleGrid(t, g, isActive, totalGrids = 1, isSecondary = false) {
       if (cell.checked && cell.elementId === lastCheckedId) div.classList.add('last-checked');
       if (prevEpisodeTexts && el && !prevEpisodeTexts.has((el.text || '').trim().toLowerCase())) {
         const newBadge = document.createElement('span');
-        newBadge.className = 'bingo-cell-new-badge';
-        newBadge.textContent = 'NEW';
+        newBadge.className = 'bingo-cell-new-badge';   // petite pastille sans texte (2026-12-03)
         div.appendChild(newBadge);
       }
 

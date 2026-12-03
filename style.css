@@ -89,6 +89,8 @@
   --bingo-glow:    rgba(80, 220, 140, 0.35);   /* ligne de bingo : halo */
   --star:          #f5c518;                    /* étoile « favori » */
   --logo-orange:   #f08a24;                    /* "Michels" du logo (orange des cases de icons/icon.svg) */
+  --grid-title:    var(--text);                /* titre au-dessus de chaque grille */
+  --new-dot:       var(--plus-blue);           /* pastille des cases nouvelles (« New ») */
 
   /* ── Boutons : couleurs du modèle NEUTRE (cf « MODÈLES DE BOUTONS » en fin de fichier) ── */
   --btn-bg:               var(--surface-2);   /* tous les boutons, sauf « + … » et bleu vif */
@@ -1257,12 +1259,7 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
 }
 .element-item.archived .element-text { color: var(--text-muted); font-style: italic; }
 
-/* Case cochée dans une grille du sous-thème */
-.element-item.elem-checked {
-  background: var(--accent-glow);
-  border-color: var(--accent-dim);
-}
-.element-item.elem-checked .element-text { color: var(--accent); }
+/* Case cochée dans une grille du sous-thème : couleurs (orange) cf « MODÈLES DU BINGO » en fin de fichier. */
 
 .element-edit-input {
   flex: 1;
@@ -1285,7 +1282,6 @@ textarea.element-edit-input {
 }
 
 .element-text { cursor: pointer; }
-.element-item:not(.archived) .element-text:hover { color: var(--accent); }
 
 
 .elem-menu-btn {
@@ -1671,9 +1667,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
 .grid-wrapper.grid-wrapper-has-main .grid-wrapper-secondary-col .bingo-cell-new-badge {
   display: none;
 }
-.grid-wrapper.grid-wrapper-has-main .grid-wrapper-secondary-col .bingo-cell:not(.empty):hover {
-  box-shadow: inset 0 0 0 2px var(--accent-dim);
-}
 
 #bingo-secondary-cell-preview {
   position: fixed;
@@ -1683,7 +1676,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   padding: 14px 16px;
   border-radius: var(--radius-lg);
   background: var(--surface-3);
-  border: 1px solid var(--accent-dim);
+  border: 1px solid var(--border);
   box-shadow: none;
   color: var(--text);
   font-size: var(--fs-md);
@@ -1718,7 +1711,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   background: transparent;
   border: none;
   border-bottom: 1px dashed transparent;
-  color: var(--accent);
   text-align: center;
   width: auto;
   min-width: 0;
@@ -1832,11 +1824,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   hyphens: none;
 }
 .bingo-cell-word { white-space: nowrap; }
-.bingo-cell:hover:not(.checked):not(.empty) {
-  border-color: var(--accent-dim);
-  color: var(--text);
-  background: var(--surface-3);
-}
 /* Cases cochées orangées (2026-11-07, à la place du jaune). */
 .bingo-cell.checked {
   background: var(--surface-3);
@@ -1877,19 +1864,15 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
 .bingo-cell.empty:hover { border-color: var(--border); background: var(--surface-2); }
 
 
+/* Case nouvelle (absente de l'épisode précédent) : toute petite pastille sans texte, en haut à droite. */
 .bingo-cell-new-badge {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  background: var(--accent);
-  color: var(--text-on-light);
-  font-size: 0.6rem;
-  letter-spacing: 0.03em;
-  padding: 2px 5px;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
   border-radius: var(--radius-full);
-  line-height: 1.3;
   pointer-events: none;
-  box-shadow: none;
 }
 
 .no-grid-msg {
@@ -4358,6 +4341,31 @@ input[type="radio"] { accent-color: var(--choice); }
 .fp-icons-crumb-sep { color: var(--crumb); }
 .fp-icons-crumb:not(.current):hover { color: var(--crumb-current); background: var(--row-hover); }
 .fp-icons-crumb.current { color: var(--crumb-current); }
+
+/* ═══════════════════ MODÈLES DU BINGO (étape 5, 2026-12-03) ═══════════════════
+   Choix de l'utilisateur : plus aucun jaune côté Bingo, sauf l'étoile de la grille favorite. Les états
+   des cases (cochée orange, ligne de bingo verte, dernière case blanche) restent dans leurs règles. */
+
+/* ── Titre au-dessus de chaque grille : blanc ── */
+.grid-view-title-input { color: var(--grid-title); }
+
+/* ── Survols : fond plus clair seulement (jamais de contour ni de texte jaune) ── */
+.bingo-cell:hover:not(.checked):not(.empty) { background: var(--row-hover); }
+/* Petites grilles à droite de la favorite : leurs cases sont colorées (cochée, ligne de bingo), un
+   simple changement de fond ne se verrait pas sur elles → éclaircissement de toute la case. */
+.grid-wrapper.grid-wrapper-has-main .grid-wrapper-secondary-col .bingo-cell:not(.empty):hover {
+  filter: brightness(1.3);
+}
+
+/* ── Panneau Cases : case cochée dans une grille = même orange que dans la grille ── */
+.element-item.elem-checked {
+  background: linear-gradient(var(--checked-veil), var(--checked-veil)), var(--surface-2);
+  border-color: var(--checked);
+}
+.element-item.elem-checked .element-text { color: var(--checked-text); }
+
+/* ── Pastille des cases nouvelles : petit rond bleu vif, sans texte ── */
+.bingo-cell-new-badge { background: var(--new-dot); }
 
 /* Aucun texte en gras par défaut dans l'appli (demandé 2026-11-30), y compris <b>/<strong>/h1-h6 du
    navigateur. Seule exception : "Michels" du logo (.logo-michels, plus spécifique). */
