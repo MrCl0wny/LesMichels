@@ -9,10 +9,10 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=2" />
   <link rel="icon" type="image/png" href="icons/icon-192.png?v=2" />
   <link rel="apple-touch-icon" href="icons/icon-192.png?v=2" />
-  <meta name="theme-color" content="#0e0e10" />
-  <link rel="stylesheet" href="style.css?v=441" />
+  <meta name="theme-color" content="#0a0e16" />
+  <link rel="stylesheet" href="style.css?v=442" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Brygada+1918:ital,wght@0,400..700;1,400..700&family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Brygada+1918:ital,wght@0,400..700;1,400..700&display=swap" rel="stylesheet" />
   <!-- Firebase SDK (compat) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -44,7 +44,7 @@
     <button class="ctx-menu-item" data-page="tierlist">Tier List</button>
   </div>
   <!-- Petit bouton Profil tout en haut à droite : ouvre #profile-menu. -->
-  <button class="btn-profile-header page-profile-btn" id="page-switcher-profile"><i data-lucide="user"></i> Profil</button>
+  <button class="btn btn--sm btn-profile-header page-profile-btn" id="page-switcher-profile"><i data-lucide="user"></i> Profil</button>
 
   <main class="main">
 
@@ -55,7 +55,7 @@
         <!-- Panneau de contrôle : bouton "Rejoindre soirée en cours", centré (+ Bingo / + Template :
              seulement les petits boutons des cadres Dossiers). -->
         <div class="folders-page-hero">
-          <button class="home-ce-btn" id="home-btn-current-event" style="visibility:hidden">
+          <button class="btn btn--live btn--lg home-ce-btn" id="home-btn-current-event" style="visibility:hidden">
             <i data-lucide="party-popper"></i> <span id="home-ce-label"></span>
           </button>
         </div>
@@ -66,21 +66,21 @@
         <div class="folders-page-panel" id="folders-page-panel-bingo">
           <div class="folders-panel-header">
             <span class="folders-panel-title"><i data-lucide="grid-3x3"></i> Dossiers Bingo</span>
-            <button class="btn-new-grid hidden" id="btn-new-grid" title="Nouvelle grille"><span class="btn-plus-green">+ Grille</span></button>
-            <button class="folders-page-btn-presets" id="folders-page-btn-presets-cases" title="Preset cases"><i data-lucide="settings"></i> Preset cases</button>
-            <button class="folders-page-btn-trash" id="folders-page-btn-trash-bingo" title="Éléments supprimés"><i data-lucide="trash-2"></i> Corbeille</button>
+            <button class="btn btn--plus btn-new-grid hidden" id="btn-new-grid" title="Nouvelle grille"><span>+ Grille</span></button>
+            <button class="btn folders-page-btn-presets" id="folders-page-btn-presets-cases" title="Preset cases"><i data-lucide="settings"></i> Preset cases</button>
+            <button class="btn folders-page-btn-trash" id="folders-page-btn-trash-bingo" title="Éléments supprimés"><i data-lucide="trash-2"></i> Corbeille</button>
           </div>
           <div class="folders-panel-scroll">
             <div id="folders-panel-recent" class="fp-recent"></div>
             <div class="folders-panel-sort">
               <span class="sort-label">Trier par</span>
-              <button type="button" id="folders-sort-btn" class="sort-btn"></button>
+              <button type="button" id="folders-sort-btn" class="btn btn--sm sort-btn"></button>
             </div>
             <div class="fp-tree-frame">
               <div class="fp-tree-frame-header">
                 <div class="fp-tree-frame-title" id="fp-tree-frame-title">Dossiers</div>
-                <button class="btn-new-folder-in-grids" id="btn-new-folder-in-grids" title="Nouveau dossier"><span class="btn-plus-green">+ Dossier</span></button>
-                <button class="fp-tree-frame-btn-new" id="btn-new-bingo-folder-small" title="Nouveau Bingo">+ Bingo</button>
+                <button class="btn btn--folder btn-new-folder-in-grids" id="btn-new-folder-in-grids" title="Nouveau dossier"><span>+ Dossier</span></button>
+                <button class="btn btn--plus fp-tree-frame-btn-new" id="btn-new-bingo-folder-small" title="Nouveau Bingo">+ Bingo</button>
               </div>
               <div id="fp-icons-breadcrumb" class="fp-icons-breadcrumb"></div>
               <div id="folders-panel-tree" class="folders-panel-tree"></div>
@@ -92,20 +92,20 @@
         <div class="folders-page-panel" id="folders-page-panel-tierlist">
           <div class="folders-panel-header">
             <span class="folders-panel-title"><i data-lucide="scroll"></i> Dossiers Tier List</span>
-            <button class="folders-page-btn-presets" id="folders-page-btn-presets-tiers" title="Preset tiers"><i data-lucide="settings"></i> Preset tiers</button>
-            <button class="folders-page-btn-trash" id="folders-page-btn-trash-tl" title="Éléments supprimés"><i data-lucide="trash-2"></i> Corbeille</button>
+            <button class="btn folders-page-btn-presets" id="folders-page-btn-presets-tiers" title="Preset tiers"><i data-lucide="settings"></i> Preset tiers</button>
+            <button class="btn folders-page-btn-trash" id="folders-page-btn-trash-tl" title="Éléments supprimés"><i data-lucide="trash-2"></i> Corbeille</button>
           </div>
           <div class="folders-panel-scroll">
             <div id="tl-folders-panel-recent" class="fp-recent"></div>
             <div class="folders-panel-sort">
               <span class="sort-label">Trier par</span>
-              <button type="button" id="tl-folders-sort-btn" class="sort-btn"></button>
+              <button type="button" id="tl-folders-sort-btn" class="btn btn--sm sort-btn"></button>
             </div>
             <div class="fp-tree-frame">
               <div class="fp-tree-frame-header">
                 <div class="fp-tree-frame-title">Dossiers</div>
-                <button id="tl-btn-new-folder" class="tl-btn-new-folder" title="Créer un nouveau dossier">+ Dossier</button>
-                <button class="fp-tree-frame-btn-new" id="tl-btn-new-template-small" title="Créer un nouveau template">+ Template</button>
+                <button id="tl-btn-new-folder" class="btn btn--folder tl-btn-new-folder" title="Créer un nouveau dossier">+ Dossier</button>
+                <button class="btn btn--plus fp-tree-frame-btn-new" id="tl-btn-new-template-small" title="Créer un nouveau template">+ Template</button>
               </div>
               <div id="tl-icons-breadcrumb" class="fp-icons-breadcrumb"></div>
               <div id="tl-list" class="tl-list folders-panel-tree"></div>
@@ -126,9 +126,9 @@
            même couleur que le gros Chemin Bingo) et, si la soirée en cours n'est pas le groupe affiché,
            gros bouton soirée en cours à leur droite (_updateBingoHeroCeBtn). ── -->
       <div class="bingo-hero" id="tl-hero">
-        <button class="bingo-hero-path" id="tl-btn-path-dropdown" title="Aller à un dossier"><i data-lucide="road"></i> <span id="tl-path-dropdown-label"></span></button>
-        <button class="bingo-hero-path hidden" id="tl-btn-tierlist-dropdown" title="Choisir ou créer une liste"><i data-lucide="scroll-text"></i> <span id="tl-tierlist-dropdown-label"></span></button>
-        <button class="home-ce-btn" id="tl-hero-current-event" style="display:none" title="Aller à la soirée en cours"><i data-lucide="party-popper"></i> <span id="tl-hero-ce-label"></span></button>
+        <button class="btn btn--lg bingo-hero-path" id="tl-btn-path-dropdown" title="Aller à un dossier"><i data-lucide="road"></i> <span id="tl-path-dropdown-label"></span></button>
+        <button class="btn btn--lg bingo-hero-path hidden" id="tl-btn-tierlist-dropdown" title="Choisir ou créer une liste"><i data-lucide="scroll-text"></i> <span id="tl-tierlist-dropdown-label"></span></button>
+        <button class="btn btn--live btn--lg home-ce-btn" id="tl-hero-current-event" style="display:none" title="Aller à la soirée en cours"><i data-lucide="party-popper"></i> <span id="tl-hero-ce-label"></span></button>
       </div>
 
       <!-- ── Panneau de contrôle tier list (cadre séparé, comme le Bingo) ── -->
@@ -142,42 +142,42 @@
             <input type="file" id="tl-file-input" accept="image/*" multiple class="hidden" />
             <input type="file" id="tl-file-input-replace" accept="image/*" class="hidden" />
             <div class="ctrl-row-toolbar-left">
-              <button class="tl-toolbar-btn tl-btn-add-tier tl-shrink-0" id="tl-btn-add-tier" title="Gérer les tiers : presets, import, ajout"><i data-lucide="settings"></i> Tiers</button>
+              <button class="btn tl-shrink-0" id="tl-btn-add-tier" title="Gérer les tiers : presets, import, ajout"><i data-lucide="settings"></i> Tiers</button>
               <div class="tl-list-options-frame" id="tl-list-options-frame">
                 <label class="tl-toggle-label tl-shrink-0" id="tl-img-size-label" title="Régler la taille des images (100–200 px)">
-                  <span class="tl-toggle-label-head">Taille <input type="number" id="tl-img-size-value-input" min="100" max="200" value="100" class="tl-split-value-input" /></span>
+                  <span class="tl-toggle-label-head">Taille <input type="number" id="tl-img-size-value-input" min="100" max="200" value="100" class="field tl-split-value-input" /></span>
                   <div class="tl-toggle-label-slider-row">
                     <input type="range" id="tl-img-size-slider" min="100" max="200" value="100" class="tl-slider" />
                   </div>
                 </label>
-                <button type="button" id="tl-show-labels-toggle" class="tl-toolbar-btn tl-btn-toggle-labels tl-shrink-0" title="Afficher ou masquer les noms sous chaque image"><i data-lucide="eye"></i> Noms</button>
-                <button type="button" id="tl-single-row-toggle" class="tl-toolbar-btn tl-btn-toggle-labels tl-shrink-0" title="Afficher chaque tier sur une seule rangée (défilement horizontal)"><i data-lucide="square"></i> Rangée unique</button>
-                <button class="tl-toolbar-btn tl-btn-reset tl-shrink-0" id="tl-btn-reset" title="Remettre toutes les images dans la zone non placée"><i data-lucide="undo-dot"></i> Reset</button>
+                <button type="button" id="tl-show-labels-toggle" class="btn tl-shrink-0" title="Afficher ou masquer les noms sous chaque image"><i data-lucide="eye"></i> Noms</button>
+                <button type="button" id="tl-single-row-toggle" class="btn tl-shrink-0" title="Afficher chaque tier sur une seule rangée (défilement horizontal)"><i data-lucide="square"></i> Rangée unique</button>
+                <button class="btn tl-shrink-0" id="tl-btn-reset" title="Remettre toutes les images dans la zone non placée"><i data-lucide="undo-dot"></i> Reset</button>
               </div>
               <!-- Réglages du mode Comparaison (visibles seulement dans ce mode) -->
               <div class="tl-compare-only">
-                <button class="tl-toolbar-btn tl-btn-neutral tl-shrink-0" id="tl-compare-btn-lists" title="Choisir les listes affichées"><i data-lucide="scroll-text"></i> Listes</button>
+                <button class="btn tl-shrink-0" id="tl-compare-btn-lists" title="Choisir les listes affichées"><i data-lucide="scroll-text"></i> Listes</button>
                 <label class="tl-toggle-label tl-shrink-0" title="Régler la taille des images (100–200 px)">
-                  <span class="tl-toggle-label-head">Taille <input type="number" id="tl-compare-img-size-value-input" min="100" max="200" value="100" class="tl-split-value-input" /></span>
+                  <span class="tl-toggle-label-head">Taille <input type="number" id="tl-compare-img-size-value-input" min="100" max="200" value="100" class="field tl-split-value-input" /></span>
                   <div class="tl-toggle-label-slider-row">
                     <input type="range" id="tl-compare-img-size-slider" min="100" max="200" value="100" class="tl-slider" />
                   </div>
                 </label>
-                <button type="button" id="tl-compare-show-labels-toggle" class="tl-toolbar-btn tl-btn-toggle-labels tl-shrink-0" title="Afficher ou masquer les noms sous chaque image"><i data-lucide="eye"></i> Noms</button>
-                <button type="button" id="tl-compare-single-row-toggle" class="tl-toolbar-btn tl-btn-toggle-labels tl-shrink-0" title="Afficher chaque tier sur une seule rangée (défilement horizontal)"><i data-lucide="square"></i> Rangée unique</button>
+                <button type="button" id="tl-compare-show-labels-toggle" class="btn tl-shrink-0" title="Afficher ou masquer les noms sous chaque image"><i data-lucide="eye"></i> Noms</button>
+                <button type="button" id="tl-compare-single-row-toggle" class="btn tl-shrink-0" title="Afficher chaque tier sur une seule rangée (défilement horizontal)"><i data-lucide="square"></i> Rangée unique</button>
               </div>
               <!-- Recherche dans les tiers (tous les modes, à la suite des options) : filtre l'affichage, cf _tlApplyTierSearch -->
-              <input type="text" id="tl-tier-search" class="tl-tier-search-input tl-shrink-0" placeholder="Rechercher…" title="Filtrer les éléments placés dans les tiers" autocomplete="off" />
+              <input type="text" id="tl-tier-search" class="field tl-tier-search-input tl-shrink-0" placeholder="Rechercher…" title="Filtrer les éléments placés dans les tiers" autocomplete="off" />
             </div>
             <div class="ctrl-row-toolbar-center">
               <!-- Mode d'affichage : libellé = mode actuel + chevron, clic = menu (cf _tlOpenModeMenu) -->
-              <button type="button" class="tl-toolbar-btn tl-btn-yellow hidden" id="tl-btn-mode" title="Changer de mode d'affichage"></button>
+              <button type="button" class="btn hidden" id="tl-btn-mode" title="Changer de mode d'affichage"></button>
             </div>
             <div class="ctrl-row-toolbar-right">
-              <button class="tl-toolbar-btn tl-btn-orange tl-btn-undo tl-shrink-0" id="tl-btn-undo" title="Annuler la dernière action"><i data-lucide="undo-2"></i> Annuler</button>
-              <button class="tl-toolbar-btn tl-btn-toggle-unplaced tl-shrink-0" id="tl-btn-toggle-unplaced" title="Masquer le cadre Éléments non placés"><i data-lucide="eye-off"></i> Non placés</button>
+              <button class="btn tl-shrink-0" id="tl-btn-undo" title="Annuler la dernière action"><i data-lucide="undo-2"></i> Annuler</button>
+              <button class="btn tl-shrink-0" id="tl-btn-toggle-unplaced" title="Masquer le cadre Éléments non placés"><i data-lucide="eye-off"></i> Non placés</button>
               <!-- Diaporama seulement (cf style.css) : ne proposer que les éléments non placés (pref perso) -->
-              <button type="button" id="tl-ss-unplaced-only-toggle" class="tl-toolbar-btn tl-btn-toggle-labels tl-shrink-0" title="Ne proposer que les éléments non placés"><i data-lucide="square"></i> Non placés uniquement</button>
+              <button type="button" id="tl-ss-unplaced-only-toggle" class="btn tl-shrink-0" title="Ne proposer que les éléments non placés"><i data-lucide="square"></i> Non placés uniquement</button>
             </div>
           </div>
 
@@ -194,17 +194,17 @@
 
           <div id="tl-empty-state" class="tl-empty-state">
             <div class="tl-empty-actions">
-              <button id="tl-empty-btn-folders" class="tl-empty-btn tl-empty-btn--folders"><i data-lucide="folder"></i> Dossiers</button>
-              <button id="tl-empty-btn-folder" class="tl-empty-btn tl-empty-btn--folder">+ Dossier</button>
-              <button id="tl-empty-btn-new" class="tl-empty-btn tl-empty-btn--tierlist">+ Template</button>
+              <button id="tl-empty-btn-folders" class="btn btn--lg tl-empty-btn"><i data-lucide="folder"></i> Dossiers</button>
+              <button id="tl-empty-btn-folder" class="btn btn--folder btn--lg tl-empty-btn">+ Dossier</button>
+              <button id="tl-empty-btn-new" class="btn btn--plus btn--lg tl-empty-btn">+ Template</button>
             </div>
           </div>
 
           <div id="tl-folder-empty-state" class="tl-empty-state hidden">
             <div class="tl-empty-actions">
-              <button id="tl-folder-empty-btn-folders" class="tl-empty-btn tl-empty-btn--folders"><i data-lucide="folder"></i> Dossiers</button>
-              <button id="tl-folder-empty-btn-folder" class="tl-empty-btn tl-empty-btn--folder">+ Dossier</button>
-              <button id="tl-folder-empty-btn-template" class="tl-empty-btn tl-empty-btn--tierlist">+ Template</button>
+              <button id="tl-folder-empty-btn-folders" class="btn btn--lg tl-empty-btn"><i data-lucide="folder"></i> Dossiers</button>
+              <button id="tl-folder-empty-btn-folder" class="btn btn--folder btn--lg tl-empty-btn">+ Dossier</button>
+              <button id="tl-folder-empty-btn-template" class="btn btn--plus btn--lg tl-empty-btn">+ Template</button>
             </div>
           </div>
 
@@ -232,24 +232,24 @@
                       </span>
                       <!-- + Image et barre de texte sur la rangée du titre, tout à droite -->
                       <span class="tl-unplaced-header-row--top-right">
-                        <button id="tl-btn-add-image" class="tl-btn-add-image" title="Ajouter des images&#10;Clic : importer des fichiers ou coller depuis le presse-papier">+ Image</button>
-                        <span id="tl-add-text-wrap" class="tl-add-text-wrap">
+                        <button id="tl-btn-add-image" class="btn btn--plus tl-btn-add-image" title="Ajouter des images&#10;Clic : importer des fichiers ou coller depuis le presse-papier">+ Image</button>
+                        <span id="tl-add-text-wrap" class="field tl-add-text-wrap">
                           <input type="text" id="tl-add-text-input" class="tl-add-text-input" placeholder="Texte / recherche..." title="Rechercher : filtre les éléments non placés en direct&#10;Entrée : ajoute une carte texte avec ce contenu" />
                         </span>
-                        <button type="button" id="tl-btn-export-images" class="tl-toolbar-btn tl-btn-neutral hidden" title="Exporter toutes les images du template (fichier .zip)"><i data-lucide="images"></i> Exporter images</button>
+                        <button type="button" id="tl-btn-export-images" class="btn hidden" title="Exporter toutes les images du template (fichier .zip)"><i data-lucide="images"></i> Exporter images</button>
                       </span>
                     </div>
                     <!-- Rangée du dessous, depuis la gauche : Trier par, Taille, Noms -->
                     <div class="tl-unplaced-header-row tl-unplaced-header-row--tools">
                       <span class="sort-label">Trier par</span>
-                      <button id="tl-unplaced-sort-btn" class="tl-unplaced-sort-btn" title="Trier les éléments non placés"><i data-lucide="hand"></i> Manuel</button>
+                      <button id="tl-unplaced-sort-btn" class="btn tl-unplaced-sort-btn" title="Trier les éléments non placés"><i data-lucide="hand"></i> Manuel</button>
                       <label class="tl-toggle-label" title="Régler la taille des images du cadre Éléments non placés (100–200 px)">
-                        <span class="tl-toggle-label-head">Taille <input type="number" id="tl-unplaced-img-size-value-input" min="100" max="200" value="100" class="tl-split-value-input" /></span>
+                        <span class="tl-toggle-label-head">Taille <input type="number" id="tl-unplaced-img-size-value-input" min="100" max="200" value="100" class="field tl-split-value-input" /></span>
                         <div class="tl-toggle-label-slider-row">
                           <input type="range" id="tl-unplaced-img-size-slider" min="100" max="200" value="100" class="tl-slider" />
                         </div>
                       </label>
-                      <button type="button" id="tl-unplaced-show-labels-toggle" class="tl-toolbar-btn tl-btn-toggle-labels" title="Afficher ou masquer les noms sous chaque image du cadre Éléments non placés"><i data-lucide="eye"></i> Noms</button>
+                      <button type="button" id="tl-unplaced-show-labels-toggle" class="btn" title="Afficher ou masquer les noms sous chaque image du cadre Éléments non placés"><i data-lucide="eye"></i> Noms</button>
                     </div>
                   </div>
                 </div>
@@ -296,8 +296,8 @@
            soirée en cours n'est pas celle affichée, gros bouton soirée en cours à sa droite
            (_updateBingoHeroCeBtn). Même présentation que les gros boutons de la page Dossiers. ── -->
       <div class="bingo-hero" id="bingo-hero">
-        <button class="bingo-hero-path" id="btn-path-dropdown" title="Aller à un dossier&#10;Clic droit : options du dossier affiché"><i data-lucide="road"></i> <span id="path-dropdown-label"></span></button>
-        <button class="home-ce-btn" id="bingo-hero-current-event" style="display:none" title="Aller à la soirée en cours"><i data-lucide="party-popper"></i> <span id="bingo-hero-ce-label"></span></button>
+        <button class="btn btn--lg bingo-hero-path" id="btn-path-dropdown" title="Aller à un dossier&#10;Clic droit : options du dossier affiché"><i data-lucide="road"></i> <span id="path-dropdown-label"></span></button>
+        <button class="btn btn--live btn--lg home-ce-btn" id="bingo-hero-current-event" style="display:none" title="Aller à la soirée en cours"><i data-lucide="party-popper"></i> <span id="bingo-hero-ce-label"></span></button>
       </div>
 
       <!-- Menu déroulant Chemin (mode normal) : arborescence pliable/dépliable des dossiers,
@@ -310,12 +310,12 @@
              Création (ouvert sous ce bouton). -->
         <div class="bingo-left-col" id="bingo-left-col">
         <div class="bingo-tools-frame" id="bingo-grids-options-row">
-          <button class="btn-action btn-neutral-action tl-shrink-0 hidden" id="btn-toggle-new-badge" title="Afficher/masquer le badge NEW des cases nouvelles"><i data-lucide="eye"></i> New</button>
-          <button class="btn-action btn-neutral-action tl-shrink-0" id="btn-bingo-stats" title="Statistiques des cases sur la saison"><i data-lucide="bar-chart-2"></i> Stats</button>
-          <button class="btn-action btn-neutral-action tl-shrink-0" id="btn-bingo-suggestions" title="Idées de cases (partagées entre les épisodes du dossier)"><i data-lucide="lightbulb"></i> <span>Idées<span id="bingo-suggestions-count"></span></span></button>
+          <button class="btn tl-shrink-0 hidden" id="btn-toggle-new-badge" title="Afficher/masquer le badge NEW des cases nouvelles"><i data-lucide="eye"></i> New</button>
+          <button class="btn tl-shrink-0" id="btn-bingo-stats" title="Statistiques des cases sur la saison"><i data-lucide="bar-chart-2"></i> Stats</button>
+          <button class="btn tl-shrink-0" id="btn-bingo-suggestions" title="Idées de cases (partagées entre les épisodes du dossier)"><i data-lucide="lightbulb"></i> <span>Idées<span id="bingo-suggestions-count"></span></span></button>
         </div>
         <!-- Création : ouvre/ferme ensemble le panneau Création (juste en dessous) et le panneau Cases (droite). -->
-        <button class="btn-action btn-neutral-action tl-shrink-0" id="btn-bingo-creation" title="Afficher/masquer les outils de création des grilles et le panneau Cases" aria-expanded="false"><i data-lucide="pickaxe"></i> Création</button>
+        <button class="btn tl-shrink-0" id="btn-bingo-creation" title="Afficher/masquer les outils de création des grilles et le panneau Cases" aria-expanded="false"><i data-lucide="pickaxe"></i> Création</button>
         <!-- Panneau Création : ouvert/fermé uniquement par #btn-bingo-creation
              (_setBingoCreationOpen), en même temps que le panneau Cases. Définir soirée en cours,
              Dupliquer et Supprimer sont dans le menu d'options du dossier (clic droit sur Chemin). -->
@@ -324,14 +324,14 @@
             <span class="folders-panel-title"><i data-lucide="pickaxe"></i> Création</span>
           </div>
           <div class="panel-elements-body bingo-creation-group" id="bingo-creation-group">
-            <button class="btn-action btn-grids-green tl-shrink-0" id="btn-grids-dropdown" title="Gérer les grilles : affichage, favorite, renommer, supprimer, ajouter"><i data-lucide="grid-3x3"></i> Grilles</button>
+            <button class="btn tl-shrink-0" id="btn-grids-dropdown" title="Gérer les grilles : affichage, favorite, renommer, supprimer, ajouter"><i data-lucide="grid-3x3"></i> Grilles</button>
             <div class="lock-group">
               <div class="subgrid-size-control" id="global-size-control" title="Redimensionner toutes les grilles affichées">
-                <button class="size-btn size-btn-sm" id="btn-size-minus" title="Réduire les grilles">−</button>
+                <button class="btn btn--sm btn--square size-btn" id="btn-size-minus" title="Réduire les grilles">−</button>
                 <span id="grid-size-display" class="subgrid-size-display">4×4</span>
-                <button class="size-btn size-btn-sm" id="btn-size-plus" title="Agrandir les grilles">+</button>
+                <button class="btn btn--sm btn--square size-btn" id="btn-size-plus" title="Agrandir les grilles">+</button>
               </div>
-              <button class="btn-action btn-generate-global tl-shrink-0" id="btn-generate" title="Générer aléatoirement toutes les grilles affichées"><i data-lucide="dices"></i> Générer</button>
+              <button class="btn btn--live tl-shrink-0" id="btn-generate" title="Générer aléatoirement toutes les grilles affichées"><i data-lucide="dices"></i> Générer</button>
             </div>
           </div>
         </div>
@@ -352,29 +352,29 @@
           <div class="folders-panel-header">
             <span class="folders-panel-title"><i data-lucide="square-mouse-pointer"></i> Cases <span id="cases-panel-folder-name" class="cases-panel-folder-name"></span></span>
             <span id="element-count" style="display:none">0</span>
-            <button id="btn-presets-elements-panel" class="btn-icon" title="Preset cases"><i data-lucide="list-plus"></i> Preset</button>
+            <button id="btn-presets-elements-panel" class="btn btn--sm" title="Preset cases"><i data-lucide="list-plus"></i> Preset</button>
           </div>
           <div id="panel-elements-body" class="folders-panel-tree panel-elements-body">
             <!-- Bloc centré, largeur = rangée Activer/Archiver/Supprimer : la barre de texte + le bouton +
                  prennent exactement la même largeur. -->
             <div class="cases-toolbar">
             <div class="add-element-form">
-              <input type="text" id="new-element-input" placeholder="Ajouter ou rechercher une case..." maxlength="80" />
-              <button id="btn-add-element" class="btn-icon" title="Ajouter une case">+</button>
+              <input class="field" type="text" id="new-element-input" placeholder="Ajouter ou rechercher une case..." maxlength="80" />
+              <button id="btn-add-element" class="btn btn--plus btn--square btn-icon" title="Ajouter une case">+</button>
             </div>
             <!-- Activer / Archiver / Supprimer : agissent sur les cases cochées de l'onglet affiché
                  (_casesSel). -->
             <div class="add-element-form cases-bulk-row">
-              <button id="btn-cases-activate" class="btn-icon cases-bulk-btn cases-bulk-activate" disabled><i data-lucide="square-activity"></i> Activer</button>
-              <button id="btn-cases-archive" class="btn-icon cases-bulk-btn cases-bulk-archive" disabled><i data-lucide="book"></i> Archiver</button>
-              <button id="btn-cases-delete" class="btn-icon cases-bulk-btn cases-bulk-delete" disabled><i data-lucide="trash"></i> Supprimer</button>
+              <button id="btn-cases-activate" class="btn btn--sm cases-bulk-btn cases-bulk-activate" disabled><i data-lucide="square-activity"></i> Activer</button>
+              <button id="btn-cases-archive" class="btn btn--sm cases-bulk-btn cases-bulk-archive" disabled><i data-lucide="book"></i> Archiver</button>
+              <button id="btn-cases-delete" class="btn btn--sm cases-bulk-btn cases-bulk-delete" disabled><i data-lucide="trash"></i> Supprimer</button>
             </div>
             </div>
             <div class="trash-empty-confirm-inline cases-bulk-confirm hidden" id="cases-bulk-confirm">
               <span class="trash-empty-confirm-inline-text" id="cases-bulk-confirm-text"></span>
               <div class="trash-empty-confirm-inline-actions">
-                <button class="btn-action btn-danger-action" id="btn-cases-bulk-confirm-yes">Oui</button>
-                <button class="btn-action btn-secondary" id="btn-cases-bulk-confirm-no">Non</button>
+                <button class="btn" id="btn-cases-bulk-confirm-yes">Oui</button>
+                <button class="btn" id="btn-cases-bulk-confirm-no">Non</button>
               </div>
             </div>
             <div class="elements-tabs">
@@ -387,7 +387,7 @@
               <label class="cases-select-all"><input type="checkbox" id="cases-select-all" class="cases-sel-check"> Tout</label>
               <div class="folders-panel-sort">
                 <label for="elements-filter-tag-select">Tag</label>
-                <select id="elements-filter-tag-select" class="folders-sort-select">
+                <select id="elements-filter-tag-select" class="field folders-sort-select">
                   <option value="">Tous</option>
                 </select>
               </div>
@@ -409,8 +409,8 @@
           </div>
           <div class="folders-panel-tree panel-elements-body">
             <div class="add-element-form">
-              <input type="text" id="new-suggestion-input" placeholder="Ajouter ou rechercher une idée..." maxlength="80" />
-              <button id="btn-add-suggestion" class="btn-icon" title="Ajouter une idée">+</button>
+              <input class="field" type="text" id="new-suggestion-input" placeholder="Ajouter ou rechercher une idée..." maxlength="80" />
+              <button id="btn-add-suggestion" class="btn btn--plus btn--square btn-icon" title="Ajouter une idée">+</button>
             </div>
             <ul id="suggestions-list" class="elements-list"></ul>
           </div>
@@ -439,22 +439,22 @@
         <h3 id="tl-modal-new-title">Nouvelle liste</h3>
       </div>
       <div class="modal-body">
-        <input type="text" id="tl-modal-new-input" class="modal-text-input" placeholder="Nom de la liste..." maxlength="60" />
+        <input type="text" id="tl-modal-new-input" class="field modal-text-input" placeholder="Nom de la liste..." maxlength="60" />
         <div id="tl-modal-new-folder-wrap">
           <span class="modal-folder-select-label">Emplacement</span>
-          <select id="tl-modal-new-folder-select" class="modal-folder-select hidden">
+          <select id="tl-modal-new-folder-select" class="field modal-folder-select hidden">
             <option value="">— Aucun dossier —</option>
           </select>
-          <button type="button" class="folder-tree-dropdown-btn" id="tl-modal-new-folder-dropdown-btn"><i data-lucide="folder-closed"></i> <span></span></button>
+          <button type="button" class="field field--menu folder-tree-dropdown-btn" id="tl-modal-new-folder-dropdown-btn"><i data-lucide="folder-closed"></i> <span></span></button>
         </div>
         <div id="tl-modal-new-preset-wrap">
           <span class="modal-folder-select-label">Preset de tiers</span>
-          <select id="tl-modal-new-preset-select" class="modal-folder-select hidden"></select>
+          <select id="tl-modal-new-preset-select" class="field modal-folder-select hidden"></select>
           <div class="tl-preset-dropdown" id="tl-modal-new-preset-dropdown">
-            <button type="button" class="tl-preset-dropdown-btn" id="tl-modal-new-preset-dropdown-btn"></button>
+            <button type="button" class="field field--menu tl-preset-dropdown-btn" id="tl-modal-new-preset-dropdown-btn"></button>
             <div class="tl-preset-dropdown-list hidden" id="tl-modal-new-preset-dropdown-list"></div>
           </div>
-          <button type="button" class="btn-action btn-secondary" id="tl-modal-new-import-tiers-btn">Importer tiers</button>
+          <button type="button" class="btn" id="tl-modal-new-import-tiers-btn">Importer tiers</button>
         </div>
         <!-- Section génération : n'apparaît que pour "Nouveau Template" depuis l'accueil,
              fusionnant ce modal avec le modal "Générer depuis ce template" — le template ET sa
@@ -467,10 +467,10 @@
             <label class="grid-name-preset-check"><input type="checkbox" value="Adrien"> Adrien</label>
             <label class="grid-name-preset-check"><input type="checkbox" value="Damien"> Damien</label>
           </div>
-          <input type="text" id="tl-modal-new-generate-name-input" class="modal-text-input" placeholder="Ou saisir un nom..." maxlength="60" />
+          <input type="text" id="tl-modal-new-generate-name-input" class="field modal-text-input" placeholder="Ou saisir un nom..." maxlength="60" />
         </div>
         <div class="modal-actions">
-          <button class="btn-action" id="tl-modal-new-confirm">Créer</button>
+          <button class="btn" id="tl-modal-new-confirm">Créer</button>
         </div>
       </div>
     </div>
@@ -483,14 +483,14 @@
         <h3 id="tl-modal-tier-title">Nouveau tier</h3>
       </div>
       <div class="modal-body">
-        <input type="text" id="tl-modal-tier-label" class="modal-text-input" placeholder="Label du tier (ex: S, A, B...)" />
+        <input type="text" id="tl-modal-tier-label" class="field modal-text-input" placeholder="Label du tier (ex: S, A, B...)" />
         <div class="tl-color-picker">
           <span class="tl-color-picker-label">Couleur</span>
           <div class="tl-color-swatches" id="tl-color-swatches"></div>
           <!-- "Autre" : sélecteur de couleur maison ajouté ici en JS (cf. buildColorPicker / tlModalTierColor) -->
         </div>
         <div class="modal-actions">
-          <button class="btn-action" id="tl-modal-tier-confirm">Ajouter</button>
+          <button class="btn" id="tl-modal-tier-confirm">Ajouter</button>
         </div>
       </div>
     </div>
@@ -509,9 +509,9 @@
           <label class="grid-name-preset-check"><input type="checkbox" value="Adrien"> Adrien</label>
           <label class="grid-name-preset-check"><input type="checkbox" value="Damien"> Damien</label>
         </div>
-        <input type="text" id="tl-generate-name-input" class="modal-text-input" placeholder="Ou saisir un nom..." maxlength="60" />
+        <input type="text" id="tl-generate-name-input" class="field modal-text-input" placeholder="Ou saisir un nom..." maxlength="60" />
         <div class="modal-actions">
-          <button class="btn-action" id="tl-btn-confirm-generate">Générer</button>
+          <button class="btn" id="tl-btn-confirm-generate">Générer</button>
         </div>
       </div>
     </div>
@@ -524,12 +524,12 @@
         <h3 id="tl-modal-move-title">Déplacer</h3>
       </div>
       <div class="modal-body">
-        <select id="tl-modal-move-select" class="modal-folder-select hidden">
+        <select id="tl-modal-move-select" class="field modal-folder-select hidden">
           <option value="">— Aucun dossier (racine) —</option>
         </select>
-        <button type="button" class="folder-tree-dropdown-btn" id="tl-modal-move-dropdown-btn"><i data-lucide="folder-closed"></i> <span></span></button>
+        <button type="button" class="field field--menu folder-tree-dropdown-btn" id="tl-modal-move-dropdown-btn"><i data-lucide="folder-closed"></i> <span></span></button>
         <div class="modal-actions">
-          <button class="btn-action" id="tl-modal-move-confirm">Déplacer</button>
+          <button class="btn" id="tl-modal-move-confirm">Déplacer</button>
         </div>
       </div>
     </div>
@@ -552,21 +552,21 @@
             Épisode
           </label>
           <div id="tl-modal-folder-numbering-wrap" class="modal-numbering-wrap hidden">
-            <input type="text" id="tl-modal-folder-numbering-label" class="modal-numbering-label" maxlength="20" data-tooltip="Texte affiché avant le numéro" />
-            <input type="number" id="tl-modal-folder-numbering-number" class="modal-numbering-number" placeholder="N°" min="1" />
+            <input type="text" id="tl-modal-folder-numbering-label" class="field modal-numbering-label" maxlength="20" data-tooltip="Texte affiché avant le numéro" />
+            <input type="number" id="tl-modal-folder-numbering-number" class="field modal-numbering-number" placeholder="N°" min="1" />
           </div>
         </div>
         <div class="modal-name-with-prefix">
           <span id="tl-modal-folder-name-prefix" class="modal-name-prefix"></span>
-          <input type="text" id="tl-modal-folder-input" class="modal-text-input" placeholder="Nom..." maxlength="60" />
+          <input type="text" id="tl-modal-folder-input" class="field modal-text-input" placeholder="Nom..." maxlength="60" />
         </div>
         <div id="tl-modal-folder-parent-wrap">
           <span class="modal-folder-select-label">Emplacement</span>
-          <select id="tl-modal-folder-parent-select" class="modal-folder-select hidden"></select>
-          <button type="button" class="folder-tree-dropdown-btn" id="tl-modal-folder-parent-dropdown-btn"><i data-lucide="folder-closed"></i> <span></span></button>
+          <select id="tl-modal-folder-parent-select" class="field modal-folder-select hidden"></select>
+          <button type="button" class="field field--menu folder-tree-dropdown-btn" id="tl-modal-folder-parent-dropdown-btn"><i data-lucide="folder-closed"></i> <span></span></button>
         </div>
         <div class="modal-actions">
-          <button class="btn-action" id="tl-modal-folder-confirm">Créer</button>
+          <button class="btn" id="tl-modal-folder-confirm">Créer</button>
         </div>
       </div>
     </div>
@@ -582,10 +582,10 @@
         <div class="tl-preset-target-only">
           <label class="modal-small-label is-block">Importer depuis un autre dossier</label>
           <div class="tl-tiers-import-row">
-            <select id="tl-tiers-source-import-select" class="modal-folder-select">
+            <select id="tl-tiers-source-import-select" class="field modal-folder-select">
               <option value="">— Choisir —</option>
             </select>
-            <button class="btn-action" id="tl-tiers-source-import-confirm-btn">Importer</button>
+            <button class="btn" id="tl-tiers-source-import-confirm-btn">Importer</button>
           </div>
 
           <div class="modal-label-row">
@@ -596,23 +596,23 @@
 
         <div class="modal-label-row">
           <label class="modal-small-label">Presets enregistrés</label>
-          <button class="btn-action btn-secondary" id="tl-tiers-source-new-preset-btn">+ Nouveau preset</button>
+          <button class="btn btn--plus" id="tl-tiers-source-new-preset-btn">+ Nouveau preset</button>
         </div>
         <div class="tl-tiers-preset-row">
           <div class="tl-preset-dropdown" id="tl-tiers-source-preset-dropdown">
-            <button type="button" class="tl-preset-dropdown-btn" id="tl-tiers-source-preset-dropdown-btn"></button>
+            <button type="button" class="field field--menu tl-preset-dropdown-btn" id="tl-tiers-source-preset-dropdown-btn"></button>
             <div class="tl-preset-dropdown-list hidden" id="tl-tiers-source-preset-dropdown-list"></div>
           </div>
-          <button class="btn-action tl-preset-target-only" id="tl-tiers-source-preset-apply-btn" title="Appliquer ce preset">Appliquer</button>
-          <button class="btn-action btn-secondary btn-icon-square" id="tl-tiers-source-preset-edit-btn" title="Modifier ce preset"><i data-lucide="pencil"></i></button>
-          <button class="btn-action btn-secondary btn-icon-square" id="tl-tiers-source-preset-delete-btn" title="Supprimer ce preset"><i data-lucide="trash-2"></i></button>
+          <button class="btn tl-preset-target-only" id="tl-tiers-source-preset-apply-btn" title="Appliquer ce preset">Appliquer</button>
+          <button class="btn btn--square" id="tl-tiers-source-preset-edit-btn" title="Modifier ce preset"><i data-lucide="pencil"></i></button>
+          <button class="btn btn--square" id="tl-tiers-source-preset-delete-btn" title="Supprimer ce preset"><i data-lucide="trash-2"></i></button>
         </div>
 
         <div class="tl-preset-target-only">
           <label class="modal-small-label is-block is-spaced">Sauvegarder les tiers actuels comme preset</label>
           <div class="tl-tiers-save-row">
-            <input type="text" id="tl-tiers-source-save-input" class="modal-text-input" placeholder="Nom du preset..." maxlength="40" />
-            <button class="btn-action" id="tl-tiers-source-save-btn">Sauvegarder</button>
+            <input type="text" id="tl-tiers-source-save-input" class="field modal-text-input" placeholder="Nom du preset..." maxlength="40" />
+            <button class="btn" id="tl-tiers-source-save-btn">Sauvegarder</button>
           </div>
         </div>
 
@@ -629,11 +629,11 @@
       </div>
       <div class="modal-body">
         <label class="modal-small-label is-block">Copier les tiers depuis</label>
-        <select id="tl-modal-import-tiers-pick-select" class="modal-folder-select">
+        <select id="tl-modal-import-tiers-pick-select" class="field modal-folder-select">
           <option value="">— Choisir —</option>
         </select>
         <div class="modal-actions">
-          <button class="btn-action" id="tl-modal-import-tiers-pick-confirm">Importer</button>
+          <button class="btn" id="tl-modal-import-tiers-pick-confirm">Importer</button>
         </div>
       </div>
     </div>
@@ -646,10 +646,10 @@
         <h3>Modifier le preset</h3>
       </div>
       <div class="modal-body">
-        <input type="text" id="tl-modal-preset-edit-name" class="modal-text-input" placeholder="Nom du preset..." maxlength="40" />
+        <input type="text" id="tl-modal-preset-edit-name" class="field modal-text-input" placeholder="Nom du preset..." maxlength="40" />
         <div id="tl-modal-preset-edit-tiers" class="modal-items-list"></div>
         <div class="modal-actions">
-          <button class="btn-action btn-secondary" id="tl-modal-preset-edit-add-tier">+ Ajouter un tier</button>
+          <button class="btn btn--plus" id="tl-modal-preset-edit-add-tier">+ Ajouter un tier</button>
         </div>
       </div>
     </div>
@@ -663,12 +663,12 @@
     </div>
     <div class="folders-panel-tree">
       <div class="modal-trash-actions-top">
-        <button class="btn-action btn-danger-action" id="tl-btn-trash-empty-all"><i data-lucide="trash-2"></i> Vider la corbeille</button>
+        <button class="btn" id="tl-btn-trash-empty-all"><i data-lucide="trash-2"></i> Vider la corbeille</button>
         <div class="trash-empty-confirm-inline hidden" id="tl-trash-empty-confirm-inline">
           <span class="trash-empty-confirm-inline-text">Suppression définitive et irréversible.</span>
           <div class="trash-empty-confirm-inline-actions">
-            <button class="btn-action btn-danger-action" id="tl-btn-confirm-trash-empty"><i data-lucide="trash-2"></i> Confirmer</button>
-            <button class="btn-action btn-secondary" id="tl-btn-cancel-trash-empty">Annuler</button>
+            <button class="btn" id="tl-btn-confirm-trash-empty"><i data-lucide="trash-2"></i> Confirmer</button>
+            <button class="btn" id="tl-btn-cancel-trash-empty">Annuler</button>
           </div>
         </div>
       </div>
@@ -683,9 +683,9 @@
         <h3>Renommer l'image</h3>
       </div>
       <div class="modal-body">
-        <input type="text" id="tl-modal-imgname-input" class="modal-text-input" placeholder="Nom de l'image..." maxlength="80" />
+        <input type="text" id="tl-modal-imgname-input" class="field modal-text-input" placeholder="Nom de l'image..." maxlength="80" />
         <div class="modal-actions">
-          <button class="btn-action" id="tl-modal-imgname-confirm">OK</button>
+          <button class="btn" id="tl-modal-imgname-confirm">OK</button>
         </div>
       </div>
     </div>
@@ -708,18 +708,18 @@
             Épisode
           </label>
           <div id="new-folder-numbering-wrap" class="modal-numbering-wrap hidden">
-            <input type="text" id="new-folder-numbering-label" class="modal-numbering-label" maxlength="20" data-tooltip="Texte affiché avant le numéro" />
-            <input type="number" id="new-folder-numbering-number" class="modal-numbering-number" placeholder="N°" min="1" />
+            <input type="text" id="new-folder-numbering-label" class="field modal-numbering-label" maxlength="20" data-tooltip="Texte affiché avant le numéro" />
+            <input type="number" id="new-folder-numbering-number" class="field modal-numbering-number" placeholder="N°" min="1" />
           </div>
         </div>
         <div class="modal-name-with-prefix">
           <span id="new-folder-name-prefix" class="modal-name-prefix"></span>
-          <input type="text" id="new-folder-name-input" class="modal-text-input" placeholder="Nom..." maxlength="40" />
+          <input type="text" id="new-folder-name-input" class="field modal-text-input" placeholder="Nom..." maxlength="40" />
         </div>
         <div id="new-folder-parent-wrap">
           <span class="modal-folder-select-label">Emplacement</span>
-          <select id="new-folder-parent-select" class="modal-folder-select hidden"></select>
-          <button type="button" class="folder-tree-dropdown-btn" id="new-folder-parent-dropdown-btn"><i data-lucide="folder-closed"></i> <span></span></button>
+          <select id="new-folder-parent-select" class="field modal-folder-select hidden"></select>
+          <button type="button" class="field field--menu folder-tree-dropdown-btn" id="new-folder-parent-dropdown-btn"><i data-lucide="folder-closed"></i> <span></span></button>
         </div>
         <!-- Section grille : n'apparaît que pour "Nouveau Bingo" (dossier + sa première grille en
              un seul geste, voir _homeNewGridAfterFolder) — jamais pour "Nouveau dossier" simple. -->
@@ -731,10 +731,10 @@
             <label class="grid-name-preset-check"><input type="checkbox" value="Adrien"> Adrien</label>
             <label class="grid-name-preset-check"><input type="checkbox" value="Damien"> Damien</label>
           </div>
-          <input type="text" id="new-folder-grid-name-input" class="modal-text-input" placeholder="Ou saisir un nom..." maxlength="40" />
+          <input type="text" id="new-folder-grid-name-input" class="field modal-text-input" placeholder="Ou saisir un nom..." maxlength="40" />
         </div>
         <div class="modal-actions">
-          <button class="btn-action" id="btn-confirm-new-folder">Créer</button>
+          <button class="btn" id="btn-confirm-new-folder">Créer</button>
         </div>
       </div>
     </div>
@@ -748,12 +748,12 @@
     </div>
     <div class="folders-panel-tree">
       <div class="modal-trash-actions-top">
-        <button class="btn-action btn-danger-action" id="btn-trash-empty-all"><i data-lucide="trash-2"></i> Vider la corbeille</button>
+        <button class="btn" id="btn-trash-empty-all"><i data-lucide="trash-2"></i> Vider la corbeille</button>
         <div class="trash-empty-confirm-inline hidden" id="trash-empty-confirm-inline">
           <span class="trash-empty-confirm-inline-text">Suppression définitive et irréversible.</span>
           <div class="trash-empty-confirm-inline-actions">
-            <button class="btn-action btn-danger-action" id="btn-confirm-trash-empty"><i data-lucide="trash-2"></i> Confirmer</button>
-            <button class="btn-action btn-secondary" id="btn-cancel-trash-empty">Annuler</button>
+            <button class="btn" id="btn-confirm-trash-empty"><i data-lucide="trash-2"></i> Confirmer</button>
+            <button class="btn" id="btn-cancel-trash-empty">Annuler</button>
           </div>
         </div>
       </div>
@@ -770,11 +770,11 @@
       <div class="modal-body">
         <div id="move-folder-target-wrap">
           <span class="modal-folder-select-label">Déplacer vers</span>
-          <select id="move-folder-target-select" class="modal-folder-select hidden"></select>
-          <button type="button" class="folder-tree-dropdown-btn" id="move-folder-target-dropdown-btn"><i data-lucide="folder-closed"></i> <span></span></button>
+          <select id="move-folder-target-select" class="field modal-folder-select hidden"></select>
+          <button type="button" class="field field--menu folder-tree-dropdown-btn" id="move-folder-target-dropdown-btn"><i data-lucide="folder-closed"></i> <span></span></button>
         </div>
         <div class="modal-actions">
-          <button class="btn-action" id="btn-confirm-move-folder">Déplacer</button>
+          <button class="btn" id="btn-confirm-move-folder">Déplacer</button>
         </div>
       </div>
     </div>
@@ -791,34 +791,34 @@
         </div>
         <label class="element-presets-label">Emplacement</label>
         <div class="element-presets-row">
-          <button type="button" class="btn-action btn-neutral-action btn-path element-preset-target-btn" id="element-preset-target-btn"><i data-lucide="road"></i> <span id="element-preset-target-label"></span></button>
+          <button type="button" class="btn tl-shrink-0 btn-path element-preset-target-btn" id="element-preset-target-btn"><i data-lucide="road"></i> <span id="element-preset-target-label"></span></button>
         </div>
         <div class="element-presets-row">
-          <button class="btn-action btn-secondary" id="btn-new-element-preset">+ Preset</button>
-          <button class="btn-action btn-secondary" id="btn-new-element-preset-folder">+ Dossier</button>
+          <button class="btn btn--plus" id="btn-new-element-preset">+ Preset</button>
+          <button class="btn btn--folder" id="btn-new-element-preset-folder">+ Dossier</button>
         </div>
         <div class="folders-panel-sort element-presets-row">
           <span class="sort-label">Trier par</span>
-          <button type="button" id="element-presets-sort-btn" class="sort-btn"></button>
+          <button type="button" id="element-presets-sort-btn" class="btn btn--sm sort-btn"></button>
         </div>
         <div id="element-presets-list" class="element-presets-list"></div>
-        <button class="btn-action" id="btn-import-element-presets">Importer</button>
+        <button class="btn" id="btn-import-element-presets">Importer</button>
       </div>
       <div class="element-presets-pane">
         <div class="modal-header">
           <h3 id="element-preset-edit-title">Modifier le preset</h3>
         </div>
-        <input type="text" id="element-preset-edit-name" class="modal-text-input" placeholder="Nom du preset..." maxlength="40" />
+        <input type="text" id="element-preset-edit-name" class="field modal-text-input" placeholder="Nom du preset..." maxlength="40" />
         <div class="element-presets-row element-presets-pane-tools">
-          <button class="btn-action btn-secondary" id="btn-element-preset-from-target" title="Ajouter les cases du dossier cible">+ Depuis la cible</button>
+          <button class="btn btn--plus" id="btn-element-preset-from-target" title="Ajouter les cases du dossier cible">+ Depuis la cible</button>
           <div class="folders-panel-sort">
             <span class="sort-label">Trier par</span>
-            <button type="button" id="element-preset-cases-sort-btn" class="sort-btn"></button>
+            <button type="button" id="element-preset-cases-sort-btn" class="btn btn--sm sort-btn"></button>
           </div>
         </div>
         <div class="add-element-form">
-          <input type="text" id="element-preset-edit-input" placeholder="Ajouter ou rechercher une case..." maxlength="80" />
-          <button id="btn-element-preset-edit-add" class="btn-icon" title="Ajouter une case">+</button>
+          <input class="field" type="text" id="element-preset-edit-input" placeholder="Ajouter ou rechercher une case..." maxlength="80" />
+          <button id="btn-element-preset-edit-add" class="btn btn--plus btn--square btn-icon" title="Ajouter une case">+</button>
         </div>
         <ul id="element-preset-edit-list" class="elements-list"></ul>
       </div>
@@ -835,8 +835,8 @@
       </div>
       <div class="modal-body">
         <div class="bingo-stats-buttons">
-          <button class="btn-action btn-neutral-action tl-shrink-0" id="btn-bingo-stats-folder"><i data-lucide="chevron-down"></i> Emplacement</button>
-          <button class="btn-action btn-neutral-action tl-shrink-0" id="btn-bingo-stats-episodes" title="Choisir les épisodes à inclure"><i data-lucide="chevron-down"></i> Épisodes</button>
+          <button class="btn tl-shrink-0" id="btn-bingo-stats-folder"><i data-lucide="chevron-down"></i> Emplacement</button>
+          <button class="btn tl-shrink-0" id="btn-bingo-stats-episodes" title="Choisir les épisodes à inclure"><i data-lucide="chevron-down"></i> Épisodes</button>
         </div>
         <div id="bingo-stats-list" class="modal-items-list bingo-stats-list"></div>
       </div>
@@ -864,9 +864,9 @@
           <label class="grid-name-preset-check"><input type="checkbox" value="Adrien"> Adrien</label>
           <label class="grid-name-preset-check"><input type="checkbox" value="Damien"> Damien</label>
         </div>
-        <input type="text" id="new-grid-name-input" class="modal-text-input" placeholder="Ou saisir un nom..." maxlength="40" />
+        <input type="text" id="new-grid-name-input" class="field modal-text-input" placeholder="Ou saisir un nom..." maxlength="40" />
         <div class="modal-actions">
-          <button class="btn-action" id="btn-confirm-new-grid">Créer</button>
+          <button class="btn" id="btn-confirm-new-grid">Créer</button>
         </div>
       </div>
     </div>
@@ -886,7 +886,7 @@
             <button type="button" class="prefs-chip" data-value="Adrien">Adrien</button>
             <button type="button" class="prefs-chip" data-value="Damien">Damien</button>
           </div>
-          <input type="text" id="prefs-fav-title-input" class="modal-text-input" placeholder="Ou saisir un autre titre..." maxlength="60" />
+          <input type="text" id="prefs-fav-title-input" class="field modal-text-input" placeholder="Ou saisir un autre titre..." maxlength="60" />
         </div>
       </div>
     </div>
@@ -901,7 +901,7 @@
       <div class="modal-body">
         <p class="modal-msg">Se déconnecter ?</p>
         <div class="modal-actions">
-          <button class="btn-action btn-danger-action" id="btn-confirm-signout"><i data-lucide="log-out"></i> Se déconnecter</button>
+          <button class="btn" id="btn-confirm-signout"><i data-lucide="log-out"></i> Se déconnecter</button>
         </div>
       </div>
     </div>
@@ -916,8 +916,8 @@
       <div class="modal-body">
         <p class="modal-msg">Générer toutes les cases (écrase la grille) ou seulement les cases vides ?</p>
         <div class="modal-actions">
-          <button class="btn-action btn-generate-global" id="btn-generate-choice-all"><i data-lucide="dices"></i> Toutes les cases</button>
-          <button class="btn-action btn-generate-fill-empty" id="btn-generate-choice-empty"><i data-lucide="dice-1"></i> Cases vides</button>
+          <button class="btn" id="btn-generate-choice-all"><i data-lucide="dices"></i> Toutes les cases</button>
+          <button class="btn" id="btn-generate-choice-empty"><i data-lucide="dice-1"></i> Cases vides</button>
         </div>
       </div>
     </div>
@@ -932,7 +932,7 @@
       <div class="modal-body">
         <p class="modal-msg" id="modal-clear-msg">Vider les grilles affichées ?</p>
         <div class="modal-actions">
-          <button class="btn-action btn-danger-action" id="btn-confirm-clear"><i data-lucide="eraser"></i> Vider</button>
+          <button class="btn" id="btn-confirm-clear"><i data-lucide="eraser"></i> Vider</button>
         </div>
       </div>
     </div>
@@ -948,7 +948,7 @@
       <div class="modal-body">
         <p class="modal-msg" id="modal-current-event-msg">Définir ce dossier comme soirée en cours ?</p>
         <div class="modal-actions">
-          <button class="btn-action" id="btn-confirm-current-event"><i data-lucide="party-popper"></i> Définir</button>
+          <button class="btn" id="btn-confirm-current-event"><i data-lucide="party-popper"></i> Définir</button>
         </div>
       </div>
     </div>
@@ -963,7 +963,7 @@
       <div class="modal-body">
         <p class="modal-msg" id="modal-delete-msg"></p>
         <div class="modal-actions">
-          <button class="btn-action btn-danger-action" id="btn-confirm-delete"><i data-lucide="trash-2"></i> Supprimer</button>
+          <button class="btn" id="btn-confirm-delete"><i data-lucide="trash-2"></i> Supprimer</button>
         </div>
       </div>
     </div>
@@ -978,7 +978,7 @@
       <div class="modal-body">
         <p class="modal-msg">Remettre toutes les images dans « Non placées » ?</p>
         <div class="modal-actions">
-          <button class="btn-action btn-danger-action" id="tl-btn-confirm-reset">⟳ Reset</button>
+          <button class="btn" id="tl-btn-confirm-reset">⟳ Reset</button>
         </div>
       </div>
     </div>
@@ -992,9 +992,9 @@
       </div>
       <div class="modal-body">
         <p class="modal-msg" id="modal-dialog-msg"></p>
-        <input type="text" id="modal-dialog-input" class="modal-text-input modal-rename-input hidden" maxlength="60" />
+        <input type="text" id="modal-dialog-input" class="field modal-text-input modal-rename-input hidden" maxlength="60" />
         <div class="modal-actions">
-          <button class="btn-action" id="btn-modal-dialog-ok"></button>
+          <button class="btn" id="btn-modal-dialog-ok"></button>
         </div>
       </div>
     </div>
@@ -1010,16 +1010,16 @@
         <p class="modal-msg">Connecte-toi pour rejoindre la session :</p>
         <p id="auth-error"></p>
         <div class="modal-actions">
-          <button class="btn-action btn-google" id="btn-google-signin">
+          <button class="btn btn-google" id="btn-google-signin">
             <svg width="18" height="18" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.615z"/><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z"/><path fill="#FBBC05" d="M3.964 10.707c-.18-.54-.282-1.117-.282-1.707s.102-1.167.282-1.707V4.961H.957C.347 6.175 0 7.55 0 9s.348 2.825.957 4.039l3.007-2.332z"/><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.961L3.964 7.293C4.672 5.166 6.656 3.58 9 3.58z"/></svg>
             Se connecter avec Google
           </button>
         </div>
         <div class="auth-separator"><span>ou</span></div>
         <form id="form-email-signin" class="auth-email-form">
-          <input type="text" id="input-email-signin" placeholder="Pseudo" autocomplete="username" required />
-          <input type="password" id="input-password-signin" placeholder="Mot de passe" autocomplete="current-password" required />
-          <button type="submit" class="btn-action" id="btn-email-signin">Se connecter</button>
+          <input class="field" type="text" id="input-email-signin" placeholder="Pseudo" autocomplete="username" required />
+          <input class="field" type="password" id="input-password-signin" placeholder="Mot de passe" autocomplete="current-password" required />
+          <button type="submit" class="btn" id="btn-email-signin">Se connecter</button>
         </form>
       </div>
     </div>
@@ -1039,6 +1039,6 @@
     firebase.initializeApp(firebaseConfig);
     window._db = firebase.database();
   </script>
-  <script src="app.js?v=588"></script>
+  <script src="app.js?v=589"></script>
 </body>
 </html>

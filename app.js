@@ -1090,7 +1090,7 @@ function _tlOpenCeChoiceMenu(anchorBtn, root) {
   addSep();
   const input = document.createElement('input');
   input.type = 'text';
-  input.className = 'tl-ce-new-input';
+  input.className = 'field tl-ce-new-input';
   input.placeholder = 'Nouvelle tier list…';
   // Clic dans la barre : ne doit pas remonter au document (qui fermerait le menu).
   input.addEventListener('click', ev => ev.stopPropagation());
@@ -2658,7 +2658,7 @@ function _ensurePathMenuSortBtn(menu, storageKey, rerender) {
     wrap.innerHTML = '<span class="sort-label">Trier par</span>';
     btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'path-menu-sort-btn';
+    btn.className = 'btn btn--xs path-menu-sort-btn';
     btn.addEventListener('click', ev => {
       ev.stopPropagation();
       _openSortMenu(btn, _SORT_MODES, _folderSortMode(storageKey), mode => {
@@ -3660,20 +3660,20 @@ function renderGrid(skipSizeRecalc = false) {
   const appendFolderModeButtons = parentId => {
     gridWrapper.classList.add('grid-wrapper-centered', 'grid-wrapper-spaced');
     const btnFolders = document.createElement('button');
-    btnFolders.className = 'tl-empty-btn tl-empty-btn--folders';
+    btnFolders.className = 'btn btn--lg tl-empty-btn';
     btnFolders.innerHTML = '<i data-lucide="folder"></i> Dossiers';
     btnFolders.addEventListener('click', () => openFoldersPage('bingo'));
     gridWrapper.appendChild(btnFolders);
     if (window.lucide) lucide.createIcons({ root: btnFolders });
 
     const btnFolder = document.createElement('button');
-    btnFolder.className = 'btn-empty-state btn-empty-state-blue';
+    btnFolder.className = 'btn btn--folder btn--lg btn-empty-state';
     btnFolder.textContent = '+ Dossier';
     btnFolder.addEventListener('click', () => openNewFolderModal(parentId));
     gridWrapper.appendChild(btnFolder);
 
     const btnBingo = document.createElement('button');
-    btnBingo.className = 'btn-empty-state'; // vert par défaut (cf .btn-empty-state en CSS)
+    btnBingo.className = 'btn btn--plus btn--lg btn-empty-state';
     btnBingo.textContent = '+ Bingo';
     btnBingo.addEventListener('click', () => {
       _homeNewGridAfterFolder = true;
@@ -3697,7 +3697,7 @@ function renderGrid(skipSizeRecalc = false) {
   if (!s) {
     gridWrapper.classList.add('grid-wrapper-centered', 'grid-wrapper-low');
     const btn = document.createElement('button');
-    btn.className = 'btn-empty-state btn-empty-state-blue';
+    btn.className = 'btn btn--folder btn--lg btn-empty-state';
     btn.textContent = '+ Nouveau dossier';
     btn.addEventListener('click', () => openNewFolderModal(_localActiveFolderId || null));
     gridWrapper.appendChild(btn);
@@ -3717,7 +3717,7 @@ function renderGrid(skipSizeRecalc = false) {
     // "+ Nouveau dossier" (il ne peut pas contenir de sous-dossier) — jamais les deux à la fois.
     if (_isFolderBingo(s)) {
       const btn = document.createElement('button');
-      btn.className = 'btn-empty-state';
+      btn.className = 'btn btn--plus btn--lg btn-empty-state';
       btn.textContent = '+ Nouvelle grille';
       btn.addEventListener('click', openNewGridModal);
       gridWrapper.appendChild(btn);
@@ -3907,7 +3907,7 @@ function _bingoRefreshGenerateState() {
 function _fitBingoLeftColButtons() {
   const col = document.getElementById('bingo-left-col');
   if (!col || !col.offsetParent) return;
-  const els = col.querySelectorAll('.bingo-tools-frame > .btn-action, #btn-bingo-creation, #bingo-creation-group > .btn-action, #bingo-creation-group .lock-group > .btn-action, #global-size-control');
+  const els = col.querySelectorAll('.bingo-tools-frame > .btn, #btn-bingo-creation, #bingo-creation-group > .btn, #bingo-creation-group .lock-group > .btn, #global-size-control');
   els.forEach(el => { el.style.width = 'max-content'; });
   let w = 0;
   els.forEach(el => { w = Math.max(w, el.getBoundingClientRect().width); });
@@ -4253,7 +4253,7 @@ function _setupFolderTreeDropdown(selectEl, btnEl, rootFolders, rootLabel, stora
 
     const choose = document.createElement('button');
     choose.type = 'button';
-    choose.className = 'folder-tree-dropdown-choose';
+    choose.className = 'btn folder-tree-dropdown-choose';
     choose.textContent = 'Choisir ce dossier';
     choose.addEventListener('click', e => { e.stopPropagation(); selectFolder(navId); });
     panel.appendChild(choose);
@@ -4888,11 +4888,11 @@ function _buildElementPresetDeleteConfirm(message, onConfirm) {
   const actions = document.createElement('div');
   actions.className = 'element-preset-delete-confirm-actions';
   const yes = document.createElement('button');
-  yes.className = 'btn-action btn-reset';
+  yes.className = 'btn';
   yes.textContent = 'Supprimer';
   yes.addEventListener('click', () => { _elementPresetPendingDelete = null; onConfirm(); });
   const no = document.createElement('button');
-  no.className = 'btn-action btn-secondary';
+  no.className = 'btn';
   no.textContent = 'Annuler';
   no.addEventListener('click', () => { _elementPresetPendingDelete = null; renderElementPresetList(); });
   actions.appendChild(yes);
@@ -6160,11 +6160,11 @@ function _renderGridsModalList() {
       const txt = document.createElement('span');
       txt.textContent = `Supprimer « ${g.name} » ?`;
       const yes = document.createElement('button');
-      yes.className = 'btn-action btn-danger-action';
+      yes.className = 'btn';
       yes.textContent = 'Oui';
       yes.addEventListener('click', ev => { ev.stopPropagation(); conf.remove(); deleteGrid(g.id); });
       const no = document.createElement('button');
-      no.className = 'btn-action btn-secondary';
+      no.className = 'btn';
       no.textContent = 'Non';
       no.addEventListener('click', ev => { ev.stopPropagation(); conf.remove(); });
       conf.append(txt, yes, no);
@@ -6541,7 +6541,6 @@ function _uiDialogOpen(mode, message, { title, okLabel, danger = false, defaultV
   input.placeholder = placeholder;
   const okBtn = document.getElementById('btn-modal-dialog-ok');
   okBtn.textContent = okLabel;
-  okBtn.classList.toggle('btn-danger-action', danger);
   document.getElementById('modal-dialog').classList.remove('hidden');
   setTimeout(() => { if (mode === 'prompt') { input.focus(); input.select(); } else okBtn.focus(); }, 50);
   return new Promise(resolve => { _uiDialogResolve = resolve; });
@@ -6583,7 +6582,7 @@ function buildColorPicker(initial = '#e85b47') {
     + '<div class="color-picker hidden">'
     + '<div class="color-picker-sv"><div class="color-picker-sv-cursor"></div></div>'
     + '<input type="range" class="color-picker-hue" min="0" max="359" step="1" />'
-    + '<input type="text" class="modal-text-input color-picker-hex" maxlength="7" spellcheck="false" />'
+    + '<input type="text" class="field modal-text-input color-picker-hex" maxlength="7" spellcheck="false" />'
     + '</div>';
   const panel    = el.querySelector('.color-picker');
   const dot      = el.querySelector('.color-picker-dot');
@@ -6753,7 +6752,7 @@ function _makeArchiveButtons(actions) {
   area.className = 'tree-leaf-actions';
   actions.forEach(({ text, cls, disabled, onClick }) => {
     const btn = document.createElement('button');
-    btn.className = 'archived-theme-btn ' + cls;
+    btn.className = 'btn btn--sm archived-theme-btn ' + cls;
     btn.innerHTML = text;
     if (disabled) btn.disabled = true;
     else btn.addEventListener('click', onClick);
@@ -9676,14 +9675,14 @@ function _tlBuildTemplateListsBar(tpl) {
   tlState.tierlists.filter(t => !t.archived && t.templateId === tpl.id).forEach(m => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'fp-tpl-list-btn' + (m.id === _tlLocalActiveTierlistId ? ' active' : '');
+    btn.className = 'btn btn--xs fp-tpl-list-btn' + (m.id === _tlLocalActiveTierlistId ? ' active' : '');
     btn.textContent = m.name;
     btn.addEventListener('click', e => { e.stopPropagation(); _tlGoToTierlistFromAnyPage(m.id); });
     bar.appendChild(btn);
   });
   const add = document.createElement('button');
   add.type = 'button';
-  add.className = 'fp-tpl-list-btn fp-tpl-list-add';
+  add.className = 'btn btn--plus btn--xs fp-tpl-list-btn fp-tpl-list-add';
   add.textContent = '+ Tier list';
   // Le template doit être chargé en entier (tiers, non placés) avant d'en générer une liste, sinon la
   // liste naîtrait sans ses tiers et la sauvegarde du groupe écraserait son contenu.
@@ -11782,7 +11781,7 @@ function _tlSyncCustomPresetDropdown(customPresets, tl, id) {
     const box = document.createElement('div');
     box.className = 'element-preset-delete-confirm tl-preset-delete-confirm';
     box.innerHTML = '<div></div><div class="element-preset-delete-confirm-actions">'
-      + '<button class="btn-action btn-reset">Supprimer</button><button class="btn-action btn-secondary">Annuler</button></div>';
+      + '<button class="btn">Supprimer</button><button class="btn">Annuler</button></div>';
     box.firstChild.textContent = `Supprimer le preset "${preset.name}" ?`;
     const [yes, no] = box.querySelectorAll('button');
     yes.onclick = () => {
@@ -11826,7 +11825,7 @@ function tlOpenTiersSourceModal(id) {
     } else {
       protectedPresets.forEach(p => {
         const btn = document.createElement('button');
-        btn.className = 'btn-action btn-secondary tl-preset-row-btn';
+        btn.className = 'btn tl-preset-row-btn';
         btn.title = p.name + ' : ' + p.tiers.map(t => t.label).join(', ');
         const nameSpan = document.createElement('span');
         nameSpan.className = 'tl-preset-row-name';
@@ -12028,7 +12027,7 @@ function _tlRenderPresetEditTiers() {
       const caret = _tlCaretOffsetFromClick(label, ev.clientX, ev.clientY);
       const input = document.createElement('input');
       input.type = 'text';
-      input.className = 'modal-text-input';
+      input.className = 'field modal-text-input';
       input.value = tier.label;
       label.replaceWith(input);
       input.focus();
@@ -12049,7 +12048,7 @@ function _tlRenderPresetEditTiers() {
     row.appendChild(label);
 
     const del = document.createElement('button');
-    del.className = 'btn-action btn-secondary';
+    del.className = 'btn';
     del.title = 'Supprimer ce tier';
     del.innerHTML = '<i data-lucide="x"></i>';
     del.addEventListener('click', () => {
