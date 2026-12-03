@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="icons/icon-192.png?v=2" />
   <link rel="apple-touch-icon" href="icons/icon-192.png?v=2" />
   <meta name="theme-color" content="#0e0e10" />
-  <link rel="stylesheet" href="style.css?v=440" />
+  <link rel="stylesheet" href="style.css?v=441" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Brygada+1918:ital,wght@0,400..700;1,400..700&family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <!-- Firebase SDK (compat) -->
@@ -447,19 +447,19 @@
           </select>
           <button type="button" class="folder-tree-dropdown-btn" id="tl-modal-new-folder-dropdown-btn"><i data-lucide="folder-closed"></i> <span></span></button>
         </div>
-        <div id="tl-modal-new-preset-wrap" style="margin-top:8px;">
+        <div id="tl-modal-new-preset-wrap">
           <span class="modal-folder-select-label">Preset de tiers</span>
           <select id="tl-modal-new-preset-select" class="modal-folder-select hidden"></select>
           <div class="tl-preset-dropdown" id="tl-modal-new-preset-dropdown">
             <button type="button" class="tl-preset-dropdown-btn" id="tl-modal-new-preset-dropdown-btn"></button>
             <div class="tl-preset-dropdown-list hidden" id="tl-modal-new-preset-dropdown-list"></div>
           </div>
-          <button type="button" class="btn-action btn-secondary" id="tl-modal-new-import-tiers-btn" style="margin-top:8px;width:100%;">Importer tiers</button>
+          <button type="button" class="btn-action btn-secondary" id="tl-modal-new-import-tiers-btn">Importer tiers</button>
         </div>
         <!-- Section génération : n'apparaît que pour "Nouveau Template" depuis l'accueil,
              fusionnant ce modal avec le modal "Générer depuis ce template" — le template ET sa
              première tier list générée en un seul geste (voir _homeGenerateAfterTemplate). -->
-        <div id="tl-modal-new-generate-wrap" class="hidden" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
+        <div id="tl-modal-new-generate-wrap" class="modal-section-sep hidden">
           <span class="modal-folder-select-label">Première liste</span>
           <div class="grid-name-presets">
             <span class="grid-name-preset-label">Noms prédéfinis :</span>
@@ -467,7 +467,7 @@
             <label class="grid-name-preset-check"><input type="checkbox" value="Adrien"> Adrien</label>
             <label class="grid-name-preset-check"><input type="checkbox" value="Damien"> Damien</label>
           </div>
-          <input type="text" id="tl-modal-new-generate-name-input" class="modal-text-input" placeholder="Ou saisir un nom..." maxlength="60" style="margin-top:8px;" />
+          <input type="text" id="tl-modal-new-generate-name-input" class="modal-text-input" placeholder="Ou saisir un nom..." maxlength="60" />
         </div>
         <div class="modal-actions">
           <button class="btn-action" id="tl-modal-new-confirm">Créer</button>
@@ -560,7 +560,7 @@
           <span id="tl-modal-folder-name-prefix" class="modal-name-prefix"></span>
           <input type="text" id="tl-modal-folder-input" class="modal-text-input" placeholder="Nom..." maxlength="60" />
         </div>
-        <div id="tl-modal-folder-parent-wrap" style="margin-top:8px;">
+        <div id="tl-modal-folder-parent-wrap">
           <span class="modal-folder-select-label">Emplacement</span>
           <select id="tl-modal-folder-parent-select" class="modal-folder-select hidden"></select>
           <button type="button" class="folder-tree-dropdown-btn" id="tl-modal-folder-parent-dropdown-btn"><i data-lucide="folder-closed"></i> <span></span></button>
@@ -580,26 +580,26 @@
       </div>
       <div class="modal-body">
         <div class="tl-preset-target-only">
-          <label style="font-size:0.78rem;color:var(--text-muted);display:block;margin-bottom:4px;">Importer depuis un autre dossier</label>
-          <div style="display:flex;gap:6px;margin-bottom:16px;">
-            <select id="tl-tiers-source-import-select" class="modal-folder-select" style="flex:1;">
+          <label class="modal-small-label is-block">Importer depuis un autre dossier</label>
+          <div class="tl-tiers-import-row">
+            <select id="tl-tiers-source-import-select" class="modal-folder-select">
               <option value="">— Choisir —</option>
             </select>
             <button class="btn-action" id="tl-tiers-source-import-confirm-btn">Importer</button>
           </div>
 
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-            <label style="font-size:0.78rem;color:var(--text-muted);">Presets standard</label>
+          <div class="modal-label-row">
+            <label class="modal-small-label">Presets standard</label>
           </div>
-          <div id="tl-tiers-source-protected-list" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;"></div>
+          <div id="tl-tiers-source-protected-list"></div>
         </div>
 
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-          <label style="font-size:0.78rem;color:var(--text-muted);">Presets enregistrés</label>
-          <button class="btn-action btn-secondary" id="tl-tiers-source-new-preset-btn" style="padding:3px 10px;font-size:0.78rem;">+ Nouveau preset</button>
+        <div class="modal-label-row">
+          <label class="modal-small-label">Presets enregistrés</label>
+          <button class="btn-action btn-secondary" id="tl-tiers-source-new-preset-btn">+ Nouveau preset</button>
         </div>
-        <div style="display:flex;gap:6px;margin-bottom:8px;">
-          <div class="tl-preset-dropdown" id="tl-tiers-source-preset-dropdown" style="flex:1;">
+        <div class="tl-tiers-preset-row">
+          <div class="tl-preset-dropdown" id="tl-tiers-source-preset-dropdown">
             <button type="button" class="tl-preset-dropdown-btn" id="tl-tiers-source-preset-dropdown-btn"></button>
             <div class="tl-preset-dropdown-list hidden" id="tl-tiers-source-preset-dropdown-list"></div>
           </div>
@@ -609,9 +609,9 @@
         </div>
 
         <div class="tl-preset-target-only">
-          <label style="font-size:0.78rem;color:var(--text-muted);display:block;margin:12px 0 4px;">Sauvegarder les tiers actuels comme preset</label>
-          <div style="display:flex;gap:6px;">
-            <input type="text" id="tl-tiers-source-save-input" class="modal-text-input" placeholder="Nom du preset..." maxlength="40" style="flex:1;" />
+          <label class="modal-small-label is-block is-spaced">Sauvegarder les tiers actuels comme preset</label>
+          <div class="tl-tiers-save-row">
+            <input type="text" id="tl-tiers-source-save-input" class="modal-text-input" placeholder="Nom du preset..." maxlength="40" />
             <button class="btn-action" id="tl-tiers-source-save-btn">Sauvegarder</button>
           </div>
         </div>
@@ -628,7 +628,7 @@
         <h3>Importer les tiers</h3>
       </div>
       <div class="modal-body">
-        <label style="font-size:0.78rem;color:var(--text-muted);display:block;margin-bottom:4px;">Copier les tiers depuis</label>
+        <label class="modal-small-label is-block">Copier les tiers depuis</label>
         <select id="tl-modal-import-tiers-pick-select" class="modal-folder-select">
           <option value="">— Choisir —</option>
         </select>
@@ -647,7 +647,7 @@
       </div>
       <div class="modal-body">
         <input type="text" id="tl-modal-preset-edit-name" class="modal-text-input" placeholder="Nom du preset..." maxlength="40" />
-        <div id="tl-modal-preset-edit-tiers" class="modal-items-list" style="margin-top:10px;"></div>
+        <div id="tl-modal-preset-edit-tiers" class="modal-items-list"></div>
         <div class="modal-actions">
           <button class="btn-action btn-secondary" id="tl-modal-preset-edit-add-tier">+ Ajouter un tier</button>
         </div>
@@ -716,14 +716,14 @@
           <span id="new-folder-name-prefix" class="modal-name-prefix"></span>
           <input type="text" id="new-folder-name-input" class="modal-text-input" placeholder="Nom..." maxlength="40" />
         </div>
-        <div id="new-folder-parent-wrap" style="margin-top:12px">
+        <div id="new-folder-parent-wrap">
           <span class="modal-folder-select-label">Emplacement</span>
           <select id="new-folder-parent-select" class="modal-folder-select hidden"></select>
           <button type="button" class="folder-tree-dropdown-btn" id="new-folder-parent-dropdown-btn"><i data-lucide="folder-closed"></i> <span></span></button>
         </div>
         <!-- Section grille : n'apparaît que pour "Nouveau Bingo" (dossier + sa première grille en
              un seul geste, voir _homeNewGridAfterFolder) — jamais pour "Nouveau dossier" simple. -->
-        <div id="new-folder-grid-wrap" class="hidden" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
+        <div id="new-folder-grid-wrap" class="modal-section-sep hidden">
           <span class="modal-folder-select-label">Première grille</span>
           <div class="grid-name-presets">
             <span class="grid-name-preset-label">Noms prédéfinis :</span>
@@ -731,7 +731,7 @@
             <label class="grid-name-preset-check"><input type="checkbox" value="Adrien"> Adrien</label>
             <label class="grid-name-preset-check"><input type="checkbox" value="Damien"> Damien</label>
           </div>
-          <input type="text" id="new-folder-grid-name-input" class="modal-text-input" placeholder="Ou saisir un nom..." maxlength="40" style="margin-top:8px;" />
+          <input type="text" id="new-folder-grid-name-input" class="modal-text-input" placeholder="Ou saisir un nom..." maxlength="40" />
         </div>
         <div class="modal-actions">
           <button class="btn-action" id="btn-confirm-new-folder">Créer</button>
@@ -768,23 +768,10 @@
         <h3>Déplacer le dossier</h3>
       </div>
       <div class="modal-body">
-        <div style="margin-bottom:12px">
+        <div id="move-folder-target-wrap">
           <span class="modal-folder-select-label">Déplacer vers</span>
           <select id="move-folder-target-select" class="modal-folder-select hidden"></select>
           <button type="button" class="folder-tree-dropdown-btn" id="move-folder-target-dropdown-btn"><i data-lucide="folder-closed"></i> <span></span></button>
-        </div>
-        <div id="move-folder-elements-choice" class="move-folder-elements-choice">
-          <span class="modal-folder-select-label">Cases du dossier d'arrivée</span>
-          <div class="move-folder-radio-group">
-            <label class="move-folder-radio-label">
-              <input type="radio" name="move-folder-elements" value="keep" checked />
-              <span>Conserver mes cases actuelles</span>
-            </label>
-            <label class="move-folder-radio-label">
-              <input type="radio" name="move-folder-elements" value="adopt" />
-              <span>Adopter les cases du dossier d'arrivée</span>
-            </label>
-          </div>
         </div>
         <div class="modal-actions">
           <button class="btn-action" id="btn-confirm-move-folder">Déplacer</button>
@@ -847,7 +834,7 @@
         <h3>Statistiques — <span id="bingo-stats-folder-name"></span></h3>
       </div>
       <div class="modal-body">
-        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+        <div class="bingo-stats-buttons">
           <button class="btn-action btn-neutral-action tl-shrink-0" id="btn-bingo-stats-folder"><i data-lucide="chevron-down"></i> Emplacement</button>
           <button class="btn-action btn-neutral-action tl-shrink-0" id="btn-bingo-stats-episodes" title="Choisir les épisodes à inclure"><i data-lucide="chevron-down"></i> Épisodes</button>
         </div>
@@ -917,7 +904,7 @@
         <h3>Confirmer la déconnexion</h3>
       </div>
       <div class="modal-body">
-        <p style="margin-bottom:20px;color:var(--text-faint);font-size:0.9rem;">Se déconnecter ?</p>
+        <p class="modal-msg">Se déconnecter ?</p>
         <div class="modal-actions">
           <button class="btn-action btn-danger-action" id="btn-confirm-signout"><i data-lucide="log-out"></i> Se déconnecter</button>
         </div>
@@ -932,7 +919,7 @@
         <h3>Générer</h3>
       </div>
       <div class="modal-body">
-        <p style="margin-bottom:20px;color:var(--text-faint);font-size:0.9rem;">Générer toutes les cases (écrase la grille) ou seulement les cases vides ?</p>
+        <p class="modal-msg">Générer toutes les cases (écrase la grille) ou seulement les cases vides ?</p>
         <div class="modal-actions">
           <button class="btn-action btn-generate-global" id="btn-generate-choice-all"><i data-lucide="dices"></i> Toutes les cases</button>
           <button class="btn-action btn-generate-fill-empty" id="btn-generate-choice-empty"><i data-lucide="dice-1"></i> Cases vides</button>
@@ -948,7 +935,7 @@
         <h3>Confirmer le vidage</h3>
       </div>
       <div class="modal-body">
-        <p style="margin-bottom:20px;color:var(--text-faint);font-size:0.9rem;" id="modal-clear-msg">Vider les grilles affichées ?</p>
+        <p class="modal-msg" id="modal-clear-msg">Vider les grilles affichées ?</p>
         <div class="modal-actions">
           <button class="btn-action btn-danger-action" id="btn-confirm-clear"><i data-lucide="eraser"></i> Vider</button>
         </div>
@@ -964,7 +951,7 @@
         <h3>Définir comme soirée en cours</h3>
       </div>
       <div class="modal-body">
-        <p style="margin-bottom:20px;color:var(--text-faint);font-size:0.9rem;" id="modal-current-event-msg">Définir ce dossier comme soirée en cours ?</p>
+        <p class="modal-msg" id="modal-current-event-msg">Définir ce dossier comme soirée en cours ?</p>
         <div class="modal-actions">
           <button class="btn-action" id="btn-confirm-current-event"><i data-lucide="party-popper"></i> Définir</button>
         </div>
@@ -979,7 +966,7 @@
         <h3>Confirmer la suppression</h3>
       </div>
       <div class="modal-body">
-        <p style="margin-bottom:20px;color:var(--text-faint);font-size:0.9rem;" id="modal-delete-msg"></p>
+        <p class="modal-msg" id="modal-delete-msg"></p>
         <div class="modal-actions">
           <button class="btn-action btn-danger-action" id="btn-confirm-delete"><i data-lucide="trash-2"></i> Supprimer</button>
         </div>
@@ -994,7 +981,7 @@
         <h3>Confirmer le reset</h3>
       </div>
       <div class="modal-body">
-        <p style="margin-bottom:20px;color:var(--text-faint);font-size:0.9rem;">Remettre toutes les images dans « Non placées » ?</p>
+        <p class="modal-msg">Remettre toutes les images dans « Non placées » ?</p>
         <div class="modal-actions">
           <button class="btn-action btn-danger-action" id="tl-btn-confirm-reset">⟳ Reset</button>
         </div>
@@ -1009,7 +996,7 @@
         <h3 id="modal-dialog-title"></h3>
       </div>
       <div class="modal-body">
-        <p style="margin-bottom:20px;color:var(--text-faint);font-size:0.9rem;white-space:pre-line;" id="modal-dialog-msg"></p>
+        <p class="modal-msg" id="modal-dialog-msg"></p>
         <input type="text" id="modal-dialog-input" class="modal-text-input modal-rename-input hidden" maxlength="60" />
         <div class="modal-actions">
           <button class="btn-action" id="btn-modal-dialog-ok"></button>
@@ -1025,11 +1012,11 @@
         <h3>Bienvenue sur LesMichels !</h3>
       </div>
       <div class="modal-body">
-        <p style="margin-bottom:20px;color:var(--text-faint);font-size:0.9rem;">Connecte-toi pour rejoindre la session :</p>
-        <p id="auth-error" style="color:#e53935;font-size:0.85rem;margin-bottom:12px;word-break:break-all;"></p>
+        <p class="modal-msg">Connecte-toi pour rejoindre la session :</p>
+        <p id="auth-error"></p>
         <div class="modal-actions">
           <button class="btn-action btn-google" id="btn-google-signin">
-            <svg width="18" height="18" viewBox="0 0 18 18" style="vertical-align:middle;margin-right:8px"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.615z"/><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z"/><path fill="#FBBC05" d="M3.964 10.707c-.18-.54-.282-1.117-.282-1.707s.102-1.167.282-1.707V4.961H.957C.347 6.175 0 7.55 0 9s.348 2.825.957 4.039l3.007-2.332z"/><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.961L3.964 7.293C4.672 5.166 6.656 3.58 9 3.58z"/></svg>
+            <svg width="18" height="18" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.615z"/><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z"/><path fill="#FBBC05" d="M3.964 10.707c-.18-.54-.282-1.117-.282-1.707s.102-1.167.282-1.707V4.961H.957C.347 6.175 0 7.55 0 9s.348 2.825.957 4.039l3.007-2.332z"/><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.961L3.964 7.293C4.672 5.166 6.656 3.58 9 3.58z"/></svg>
             Se connecter avec Google
           </button>
         </div>
@@ -1057,6 +1044,6 @@
     firebase.initializeApp(firebaseConfig);
     window._db = firebase.database();
   </script>
-  <script src="app.js?v=586"></script>
+  <script src="app.js?v=587"></script>
 </body>
 </html>

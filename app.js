@@ -2357,7 +2357,6 @@ function buildElementItem(el, isArchived, nonArchivedGrids, visGrids) {
   const span = document.createElement('span');
   span.className = 'element-text';
   span.textContent = el.text;
-  span.style.cursor = 'text';
   content.appendChild(span);
 
   // Clic gauche sur la ligne : renommer la case
@@ -2483,8 +2482,7 @@ function _menuBreadcrumbEl(path, onNavigate, allowCurrent = false) {
   el.className = 'fp-icons-breadcrumb menu-breadcrumb';
   const addCrumb = (label, id, isLast) => {
     const c = document.createElement('span');
-    c.className = 'fp-icons-crumb' + (isLast ? ' current' : '');
-    if (isLast && allowCurrent) c.style.cursor = 'pointer';
+    c.className = 'fp-icons-crumb' + (isLast ? ' current' : '') + (isLast && allowCurrent ? ' clickable' : '');
     c.textContent = label;
     c.addEventListener('click', ev => { ev.stopPropagation(); if (!isLast || allowCurrent) onNavigate(id); });
     el.appendChild(c);
@@ -2608,8 +2606,7 @@ function _renderPathMenuRows(menu, rootFolders, resetPathExpansion) {
 
   if (items.length === 0) {
     const empty = document.createElement('div');
-    empty.className = 'tl-path-menu-row';
-    empty.style.cssText = 'opacity:0.6;cursor:default;';
+    empty.className = 'tl-path-menu-row is-empty';
     empty.textContent = 'Aucun dossier ici';
     menu.appendChild(empty);
   }
@@ -3659,16 +3656,11 @@ function renderGrid(skipSizeRecalc = false) {
   _updateNewBadgeButton();
   _hideSecondaryCellPreview();
   gridWrapper.innerHTML = '';
-  gridWrapper.style.justifyContent = '';
-  gridWrapper.style.alignItems = '';
-  gridWrapper.style.paddingTop = '';
-  gridWrapper.style.gap = '';
+  gridWrapper.classList.remove('grid-wrapper-centered', 'grid-wrapper-spaced', 'grid-wrapper-low');
 
   // Boutons Dossiers / + Dossier / + Bingo centrés : dossier conteneur affiché, ou Racine (parentId null).
   const appendFolderModeButtons = parentId => {
-    gridWrapper.style.justifyContent = 'center';
-    gridWrapper.style.alignItems = 'center';
-    gridWrapper.style.gap = 'var(--plus-gap)';
+    gridWrapper.classList.add('grid-wrapper-centered', 'grid-wrapper-spaced');
     const btnFolders = document.createElement('button');
     btnFolders.className = 'tl-empty-btn tl-empty-btn--folders';
     btnFolders.innerHTML = '<i data-lucide="folder"></i> Dossiers';
@@ -3705,9 +3697,7 @@ function renderGrid(skipSizeRecalc = false) {
   bingoLayout.classList.remove('no-theme-layout');
 
   if (!s) {
-    gridWrapper.style.justifyContent = 'center';
-    gridWrapper.style.alignItems = 'center';
-    gridWrapper.style.paddingTop = '80px';
+    gridWrapper.classList.add('grid-wrapper-centered', 'grid-wrapper-low');
     const btn = document.createElement('button');
     btn.className = 'btn-empty-state btn-empty-state-blue';
     btn.textContent = '+ Nouveau dossier';
@@ -3723,10 +3713,7 @@ function renderGrid(skipSizeRecalc = false) {
 
   const hasAnyGrid = s.grids.some(x => !x.archived);
   if (!hasAnyGrid || _selectedGridIds.length === 0) {
-    gridWrapper.style.justifyContent = 'center';
-    gridWrapper.style.alignItems = 'center';
-    gridWrapper.style.paddingTop = '80px';
-    gridWrapper.style.gap = 'var(--plus-gap)';
+    gridWrapper.classList.add('grid-wrapper-centered', 'grid-wrapper-low', 'grid-wrapper-spaced');
     // Le dossier actif a déjà son type figé (cf createFolder) : un dossier conteneur ne propose
     // jamais "+ Nouvelle grille" (il ne peut pas en contenir), un Bingo ne propose jamais
     // "+ Nouveau dossier" (il ne peut pas contenir de sous-dossier) — jamais les deux à la fois.
@@ -3739,7 +3726,7 @@ function renderGrid(skipSizeRecalc = false) {
     } else {
       // Dossier conteneur : boutons centrés à l'écran, sans cadre (cf .folder-mode en CSS) — pas de
       // décalage haut. Gros bouton Dossiers (comme la Tier List) avant + Dossier / + Bingo.
-      gridWrapper.style.paddingTop = '';
+      gridWrapper.classList.remove('grid-wrapper-low');
       appendFolderModeButtons(_localActiveFolderId || null);
     }
     sizeDisplay.textContent = '—';
@@ -4619,9 +4606,6 @@ function openMoveFolderModal(id) {
   const dropdownBtn = document.getElementById('move-folder-target-dropdown-btn');
   if (sel && dropdownBtn) _setupFolderTreeDropdown(sel, dropdownBtn, state.folders || [], '— Racine —', 'fp_movefolder_collapsed', f => f.id === id || _isFolderBingo(f), true);
 
-  const choiceDiv = document.getElementById('move-folder-elements-choice');
-  if (choiceDiv) choiceDiv.style.display = 'none';
-
   const modal = document.getElementById('modal-move-folder');
   if (modal) modal.classList.remove('hidden');
 }
@@ -4748,8 +4732,7 @@ function _renderElementPresetTargetMenuRows(menu, resetPathExpansion) {
 
   if (items.length === 0) {
     const empty = document.createElement('div');
-    empty.className = 'tl-path-menu-row';
-    empty.style.cssText = 'opacity:0.6;cursor:default;';
+    empty.className = 'tl-path-menu-row is-empty';
     empty.textContent = 'Aucun bingo';
     menu.appendChild(empty);
   }
@@ -5302,7 +5285,6 @@ function _buildElementPresetEditItem(text, idx) {
   const span = document.createElement('span');
   span.className = 'element-text';
   span.textContent = text;
-  span.style.cursor = 'text';
   li.appendChild(span);
 
   const del = document.createElement('button');
@@ -5683,7 +5665,6 @@ function _buildSuggestionItem(sg, inCasesPanel) {
   const span = document.createElement('span');
   span.className = 'element-text';
   span.textContent = sg.text;
-  span.style.cursor = 'text';
   li.appendChild(span);
 
   // Onglet Idées du panneau Cases : plus de menu ⋮ ni de clic droit (retirés sur demande), tout passe
@@ -5891,7 +5872,7 @@ function _renderBingoStatsRows() {
   list.innerHTML = '';
   if (rows.length === 0) {
     const empty = document.createElement('div');
-    empty.style.cssText = 'color:var(--text-muted);font-size:0.85rem;';
+    empty.className = 'bingo-stats-empty';
     empty.textContent = 'Aucune case trouvée pour les épisodes sélectionnés.';
     list.appendChild(empty);
     return;
@@ -5982,8 +5963,7 @@ function _renderBingoStatsFolderMenuRows(menu, resetNav) {
 
   if (items.length === 0) {
     const empty = document.createElement('div');
-    empty.className = 'tl-path-menu-row';
-    empty.style.cssText = 'opacity:0.6;cursor:default;';
+    empty.className = 'tl-path-menu-row is-empty';
     empty.textContent = 'Aucun dossier ici';
     menu.appendChild(empty);
   }
@@ -7817,7 +7797,7 @@ function tlUpdateUndoBtn() {
   if (btn) btn.disabled = _tlUndoStack.length === 0;
   const tl = tlActiveTierlist();
   const hasPlaced = tl ? tl.tiers.some(tier => tier.items.length > 0) : false;
-  if (tlBtnReset) { tlBtnReset.disabled = !hasPlaced; tlBtnReset.style.opacity = hasPlaced ? '' : '0.4'; tlBtnReset.style.cursor = hasPlaced ? '' : 'not-allowed'; }
+  if (tlBtnReset) { tlBtnReset.disabled = !hasPlaced; }
 }
 
 function tlActiveTierlist() {
@@ -9743,7 +9723,6 @@ function tlRenderList() {
   if (!hasContent) {
     const msg = document.createElement('div');
     msg.className = 'tl-list-empty';
-    msg.style.cssText = 'color:var(--text-faint);font-style:italic;font-size:0.82rem;padding:8px 4px;';
     msg.textContent = 'Vide.';
     tlList.appendChild(msg);
     return;
@@ -10030,7 +10009,7 @@ function _tlMakeCtxMenu(anchorEl, e) {
 
   const addSep = () => {
     const d = document.createElement('div');
-    d.style.cssText = 'height:1px;background:var(--border);margin:4px 0;';
+    d.className = 'path-menu-sep';
     menu.appendChild(d);
   };
 
@@ -11804,8 +11783,7 @@ function _tlSyncCustomPresetDropdown(customPresets, tl, id) {
     if (!preset) return;
     removeDelConfirm();
     const box = document.createElement('div');
-    box.className = 'element-preset-delete-confirm';
-    box.style.marginBottom = '8px';
+    box.className = 'element-preset-delete-confirm tl-preset-delete-confirm';
     box.innerHTML = '<div></div><div class="element-preset-delete-confirm-actions">'
       + '<button class="btn-action btn-reset">Supprimer</button><button class="btn-action btn-secondary">Annuler</button></div>';
     box.firstChild.textContent = `Supprimer le preset "${preset.name}" ?`;
@@ -11845,7 +11823,7 @@ function tlOpenTiersSourceModal(id) {
     const protectedPresets = presets.filter(p => p.protected);
     if (protectedPresets.length === 0) {
       const empty = document.createElement('div');
-      empty.style.cssText = 'font-size:0.8rem;color:var(--text-muted);';
+      empty.className = 'tl-preset-empty';
       empty.textContent = 'Aucun preset standard.';
       protectedList.appendChild(empty);
     } else {
@@ -12037,7 +12015,6 @@ function _tlRenderPresetEditTiers() {
     dot.type = 'button';
     dot.className = 'tl-preset-dot tl-preset-dot-btn';
     dot.style.background = tier.color;
-    dot.style.position = 'relative';
     dot.title = 'Changer la couleur';
     dot.addEventListener('click', e => {
       e.stopPropagation();
@@ -12047,8 +12024,6 @@ function _tlRenderPresetEditTiers() {
 
     const label = document.createElement('span');
     label.className = 'tl-preset-row-name';
-    label.style.flex = '1';
-    label.style.cursor = 'text';
     label.textContent = tier.label;
     label.title = 'Cliquer pour renommer';
     label.addEventListener('click', ev => {
@@ -12058,7 +12033,6 @@ function _tlRenderPresetEditTiers() {
       input.type = 'text';
       input.className = 'modal-text-input';
       input.value = tier.label;
-      input.style.flex = '1';
       label.replaceWith(input);
       input.focus();
       const position = caret !== null ? caret : input.value.length;
@@ -12911,8 +12885,7 @@ function _tlRenderPathMenuRows(menu, activeFolders, close, resetPathExpansion) {
 
   if (subFolders.length === 0 && templates.length === 0) {
     const empty = document.createElement('div');
-    empty.className = 'tl-path-menu-row';
-    empty.style.cssText = 'opacity:0.6;cursor:default;';
+    empty.className = 'tl-path-menu-row is-empty';
     empty.textContent = 'Aucun dossier ici';
     menu.appendChild(empty);
   }
