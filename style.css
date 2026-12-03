@@ -91,14 +91,15 @@
   --star:          #f5c518;                    /* étoile « favori » */
   --logo-orange:   #f08a24;                    /* "Michels" du logo (orange des cases de icons/icon.svg) */
 
-  /* ── Boutons gris des barres d'outils ── */
-  --btn-gray:        #4b5563;
-  --btn-gray-hover:  #6b7280;
-  --btn-gray-text:   #e5e7eb;
+  /* ── Boutons : couleurs du modèle NEUTRE (cf « MODÈLES DE BOUTONS » en fin de fichier) ── */
+  --btn-bg:               var(--surface-2);   /* tous les boutons, sauf « + … » et bleu vif */
+  --btn-border:           var(--border);
+  --btn-bg-hover:         var(--surface-3);   /* survol : simple éclaircissement */
+  --btn-border-hover:     var(--text-muted);
+  --btn-disabled-opacity: 0.4;                /* bouton non cliquable */
 
-  /* Les quelques couleurs encore écrites en dur plus bas (violet de Générer, vert de Grilles,
-     orange d'Annuler/Archiver, marron des Récents…) sont propres à un seul bouton : elles seront
-     remplacées par les modèles communs aux étapes suivantes de la restructuration. */
+  /* Les quelques couleurs encore écrites en dur plus bas (marron des Récents…) seront remplacées
+     aux étapes suivantes de la restructuration. */
 
   --transition:   0.18s ease;
 }
@@ -275,14 +276,10 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   font-size: var(--fs-lg);
   padding: 16px 30px;
   border-radius: var(--radius);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  color: var(--white);
   cursor: pointer;
   transition: var(--transition);
   white-space: nowrap;
 }
-.bingo-hero-path:hover { background: var(--surface-3); border-color: var(--text-muted); color: var(--white); }
 .bingo-hero-path [data-lucide], .bingo-hero-path svg { flex-shrink: 0; }
 .bingo-hero-path span { overflow: hidden; text-overflow: ellipsis; }
 .bingo-hero-path span:empty { display: none; } /* Racine : icône seule, sans espace vide */
@@ -377,30 +374,7 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 .bingo-creation-group .lock-group { flex-direction: column; }
 .bingo-creation-group .btn-action,
 .bingo-creation-group .subgrid-size-control { justify-content: center; }
-/* Bouton Création : grisé (btn-neutral-action) sauf tant qu'une grille affichée a une case vide,
-   ou quand Création est ouvert (bouton "Quitter création") */
-/* Désactivé (impossible de quitter tant qu'une grille affichée n'est pas générée) : reste gris
-   (btn-neutral-action + opacité de .btn-action:disabled), sans la mise en évidence bleue. */
-/* Bleu vif + halo, identique au bouton soirée en cours (2026-11-07). */
-#btn-bingo-creation.btn-creation-needed:not(:disabled),
-#btn-bingo-creation[aria-expanded="true"]:not(:disabled) {
-  border-color: var(--live-border) !important;
-  color: var(--white) !important;
-  background: var(--live-bg) !important;
-  box-shadow: 0 0 16px var(--live-glow);
-}
-#btn-bingo-creation.btn-creation-needed:not(:disabled):hover,
-#btn-bingo-creation[aria-expanded="true"]:not(:disabled):hover {
-  border-color: var(--live-border-hover) !important;
-  background: var(--live-bg-hover) !important;
-  box-shadow: 0 0 20px var(--live-glow-hover);
-}
-/* Bouton New : toujours grisé, même activé (l'icône œil/œil barré suffit à indiquer l'état) */
-#btn-toggle-new-badge[aria-pressed="true"]:not(:hover) {
-  border-color: var(--border) !important;
-  color: var(--text-muted) !important;
-  background: var(--surface-2) !important;
-}
+/* Couleurs du bouton Création (neutre / bleu vif) : cf « MODÈLES DE BOUTONS » en fin de fichier. */
 
 .tl-control-panel {
   background: var(--surface);
@@ -427,20 +401,6 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 }
 .ctrl-row-toolbar       { padding-bottom: 4px; }
 
-.tl-btn-toggle-unplaced {
-  font-size: var(--fs-sm);
-  padding: 5px 12px;
-  background: var(--surface-2) !important;
-  color: var(--text-muted) !important;
-  border: 1px solid var(--border) !important;
-}
-.tl-btn-toggle-unplaced:hover {
-  border-color: var(--accent-dim) !important;
-  color: var(--accent) !important;
-  background: var(--accent-glow) !important;
-  opacity: 1;
-}
-
 /* Groupe central (réglages taille → Capture) centré entre Dossiers et Cases */
 .ctrl-row-toolbar-center {
   display: flex;
@@ -452,25 +412,11 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   justify-content: center;
 }
 
-/* ── Boutons Dossiers / Cases / Grilles / Options Grilles — incolores ── */
+/* ── Boutons New / Stats / Idées / Création (colonne de gauche Bingo) ── */
 .btn-neutral-action {
   font-size: var(--fs-sm);
   padding: 5px 12px;
   flex-shrink: 0;
-  background: var(--surface-2) !important;
-  color: var(--text-muted) !important;
-  border: 1px solid var(--border) !important;
-}
-.btn-neutral-action:hover {
-  border-color: var(--accent-dim) !important;
-  color: var(--accent) !important;
-  background: var(--accent-glow) !important;
-  opacity: 1;
-}
-.btn-neutral-action[aria-pressed="true"] {
-  border-color: var(--accent-dim) !important;
-  color: var(--accent) !important;
-  background: var(--accent-glow) !important;
 }
 
 /* ── Drawer panneau dossiers ── */
@@ -572,16 +518,12 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   align-items: center;
   gap: 4px;
   flex: none;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
-  color: var(--text);
   font-size: var(--fs-xs);
   padding: 4px 8px;
   cursor: pointer;
   white-space: nowrap;
 }
-.sort-btn:hover { border-color: var(--text-dim); }
 .sort-btn [data-lucide] { width: 14px; height: 14px; margin-right: 0; }
 /* Menu de tri : le tri actif en couleur. */
 .ctx-menu-item.ctx-active { color: var(--accent); }
@@ -616,13 +558,6 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 .fp-tree-frame-header .tl-btn-new-folder {
   height: 32px;
   font-size: var(--fs-xs);
-  background: var(--plus-blue);
-  border: 1px solid var(--plus-blue);
-}
-.fp-tree-frame-header .btn-new-folder-in-grids:hover,
-.fp-tree-frame-header .tl-btn-new-folder:hover {
-  background: var(--plus-blue);
-  border-color: var(--plus-blue);
 }
 /* Titre à gauche, boutons "+ Dossier" / "+ Bingo" / "+ Template" groupés à droite */
 .fp-tree-frame-header .fp-tree-frame-title { margin-right: auto; }
@@ -634,17 +569,10 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   height: 32px;
   padding: 0 10px;
   border-radius: var(--radius);
-  background: var(--plus-green);
-  border: 1px solid var(--plus-green);
-  color: var(--white);
   font-size: var(--fs-xs);
   cursor: pointer;
   transition: var(--transition);
   white-space: nowrap;
-}
-.fp-tree-frame-btn-new:hover {
-  background: var(--plus-green);
-  border-color: var(--plus-green);
 }
 /* Dossier/bingo/template archivé (toujours affiché) : ligne à moitié transparente */
 .fp-folder-row.is-archived,
@@ -701,12 +629,7 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   cursor: pointer;
   transition: var(--transition);
   white-space: nowrap;
-  background: var(--surface-2);
-  color: var(--text-muted);
-  border: 1px solid var(--border);
 }
-.folders-page-btn-presets:hover,
-.folders-page-btn-trash:hover { background: var(--surface-3); color: var(--text); border-color: var(--text-muted); }
 .folders-page-panel {
   flex: 1;
   min-height: 0;
@@ -824,18 +747,11 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   height: 22px;
   padding: 0 8px;
   border-radius: var(--radius);
-  background: var(--surface-3);
-  border: 1px solid var(--border);
-  color: var(--text-dim);
   font-size: var(--fs-2xs);
   white-space: nowrap;
   cursor: pointer;
   transition: var(--transition);
 }
-.fp-tpl-list-btn:hover { color: var(--text); border-color: var(--text-dim); }
-.fp-tpl-list-btn.active { color: var(--info-light); border-color: var(--info-strong); }
-.fp-tpl-list-add { background: var(--plus-green); border-color: var(--plus-green); color: var(--white); }
-.fp-tpl-list-add:hover { background: var(--plus-green); border-color: var(--plus-green); color: var(--white); }
 
 
 /* Modal déplacer dossier — radios */
@@ -959,16 +875,12 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   height: 32px;
   padding: 0 10px;
   border-radius: var(--radius);
-  border: 1px solid var(--plus-blue);
-  background: var(--plus-blue);
-  color: var(--white);
   font-size: var(--fs-xs);
   cursor: pointer;
   transition: var(--transition);
   white-space: nowrap;
   flex-shrink: 0;
 }
-.btn-new-folder-in-grids:hover { border-color: var(--plus-blue); background: var(--plus-blue); }
 
 /* "+ Bingo" (panneau Dossiers, onglet Bingo) : crée un dossier-bingo + sa première grille en une
    action, même style que .btn-new-folder-in-grids/.btn-new-grid mais en vert. */
@@ -978,19 +890,12 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   height: 32px;
   padding: 0 10px;
   border-radius: var(--radius);
-  border: 1px solid var(--plus-green);
-  background: var(--plus-green);
-  color: var(--white);
   font-size: var(--fs-xs);
   cursor: pointer;
   transition: var(--transition);
   white-space: nowrap;
   flex-shrink: 0;
 }
-.btn-new-bingo-folder:hover { border-color: var(--plus-green); background: var(--plus-green); }
-
-/* Libellé "+ …" à l'intérieur d'un bouton "+" (fond plein) : texte blanc */
-.btn-plus-green { color: var(--white); }
 
 /* ── Bingo layout ── */
 /* 3 colonnes : panneau Création | cadre des grilles | panneau Cases ou Suggestions.
@@ -1195,9 +1100,6 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
   width: 36px;
   height: 36px;
   min-width: 36px;
-  background: #3ecf6e;
-  color: #0e1a12;
-  border: none;
   border-radius: var(--radius);
   font-size: var(--fs-xl);
   cursor: pointer;
@@ -1208,19 +1110,15 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
   transition: var(--transition);
   line-height: 1;
 }
-.btn-icon:hover { background: #2db85a; }
 #btn-presets-elements-panel {
   width: auto;
   min-width: 0;
   flex: 1;
   padding: 0 12px;
   gap: 6px;
-  background: var(--btn-gray);
-  color: var(--btn-gray-text);
   font-size: var(--fs-sm);
   white-space: nowrap;
 }
-#btn-presets-elements-panel:hover { background: var(--btn-gray-hover); }
 #btn-presets-elements-panel [data-lucide] { width: 15px; height: 15px; margin-right: 0; }
 /* Activer / Archiver / Supprimer (cases cochées) : même rangée que Preset, texte seul, le plus
    étroits possible (la rangée fixe la largeur minimale du panneau Cases). */
@@ -1230,25 +1128,15 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
   flex: none;
   height: 28px;
   padding: 0 12px;
-  background: var(--btn-gray);
-  color: var(--btn-gray-text);
   font-size: var(--fs-sm);
   white-space: nowrap;
 }
 /* Même taille que Preset (hauteur 28px, padding, police, icône) — largeur selon le texte. */
 .cases-bulk-btn { gap: 6px; }
 .cases-bulk-btn [data-lucide] { width: 15px; height: 15px; margin-right: 0; flex-shrink: 0; }
-.cases-bulk-btn:hover { background: var(--btn-gray-hover); }
 /* Preset : dans la rangée du titre du panneau Cases, tout à droite (le titre, flex:1, le pousse). */
 .folders-panel-header #btn-presets-elements-panel { flex: none; height: 28px; }
 .cases-bulk-row { justify-content: center; }
-/* Activer vert (teinte de Grilles), Archiver orange (teinte de Dupliquer). */
-.cases-bulk-btn.cases-bulk-activate { background: #14532d; color: #dcfce7; }
-.cases-bulk-btn.cases-bulk-activate:hover { background: #15803d; color: var(--white); }
-.cases-bulk-btn.cases-bulk-archive { background: #7c2d12; color: #ffedd5; }
-.cases-bulk-btn.cases-bulk-archive:hover { background: #c2410c; color: var(--white); }
-.cases-bulk-btn.cases-bulk-delete { background: #5c2b2b; color: #f3d4d4; }
-.cases-bulk-btn.cases-bulk-delete:hover { background: #7a3838; }
 .cases-bulk-btn:disabled { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
 .cases-bulk-confirm { margin: -6px 0 14px; }
 /* "Tout" : coche/décoche toutes les cases visibles de l'onglet affiché. */
@@ -1484,10 +1372,7 @@ textarea.element-edit-input {
 .grid-tab.dragging { opacity: 0.4; }
 
 .btn-new-grid {
-  background: var(--plus-green);
-  border: 1px solid var(--plus-green);
   border-radius: var(--radius);
-  color: var(--white);
   font-size: var(--fs-sm);
   height: 32px;
   padding: 0 10px;
@@ -1499,7 +1384,6 @@ textarea.element-edit-input {
   flex-shrink: 0;
   white-space: nowrap;
 }
-.btn-new-grid:hover { border-color: var(--plus-green); background: var(--plus-green); }
 .btn-new-grid:disabled { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
 
 
@@ -1603,10 +1487,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
 .size-btn {
   width: 28px;
   height: 28px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
-  color: var(--text);
   font-size: var(--fs-lg);
   cursor: pointer;
   display: flex;
@@ -1614,9 +1495,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   justify-content: center;
   transition: var(--transition);
 }
-.size-btn:hover { background: var(--surface-3); border-color: var(--accent-dim); color: var(--accent); }
-.size-btn:disabled { cursor: not-allowed; opacity: 0.4; }
-.size-btn:disabled:hover { background: var(--surface-2); border-color: var(--border); color: var(--text); }
 #grid-size-display {
   font-size: var(--fs-xs);
   color: var(--text);
@@ -1626,9 +1504,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
 
 
 .btn-action {
-  background: var(--accent);
-  border: none;
-  color: var(--text-on-light);
   font-size: var(--fs-sm);
   height: 32px;
   padding: 0 16px;
@@ -1639,81 +1514,9 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   letter-spacing: 0.02em;
   transition: var(--transition);
 }
-.btn-action:hover { opacity: 0.85; }
-/* Boutons "+ quelque chose" (créer un preset/tier) : même graisse extra-bold que les autres
-   boutons "+" de l'app (voir .btn-plus-green), plus marquée que le 700 hérité de .btn-action. */
-#tl-tiers-source-new-preset-btn,
-#tl-modal-preset-edit-add-tier,
-#btn-new-element-preset,
-#btn-new-element-preset-folder,
-#btn-element-preset-from-target {
-  /* Même style que tous les "+ …" (fond plein, texte blanc) : + Dossier en bleu, le reste en vert.
-     !important : passe devant celui de .btn-secondary. */
-  background: var(--plus-green) !important;
-  border: 1px solid var(--plus-green) !important;
-  color: var(--white) !important;
-}
-#tl-tiers-source-new-preset-btn:hover,
-#tl-modal-preset-edit-add-tier:hover,
-#btn-new-element-preset:hover,
-#btn-element-preset-from-target:hover {
-  background: var(--plus-green) !important;
-  border-color: var(--plus-green) !important;
-  color: var(--white) !important;
-}
-#btn-new-element-preset-folder {
-  background: var(--plus-blue) !important;
-  border-color: var(--plus-blue) !important;
-  color: var(--white) !important;
-}
-#btn-new-element-preset-folder:hover {
-  background: var(--plus-blue) !important;
-  border-color: var(--plus-blue) !important;
-  color: var(--white) !important;
-}
-/* Boutons carrés "+" (ajouter une case / une idée) : même vert que tous les "+ …". */
-#btn-add-element,
-#btn-add-suggestion,
-#btn-element-preset-edit-add {
-  background: var(--plus-green);
-  color: var(--white);
-}
-#btn-add-element:hover,
-#btn-add-suggestion:hover,
-#btn-element-preset-edit-add:hover {
-  background: var(--plus-green);
-  filter: brightness(1.1);
-}
-/* Survol des petits "+ …" : léger éclaircissement (comme les gros), jamais de transparence ni
-   de déplacement — même intensité au repos pour tous les "+ …". */
-.fp-tree-frame-btn-new:hover,
-.btn-new-folder-in-grids:hover,
-.btn-new-bingo-folder:hover,
-.btn-new-grid:hover,
-.tl-btn-new:hover,
-.tl-btn-new-folder:hover,
-.fp-tpl-list-add:hover,
-.tl-btn-add-image:hover,
-#tl-tiers-source-new-preset-btn:hover,
-#tl-modal-preset-edit-add-tier:hover,
-#btn-new-element-preset:hover,
-#btn-new-element-preset-folder:hover,
-#btn-element-preset-from-target:hover {
-  filter: brightness(1.1);
-  opacity: 1;
-}
-/* Générer / Vider / Reset (panneau global ET boutons par grille individuelle) : même opacité au
-   repos que les boutons neutres (Dossiers, Grilles…) — gardent leur teinte distinctive (violet/
-   orange/rouge) mais estompée, pleine opacité seulement au survol (cf règle commune plus bas). */
-.btn-action.btn-reset {
-  background: var(--danger-bg);
-  color: var(--danger-text);
-  border: 1px solid var(--danger-border);
-}
-.btn-action.btn-reset:hover { background: var(--danger-border); color: var(--white); border-color: var(--danger-border-hover); }
 .btn-action.btn-disabled,
 .btn-action:disabled {
-  opacity: 0.4;
+  opacity: var(--btn-disabled-opacity);
   cursor: not-allowed;
   pointer-events: none;
 }
@@ -1726,83 +1529,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   flex-shrink: 0;
 }
 
-/* Bouton Générer grille */
-.btn-action.btn-generate-global {
-  background: #6d28d9;
-  color: #ede9fe;
-  border: 1px solid #7c3aed;
-}
-.btn-action.btn-generate-global:hover { background: #7c3aed; color: var(--white); border-color: #8b5cf6; }
-
-/* Bouton Générer cases vides (violet plus clair) */
-.btn-action.btn-generate-fill-empty {
-  background: #8b5cf6;
-  color: #ede9fe;
-  border: 1px solid #a78bfa;
-}
-.btn-action.btn-generate-fill-empty:hover:not(:disabled) { background: #a78bfa; color: var(--white); border-color: #c4b5fd; }
-.btn-action.btn-generate-fill-empty:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-  pointer-events: none;
-}
-
-/* Générer (panneau Création) quand toutes les grilles affichées sont déjà générées : grisé mais
-   gardant une teinte de son violet, et toujours cliquable (régénérer reste possible). */
-.btn-action.btn-generate-global.btn-generate-done {
-  background: #3b3350;
-  color: #c4b5fd;
-  border-color: #5b4a86;
-}
-.btn-action.btn-generate-global.btn-generate-done:hover { background: #4c3d73; color: #ede9fe; border-color: #7c3aed; }
-/* Grilles affichées pas encore générées mais générables : même bleu que le bouton Création, texte blanc. */
-.btn-action.btn-generate-global.btn-generate-needed:not(.btn-disabled):not(:disabled) {
-  background: rgba(96,165,250,0.28);
-  border-color: var(--info);
-  color: var(--white);
-  opacity: 1;
-}
-.btn-action.btn-generate-global.btn-generate-needed:not(.btn-disabled):not(:disabled):hover { background: rgba(96,165,250,0.42); }
-/* Générer du panneau Création (2026-11-06) : TOUJOURS bleu clair à texte blanc (même bleu que
-   Création ouvert), quel que soit l'état (à générer / déjà générées) ; transparent et non cliquable
-   seulement quand il n'y a pas assez de cases (disabled, cf renderGrid → opacité de .btn-action:disabled). */
-#btn-generate.btn-action {
-  background: var(--live-bg);
-  border-color: var(--live-border);
-  color: var(--white);
-}
-#btn-generate.btn-action:hover { background: var(--live-bg-hover); color: var(--white); border-color: var(--live-border-hover); }
-/* Halo comme le bouton soirée en cours (2026-11-07), seulement quand il est cliquable. */
-#btn-generate.btn-action:not(.btn-disabled):not(:disabled) { box-shadow: 0 0 16px var(--live-glow); }
-#btn-generate.btn-action:not(.btn-disabled):not(:disabled):hover { box-shadow: 0 0 20px var(--live-glow-hover); }
-#btn-generate.btn-action:not(.btn-disabled):not(:disabled) { opacity: 1; }
-/* Grilles affichées toutes générées (2026-11-07) : Générer transparent (même aspect qu'un bouton
-   non cliquable) mais toujours cliquable pour régénérer ; redevient net au survol. */
-#btn-generate.btn-action.btn-generate-done:not(.btn-disabled):not(:disabled) { opacity: 0.4; }
-/* Transparent = sans halo (2026-11-07) ; le halo revient au survol, avec l'opacité pleine. */
-#btn-generate.btn-action.btn-generate-done:not(.btn-disabled):not(:disabled):not(:hover) { box-shadow: none; }
-#btn-generate.btn-action.btn-generate-done:not(.btn-disabled):not(:disabled):hover { opacity: 1; }
-
-/* Panneau Création : Grilles en vert */
-.btn-action.btn-grids-green {
-  background: #14532d;
-  color: #dcfce7;
-  border: 1px solid #22c55e;
-}
-.btn-action.btn-grids-green:hover { background: #15803d; color: var(--white); border-color: #4ade80; opacity: 1; }
-
-/* Bouton Vider par grille (⊘) : rose, comme Vider du panneau Création */
-
-.btn-action.btn-reset:not(.btn-disabled):not(:disabled),
-.btn-action.btn-generate-global:not(.btn-disabled):not(:disabled),
-.btn-action.btn-generate-fill-empty:not(.btn-disabled):not(:disabled) {
-  opacity: 0.7;
-}
-.btn-action.btn-reset:hover,
-.btn-action.btn-generate-global:hover,
-.btn-action.btn-generate-fill-empty:hover:not(:disabled) {
-  opacity: 1;
-}
+/* Couleurs de Générer (bleu vif) : cf « MODÈLES DE BOUTONS » en fin de fichier. */
 
 /* ── Groupe Taille / Générer (panneau Création) ── */
 .lock-group {
@@ -2194,16 +1921,9 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   margin: 0;
   padding: 16px 30px;
   font-size: var(--fs-lg);
-  background: var(--plus-green);
-  color: var(--white);
-  border: 1px solid transparent;
   border-radius: var(--radius-lg);
   cursor: pointer;
   transition: filter 0.15s, transform 0.1s;
-}
-.btn-empty-state:hover { filter: brightness(1.1); } /* léger éclaircissement, jamais de déplacement */
-.btn-empty-state-blue {
-  background: var(--plus-blue);
 }
 
 /* ── Message bingo ── */
@@ -2301,15 +2021,11 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   width: fit-content;
   margin: 0 8px 4px auto;
   padding: 2px 8px;
-  background: var(--surface-3);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
-  color: var(--text-dim);
   font-size: var(--fs-2xs);
   cursor: pointer;
   white-space: nowrap;
 }
-.path-menu-sort-btn:hover { color: var(--text); border-color: var(--text-dim); }
 .path-menu-sort-btn [data-lucide] { width: 12px; height: 12px; margin-right: 0; }
 /* Rangée du haut du menu Chemin Bingo : tri, à droite */
 .path-menu-top-row { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin: 0 8px 4px; }
@@ -2467,8 +2183,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
 }
 
 .archived-theme-btn {
-  background: none;
-  border: 1px solid var(--border);
   border-radius: var(--radius);
   font-size: var(--fs-xs);
   padding: 4px 10px;
@@ -2476,14 +2190,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   transition: var(--transition);
   white-space: nowrap;
 }
-.archived-theme-btn.restore { color: var(--success); }
-.archived-theme-btn.restore:hover { background: var(--success-soft); border-color: var(--success); }
-.archived-theme-btn.del { color: var(--danger); }
-.archived-theme-btn.del:hover { background: var(--danger-soft); border-color: var(--danger); }
-.archived-theme-btn.move { color: var(--info); }
-.archived-theme-btn.move:hover { background: var(--info-soft); border-color: var(--info); }
-.archived-theme-btn.import { color: #a78bfa; }
-.archived-theme-btn.import:hover { background: rgba(167, 139, 250, 0.12); border-color: #a78bfa; }
 
 .archived-empty {
   text-align: center;
@@ -2804,32 +2510,11 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   justify-content: flex-end;
 }
 
-.btn-secondary {
-  background: var(--surface-2) !important;
-  color: var(--text-muted) !important;
-  border: 1px solid var(--border) !important;
-}
-.btn-secondary:hover {
-  background: var(--surface-3) !important;
-  color: var(--text) !important;
-  border-color: var(--text-faint) !important;
-}
-
-.btn-danger-action {
-  background: var(--danger-bg) !important;
-  color: var(--danger-text) !important;
-  border: 1px solid var(--danger-border) !important;
-}
-.btn-danger-action:hover { background: var(--danger-border) !important; color: var(--white) !important; border-color: var(--danger-border-hover) !important; }
-
 /* ── Authentification ── */
 .btn-google {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--white);
-  color: #333;
-  border: none;
   border-radius: var(--radius);
   padding: 10px 20px;
   font-size: var(--fs-md);
@@ -2838,7 +2523,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   transition: var(--transition);
   box-shadow: none;
 }
-.btn-google:hover { background: #f0f0f0; }
 
 .auth-separator {
   display: flex;
@@ -2879,14 +2563,10 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   height: 32px;
   padding: 0 12px;
   border-radius: var(--radius);
-  background: none;
-  border: 2px solid var(--border);
-  color: var(--text-dim);
   font-size: var(--fs-sm);
   cursor: pointer;
   transition: border-color 0.15s, color 0.15s, background 0.15s;
 }
-.btn-profile-header:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
 .btn-profile-header [data-lucide] { width: 16px; height: 16px; margin-right: 0; }
 #profile-menu .ctx-menu-item [data-lucide] { margin-right: 6px; }
 
@@ -2953,10 +2633,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
 .tl-btn-new {
   height: 32px;
   padding: 0 10px;
-  background: var(--plus-green);
-  border: 1px solid var(--plus-green);
   border-radius: var(--radius);
-  color: var(--white);
   font-size: var(--fs-xs);
   cursor: pointer;
   display: flex;
@@ -2968,7 +2645,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   flex-shrink: 0;
   white-space: nowrap;
 }
-.tl-btn-new:hover { border-color: var(--plus-green); background: var(--plus-green); }
 
 .tl-list {
   display: flex;
@@ -3014,18 +2690,10 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   justify-content: center;
   padding: 16px 30px;
   font-size: var(--fs-lg);
-  border: 1px solid transparent;
   border-radius: var(--radius-lg);
   cursor: pointer;
   transition: filter 0.15s, transform 0.1s;
-  color: var(--white);
 }
-.tl-empty-btn--folders  { background: var(--surface-3); color: var(--text); border: 1px solid var(--border); }
-.tl-empty-btn--folder:hover,
-.tl-empty-btn--tierlist:hover { filter: brightness(1.1); } /* léger éclaircissement, jamais de déplacement */
-.tl-empty-btn--folders:hover { border-color: var(--accent-dim); color: var(--accent); background: var(--accent-glow); filter: none; transform: none; }
-.tl-empty-btn--folder  { background: var(--plus-blue); }
-.tl-empty-btn--tierlist { background: var(--plus-green); }
 
 .tl-editor { display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; }
 .tl-editor.hidden { display: none; }
@@ -3103,10 +2771,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
 }
 
 .tl-toolbar-btn {
-  background: var(--btn-gray);
-  border: 1px solid var(--btn-gray);
   border-radius: var(--radius);
-  color: var(--btn-gray-text);
   font-size: var(--fs-xs);
   padding: 0 12px;
   height: 32px;
@@ -3117,64 +2782,12 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   display: inline-flex;
   align-items: center;
 }
-.tl-toolbar-btn:hover { background: var(--btn-gray-hover); border-color: var(--btn-gray-hover); color: var(--white); }
-.tl-toolbar-btn.active { background: var(--accent-glow); border-color: var(--accent); color: var(--accent); }
-/* Boutons incolores (neutres) : Dossiers, Options Dossier, Options Tiers */
-.tl-btn-neutral {
-  background: var(--surface-2) !important;
-  color: var(--text-muted) !important;
-  border: 1px solid var(--border) !important;
-}
-.tl-btn-neutral:hover {
-  border-color: var(--accent-dim) !important;
-  color: var(--accent) !important;
-  background: var(--accent-glow) !important;
-}
-/* Boutons jaunes (accent) : Mode */
-.tl-btn-yellow {
-  color: var(--text-on-light) !important;
-  border-color: var(--accent) !important;
-  background: var(--accent) !important;
-}
-.tl-btn-yellow:hover { filter: brightness(1.1); }
-/* Bouton orange : Annuler */
-.tl-btn-orange {
-  background: rgba(224,120,0,0.15) !important;
-  color: #e07800 !important;
-  border-color: #e07800 !important;
-}
-.tl-btn-orange:hover {
-  background: rgba(224,120,0,0.28) !important;
-  color: #ff9518 !important;
-  border-color: #ff9518 !important;
-}
-/* Grisé quand il n'y a rien à annuler (tlUpdateUndoBtn pose disabled selon _tlUndoStack.length),
-   quel que soit le mode (normal/plein écran/comparaison) puisque c'est le même bouton physique. */
-.tl-btn-orange:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-.tl-btn-orange:disabled:hover {
-  background: rgba(224,120,0,0.15) !important;
-  color: #e07800 !important;
-  border-color: #e07800 !important;
-}
 .tl-toolbar-side {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 .tl-toolbar-side-left { margin-right: auto; }
-.tl-btn-reset {
-  background: var(--danger-soft) !important;
-  color: var(--danger) !important;
-  border-color: var(--danger) !important;
-}
-.tl-btn-reset:hover {
-  background: var(--danger-soft-hover) !important;
-  color: var(--danger-light) !important;
-  border-color: var(--danger-light) !important;
-}
 
 /* ── Corps éditeur (tiers + non placés) ── */
 .tl-editor-body {
@@ -3884,8 +3497,6 @@ body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
 .tl-unplaced-sort-btn {
   font-size: var(--fs-xs);
   line-height: 1;
-  background: var(--surface-2);
-  color: var(--text-muted);
   width: auto;
   height: 32px;
   display: flex;
@@ -3893,12 +3504,10 @@ body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
   gap: 4px;
   justify-content: center;
   border-radius: var(--radius);
-  border: 1px solid var(--border);
   cursor: pointer;
   padding: 0 12px;
   white-space: nowrap;
 }
-.tl-unplaced-sort-btn:hover { color: var(--text); border-color: var(--accent-dim); }
 .tl-unplaced-sort-btn [data-lucide] { width: 14px; height: 14px; margin-right: 0; }
 
 /* Poignée de répartition : barre verticale sur toute la hauteur, qui occupe le gap de 16px entre
@@ -3958,10 +3567,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 
 .tl-btn-add-image {
   flex-shrink: 0;
-  background: var(--plus-green);
-  border: 1px solid var(--plus-green);
   border-radius: var(--radius);
-  color: var(--white);
   font-size: var(--fs-xs);
   height: 32px;
   padding: 0 12px;
@@ -3972,7 +3578,6 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   white-space: nowrap;
   transition: var(--transition);
 }
-.tl-btn-add-image:hover { background: var(--plus-green); border-color: var(--plus-green); }
 .tl-btn-add-image [data-lucide] { width: 13px; height: 13px; margin-right: 0; }
 
 .tl-add-text-wrap {
@@ -4161,10 +3766,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 
 
 .tl-btn-new-folder {
-  background: var(--plus-blue);
-  border: 1px solid var(--plus-blue);
   border-radius: var(--radius);
-  color: var(--white);
   font-size: var(--fs-xs);
   height: 32px;
   padding: 0 10px;
@@ -4177,7 +3779,6 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   justify-content: center;
   line-height: 1;
 }
-.tl-btn-new-folder:hover { border-color: var(--plus-blue); background: var(--plus-blue); }
 
 
 /* Poignée drag dossier/template */
@@ -4194,18 +3795,6 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 .tl-folder-drag-handle:hover { opacity: 1 !important; color: var(--accent); }
 .tl-folder-drag-handle:active { cursor: grabbing; }
 .tl-folder-drag-handle [data-lucide] { width: 14px; height: 14px; margin-right: 0; vertical-align: middle; }
-
-.tl-btn-toggle-labels,
-.tl-btn-toggle-labels.active {
-  background: var(--surface-2) !important;
-  color: var(--text-muted) !important;
-  border: 1px solid var(--border) !important;
-}
-.tl-btn-toggle-labels:hover {
-  border-color: var(--accent-dim) !important;
-  color: var(--accent) !important;
-  background: var(--accent-glow) !important;
-}
 
 /* ── Aperçu temps réel du dépôt (placeholder qui pousse les cartes voisines) ── */
 .tl-drop-placeholder {
@@ -4607,23 +4196,128 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   justify-content: center;
   gap: 6px;
   align-self: center;
-  background: var(--live-bg);
-  border: 1px solid var(--live-border);
-  box-shadow: 0 0 16px var(--live-glow);
   border-radius: var(--radius);
-  color: var(--white);
   font-size: var(--fs-lg);
   padding: 16px 30px;
   cursor: pointer;
   transition: var(--transition);
   white-space: nowrap;
 }
-.home-ce-btn:hover { background: var(--live-bg-hover); border-color: var(--live-border-hover); box-shadow: 0 0 20px var(--live-glow-hover); }
 
 .archived-theme-btn.del {
   font-size: var(--fs-md);
   padding: 4px 8px;
 }
+
+/* ═══════════════════ MODÈLES DE BOUTONS (étape 2 de la restructuration, 2026-12-03) ═══════════════════
+   Tout bouton de l'appli suit UN de ces 3 modèles (choix de l'utilisateur). Les règles propres à chaque
+   bouton, plus haut, ne fixent que sa taille et sa place, JAMAIS ses couleurs. Texte : toujours blanc
+   (règle plus bas). Placés en fin de fichier pour passer devant les règles de même précision.
+   Ne suivent pas ces modèles (ce ne sont pas des boutons à l'écran) : lignes de menus, onglets,
+   pastilles de choix (Préférences), champs à menu déroulant (Emplacement, preset de tiers), petites
+   icônes seules (⋮, étoile, croix), boutons d'envoi du Diaporama (couleur de chaque tier), logo. */
+
+/* ── 1. NEUTRE : tous les boutons, sauf les « + … » et le bleu vif ──
+   Aucune couleur propre à un bouton (Grilles, Mode, Annuler, Activer, Archiver, Supprimer, Reset,
+   Créer, OK…). Un bouton à bascule activé (Noms, Rangée unique, New…) ne change pas de couleur :
+   seule son icône change. */
+.btn-action,
+.tl-toolbar-btn,
+.size-btn,
+.sort-btn,
+.path-menu-sort-btn,
+.tl-unplaced-sort-btn,
+.folders-page-btn-presets,
+.folders-page-btn-trash,
+.fp-tpl-list-btn:not(.fp-tpl-list-add),
+.btn-icon,
+.bingo-hero-path,
+.tl-empty-btn--folders,
+.btn-profile-header,
+.archived-theme-btn,
+.btn-google {
+  background: var(--btn-bg);
+  border: 1px solid var(--btn-border);
+}
+:is(.btn-action, .tl-toolbar-btn, .size-btn, .sort-btn, .path-menu-sort-btn, .tl-unplaced-sort-btn,
+    .folders-page-btn-presets, .folders-page-btn-trash, .fp-tpl-list-btn:not(.fp-tpl-list-add), .btn-icon,
+    .bingo-hero-path, .tl-empty-btn--folders, .btn-profile-header, .archived-theme-btn,
+    .btn-google):hover:not(:disabled):not(.btn-disabled) {
+  background: var(--btn-bg-hover);
+  border-color: var(--btn-border-hover);
+}
+:is(.btn-action, .tl-toolbar-btn, .size-btn, .sort-btn, .path-menu-sort-btn, .tl-unplaced-sort-btn,
+    .folders-page-btn-presets, .folders-page-btn-trash, .fp-tpl-list-btn, .btn-icon, .bingo-hero-path,
+    .tl-empty-btn, .btn-profile-header, .archived-theme-btn, .btn-google, .btn-new-folder-in-grids,
+    .btn-new-bingo-folder, .fp-tree-frame-btn-new, .btn-new-grid, .tl-btn-new, .tl-btn-new-folder,
+    .tl-btn-add-image, .btn-empty-state):disabled {
+  opacity: var(--btn-disabled-opacity);
+  cursor: not-allowed;
+}
+
+/* ── 2. « + … » : fond plein VERT, ou BLEU pour « + Dossier » (gros et petits) ──
+   Même intensité au repos pour tous, léger éclaircissement au survol (jamais de transparence ni de
+   déplacement). Tout nouveau « + … » s'ajoute à l'une de ces deux listes. */
+.btn-new-bingo-folder,
+.fp-tree-frame-btn-new,
+.btn-new-grid,
+.tl-btn-new,
+.fp-tpl-list-add,
+.tl-btn-add-image,
+.btn-empty-state,
+.tl-empty-btn--tierlist,
+#btn-add-element,
+#btn-add-suggestion,
+#btn-element-preset-edit-add,
+#tl-tiers-source-new-preset-btn,
+#tl-modal-preset-edit-add-tier,
+#btn-new-element-preset,
+#btn-element-preset-from-target {
+  background: var(--plus-green);
+  border: 1px solid var(--plus-green);
+}
+.btn-new-folder-in-grids,
+.tl-btn-new-folder,
+.btn-empty-state-blue,
+.tl-empty-btn--folder,
+#btn-new-element-preset-folder {
+  background: var(--plus-blue);
+  border: 1px solid var(--plus-blue);
+}
+:is(.btn-new-bingo-folder, .fp-tree-frame-btn-new, .btn-new-grid, .tl-btn-new, .fp-tpl-list-add,
+    .tl-btn-add-image, .btn-empty-state, .tl-empty-btn--tierlist, #btn-add-element, #btn-add-suggestion,
+    #btn-element-preset-edit-add, #tl-tiers-source-new-preset-btn, #tl-modal-preset-edit-add-tier,
+    #btn-new-element-preset, #btn-element-preset-from-target, .btn-new-folder-in-grids, .tl-btn-new-folder,
+    .tl-empty-btn--folder, #btn-new-element-preset-folder):hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+/* ── 3. BLEU VIF + halo : soirée en cours, Création (à ouvrir ou ouvert), Générer ── */
+.home-ce-btn,
+#btn-bingo-creation.btn-creation-needed:not(:disabled),
+#btn-bingo-creation[aria-expanded="true"]:not(:disabled),
+#btn-generate {
+  background: var(--live-bg);
+  border: 1px solid var(--live-border);
+  box-shadow: 0 0 16px var(--live-glow);
+}
+.home-ce-btn:hover,
+#btn-bingo-creation.btn-creation-needed:not(:disabled):hover,
+#btn-bingo-creation[aria-expanded="true"]:not(:disabled):hover,
+#btn-generate:hover {
+  background: var(--live-bg-hover);
+  border-color: var(--live-border-hover);
+  box-shadow: 0 0 20px var(--live-glow-hover);
+}
+/* Création qu'on ne peut pas quitter (grille affichée pas encore générée) : reste neutre, transparent. */
+/* Générer non cliquable (pas assez de cases) : transparent, sans halo. */
+#btn-generate:disabled,
+#btn-generate.btn-disabled { box-shadow: none; }
+/* Grilles affichées toutes générées : Générer transparent et sans halo, mais toujours cliquable
+   (régénérer) ; redevient net, avec son halo, au survol. */
+#btn-generate.btn-generate-done:not(.btn-disabled):not(:disabled) { opacity: 0.4; }
+#btn-generate.btn-generate-done:not(.btn-disabled):not(:disabled):not(:hover) { box-shadow: none; }
+#btn-generate.btn-generate-done:not(.btn-disabled):not(:disabled):hover { opacity: 1; }
 
 /* Aucun texte en gras par défaut dans l'appli (demandé 2026-11-30), y compris <b>/<strong>/h1-h6 du
    navigateur. Seule exception : "Michels" du logo (.logo-michels, plus spécifique). */
