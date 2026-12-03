@@ -105,8 +105,18 @@
   --choice:       var(--info);        /* coché / choisi : cases à cocher, boutons ronds, pastilles */
   --choice-soft:  var(--info-soft);   /* fond d'une ligne ou pastille choisie */
 
-  /* Les quelques couleurs encore écrites en dur plus bas (marron des Récents…) seront remplacées
-     aux étapes suivantes de la restructuration. */
+  /* ── Dossiers (cf « MODÈLES DES DOSSIERS » en fin de fichier) ── */
+  --frame-bg:      var(--surface-2);    /* cadres posés dans un panneau (Dossiers, … à venir) */
+  --frame-border:  var(--border);
+  --frame-title:   var(--text-muted);   /* titres de cadres en petites majuscules */
+  --row-bg:        var(--surface-2);    /* lignes en carte (dossiers, bingos, templates) */
+  --row-border:    var(--border);
+  --row-hover:     var(--surface-3);    /* survol : fond plus clair seulement */
+  --crumb:         var(--text-muted);   /* fil d'Ariane : dossiers parents et « \ » */
+  --crumb-current: var(--text);         /* fil d'Ariane : dossier où l'on est */
+
+  /* Les quelques couleurs encore écrites en dur plus bas seront remplacées aux étapes suivantes
+     de la restructuration. */
 
   --transition:   0.18s ease;
 }
@@ -535,9 +545,7 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--surface-2);
   overflow: hidden;
 }
 .fp-tree-frame-header {
@@ -552,7 +560,6 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   font-size: var(--fs-2xs);
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--info-light);
 }
 .fp-tree-frame-header .btn-new-folder-in-grids,
 .fp-tree-frame-header .tl-btn-new-folder {
@@ -687,13 +694,12 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   gap: 6px;
   padding: 6px 8px;
   border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: var(--surface-2);
   cursor: pointer;
   user-select: none;
   transition: var(--transition);
 }
-.fp-folder-row:hover { border-color: var(--info); background: var(--surface-3); }
+/* Lignes du modal Preset cases (même classe que les lignes de dossiers) : survol d'origine gardé. */
+.element-preset-row:hover { border-color: var(--info); background: var(--surface-3); }
 /* Aucun changement de couleur à la sélection d'un dossier / bingo / template, nulle part (demandé
    2026-11-30) : seul le survol change. Exception : les presets du modal Preset cases (pas des dossiers),
    dont la surbrillance indique le preset en cours d'édition. */
@@ -786,7 +792,6 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   gap: 0; /* chemins "Racine \ A \ B" : pas d'espace en plus de celui des éléments (2026-11-30) */
   padding: 6px 10px;
   font-size: var(--fs-xs);
-  color: var(--text-dim);
   border-bottom: 1px solid var(--border);
 }
 .fp-icons-breadcrumb.hidden { display: none; }
@@ -796,10 +801,8 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   border-radius: var(--radius-sm);
   white-space: nowrap;
 }
-.fp-icons-crumb:hover { color: var(--text); background: var(--surface-3); }
-.fp-icons-crumb.current { color: var(--info-light); cursor: default; }
-.fp-icons-crumb.current:hover { background: none; }
-.fp-icons-crumb-sep { color: var(--white); margin: 0 1px; }
+.fp-icons-crumb.current { cursor: default; }
+.fp-icons-crumb-sep { margin: 0 1px; }
 
 .fp-empty {
   color: var(--text-faint);
@@ -809,16 +812,13 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   font-style: italic;
 }
 
-/* ── Chemins récents (haut du drawer dossiers, bingo + tierlist) — cadre marron terne pour le
-   distinguer légèrement du reste, sans couleur vive (cf hiérarchie visuelle : seul le bouton
-   soirée en cours est vif). ── */
+/* ── Bingos / Templates à venir (haut de chaque colonne de la page Dossiers) : cadre neutre, comme
+   le cadre Dossiers (couleurs : cf « MODÈLES DES DOSSIERS » en fin de fichier). ── */
 .fp-recent:empty { display: none; }
 .fp-recent {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  border: 1px solid rgba(150, 115, 80, 0.45);
-  background: rgba(120, 90, 60, 0.16);
   border-radius: var(--radius-lg);
   padding: 10px;
 }
@@ -826,7 +826,6 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   font-size: var(--fs-2xs);
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #b49a7e;
   padding: 0 2px;
 }
 /* Sans limite en JS (cf _renderRecentFolderPaths/_tlRenderRecentFolderPaths) : hauteur FIXE de 3
@@ -846,14 +845,11 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   height: 30px;
   padding: 0 4px 0 8px;
   border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: var(--surface-2);
   cursor: pointer;
   user-select: none;
   transition: var(--transition);
   flex-shrink: 0;
 }
-.fp-recent-row:hover { border-color: rgba(180, 140, 100, 0.7); background: var(--surface-3); }
 /* display:flex : l'icône centrée en hauteur sur le chemin (en inline, elle suivait la ligne de base du texte). */
 .fp-recent-row .fp-recent-icon { font-size: var(--fs-xs); flex-shrink: 0; color: var(--text-dim); display: flex; align-items: center; }
 /* translateY(-1px) : le texte du chemin (majuscules/chiffres) a son centre visuel ~1px au-dessus du centre de la ligne. */
@@ -2001,7 +1997,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   color: var(--text);
   white-space: nowrap;
 }
-.tl-path-menu-row:hover { background: var(--surface-3); }
 /* .tl-path-menu-row.active : plus de surbrillance du chemin actif (aucune couleur de sélection). */
 /* Petit bouton de tri en haut du menu Chemin (cf _ensurePathMenuSortBtn). */
 .path-menu-sort-btn {
@@ -4323,6 +4318,46 @@ input[type="radio"] { accent-color: var(--choice); }
 /* Pastilles de choix (Préférences) : survol comme un bouton, pastille choisie en bleu. */
 .prefs-chip:hover { border-color: var(--btn-border-hover); }
 .prefs-chip.active { border-color: var(--choice); background: var(--choice-soft); }
+
+/* ═══════════════════ MODÈLES DES DOSSIERS (étape 4, 2026-12-03) ═══════════════════
+   Page Dossiers, menus Chemin et Emplacement. Choix de l'utilisateur : cadres neutres (plus de marron),
+   titres de cadres gris, survol = fond plus clair seulement (plus de contour bleu), aucune couleur à
+   la sélection. Les règles plus haut ne fixent que tailles et places. */
+
+/* ── Cadres posés dans une colonne de la page Dossiers : « Dossiers » et « … à venir » ── */
+.fp-tree-frame,
+.fp-recent {
+  background: var(--frame-bg);
+  border: 1px solid var(--frame-border);
+}
+.fp-tree-frame-title,
+.fp-recent-title { color: var(--frame-title); }
+
+/* ── Lignes en CARTE (page Dossiers : cadre Dossiers + « … à venir ») : fond + fin contour.
+   Les lignes du modal Preset cases partagent .fp-folder-row mais gardent leur propre survol. ── */
+.fp-folder-row,
+.fp-recent-row {
+  background: var(--row-bg);
+  border: 1px solid var(--row-border);
+}
+.fp-folder-row:not(.element-preset-row):hover,
+.fp-recent-row:hover { background: var(--row-hover); }
+
+/* ── Lignes de MENU (menus Chemin, menus Emplacement / Dossier cible) : sans fond ni contour
+   (contour transparent : même hauteur qu'une carte), survol = fond plus clair. ── */
+.folder-tree-dropdown-panel .fp-folder-row {
+  background: none;
+  border-color: transparent;
+}
+.tl-path-menu-row:hover,
+.folder-tree-dropdown-panel .fp-folder-row:hover { background: var(--menu-hover); }
+
+/* ── Fil d'Ariane « Racine \ … » : parents et « \ » gris, dossier où l'on est en blanc ;
+   survol d'un parent (cliquable) = blanc sur fond plus clair. ── */
+.fp-icons-breadcrumb,
+.fp-icons-crumb-sep { color: var(--crumb); }
+.fp-icons-crumb:not(.current):hover { color: var(--crumb-current); background: var(--row-hover); }
+.fp-icons-crumb.current { color: var(--crumb-current); }
 
 /* Aucun texte en gras par défaut dans l'appli (demandé 2026-11-30), y compris <b>/<strong>/h1-h6 du
    navigateur. Seule exception : "Michels" du logo (.logo-michels, plus spécifique). */
