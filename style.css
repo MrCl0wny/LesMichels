@@ -57,7 +57,6 @@
 
   /* ── Boutons « + … » : UN vert et UN bleu partout (bleu = + Dossier, vert = le reste) ── */
   --plus-green:       #15803d;
-  --plus-green-soft:  rgba(21, 128, 61, 0.14);   /* survol de "+ Tier list" dans les menus */
   --plus-blue:        #1d4ed8;
   --plus-gap:         20px;                       /* écart entre gros boutons */
 
@@ -97,6 +96,14 @@
   --btn-bg-hover:         var(--surface-3);   /* survol : simple éclaircissement */
   --btn-border-hover:     var(--text-muted);
   --btn-disabled-opacity: 0.4;                /* bouton non cliquable */
+
+  /* ── Champs, menus et choix (cf « MODÈLES DE CHAMPS » en fin de fichier) ── */
+  --field-bg:     var(--surface-2);   /* champs de texte, listes, champs à menu (Emplacement…) */
+  --field-border: var(--border);
+  --field-focus:  var(--info);        /* contour d'un champ actif (on écrit dedans, menu ouvert/survolé) */
+  --menu-hover:   var(--surface-3);   /* ligne de menu survolée (fond plus clair seulement) */
+  --choice:       var(--info);        /* coché / choisi : cases à cocher, boutons ronds, pastilles */
+  --choice-soft:  var(--info-soft);   /* fond d'une ligne ou pastille choisie */
 
   /* Les quelques couleurs encore écrites en dur plus bas (marron des Récents…) seront remplacées
      aux étapes suivantes de la restructuration. */
@@ -294,15 +301,12 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   width: calc(100% - 16px);
   margin: 4px 8px 8px;
   box-sizing: border-box;
-  background: var(--surface);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
   color: var(--text);
   font-size: var(--fs-sm);
   padding: 7px 10px;
 }
 .tl-ce-new-input::placeholder { color: var(--text-muted); }
-.tl-ce-new-input:focus { outline: none; border-color: var(--text-muted); }
 
 /* ── Colonne de gauche Bingo : cadre New/Stats/Idées, bouton Création, panneau Création dessous ── */
 .bingo-left-col {
@@ -497,8 +501,6 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 .folders-sort-select {
   flex: 1;
   min-width: 0;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
   color: var(--text);
   font-size: var(--fs-xs);
@@ -525,8 +527,6 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   white-space: nowrap;
 }
 .sort-btn [data-lucide] { width: 14px; height: 14px; margin-right: 0; }
-/* Menu de tri : le tri actif en couleur. */
-.ctx-menu-item.ctx-active { color: var(--accent); }
 
 /* Cadre englobant l'arbre de dossiers, avec titre — lui seul scrolle en interne, pour que Récents
    et le tri restent toujours visibles en haut du panneau même avec beaucoup de dossiers. */
@@ -765,7 +765,7 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   font-size: var(--fs-sm);
   color: var(--text-dim);
 }
-.move-folder-radio-label input[type="radio"] { accent-color: var(--accent); cursor: pointer; }
+.move-folder-radio-label input[type="radio"] { cursor: pointer; }
 
 .fp-children {
   display: flex;
@@ -1081,18 +1081,12 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
 .add-element-form input {
   flex: 1;
   min-width: 0;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
   color: var(--text);
   font-size: var(--fs-md);
   padding: 8px 12px;
   outline: none;
   transition: var(--transition);
-}
-.add-element-form input:focus {
-  border-color: var(--accent-dim);
-  background: var(--surface-3);
 }
 .add-element-form input::placeholder { color: var(--text-faint); }
 
@@ -1277,7 +1271,7 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
 .element-edit-input {
   flex: 1;
   background: var(--surface-3);
-  border: 1px solid var(--accent-dim);
+  border: 1px solid var(--field-focus);
   border-radius: var(--radius-sm);
   color: var(--text);
   font-size: var(--fs-sm);
@@ -1767,7 +1761,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
 
 .grid-view-title-input::placeholder { color: var(--text-faint); font-style: italic; }
 .grid-view-title-input:hover { border-bottom-color: var(--border); cursor: text; }
-.grid-view-title-input:focus { border-bottom-color: var(--accent-dim); background: var(--accent-glow); border-radius: var(--radius) var(--radius) 0 0; cursor: text; }
+.grid-view-title-input:focus { border-bottom-color: var(--field-focus); cursor: text; }
 
 /* Contrôle taille par grille */
 .subgrid-size-control {
@@ -1977,10 +1971,8 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   cursor: pointer;
   transition: background 0.12s;
 }
-.ctx-menu-item:hover { background: var(--surface-3); color: var(--accent); }
-.ctx-menu-item.ctx-danger:hover { color: var(--danger); background: var(--danger-soft); }
+/* « + Tier list » : vert comme tous les « + … » (seule ligne de menu colorée). */
 .ctx-menu-item.ctx-green { color: var(--plus-green); }
-.ctx-menu-item.ctx-green:hover { color: var(--plus-green); background: var(--plus-green-soft); }
 
 /* ── Ligne composite des dropdowns Template/Tier lists : nom cliquable (switch) +
    bouton ⋮ (renommer/dupliquer/archiver/supprimer…), réutilise le style .grid-tab
@@ -1993,8 +1985,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   justify-content: space-between;
   padding: 6px 16px;
 }
-.tl-dropdown-item:hover { background: var(--surface-3); }
-.tl-dropdown-item.active { background: var(--accent-glow); color: var(--accent); }
 .tl-dropdown-item .grid-tab-name { flex: 1; cursor: pointer; }
 
 /* ── Menu déroulant Chemin : arborescence pliable/dépliable (même look que .tl-folder-header
@@ -2280,7 +2270,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
 .element-preset-row input[type="checkbox"],
 .element-preset-case-check,
 .cases-sel-check {
-  accent-color: var(--accent);
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -2298,7 +2287,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   flex: 1;
   min-width: 0;
   background: var(--surface);
-  border: 1px solid var(--accent-dim);
+  border: 1px solid var(--field-focus);
   border-radius: var(--radius);
   color: var(--text);
   font-size: var(--fs-sm);
@@ -2401,8 +2390,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
 
 .modal-text-input {
   width: 100%;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
   color: var(--text);
   font-size: var(--fs-md);
@@ -2410,7 +2397,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   outline: none;
   transition: var(--transition);
 }
-.modal-text-input:focus { border-color: var(--accent); }
 
 .grid-name-presets {
   display: flex;
@@ -2433,7 +2419,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   user-select: none;
 }
 .grid-name-preset-check input[type="checkbox"] {
-  accent-color: var(--accent);
   width: 15px;
   height: 15px;
   cursor: pointer;
@@ -2450,7 +2435,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   overflow-y: auto;
 }
 .grids-modal-list .tl-dropdown-item { border-radius: var(--radius); padding: 6px 8px; }
-.grids-modal-list .tl-dropdown-item input[type="checkbox"] { accent-color: var(--accent); cursor: pointer; }
+.grids-modal-list .tl-dropdown-item input[type="checkbox"] { cursor: pointer; }
 /* Lignes de grille le plus étroites possible : une seule colonne centrée, à la largeur de la ligne la
    plus longue (toutes les lignes de même largeur). */
 .grids-modal-list { display: grid; justify-content: center; align-content: start; }
@@ -2470,7 +2455,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   color: var(--text);
   font: inherit;
   line-height: inherit;
-  outline: 1px solid var(--accent-dim);
+  outline: 1px solid var(--field-focus);
 }
 /* Petite croix rouge : supprimer la grille (confirmation inline sous la ligne). */
 .grid-tab-del-btn {
@@ -2549,8 +2534,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
 .auth-email-form input {
   padding: 10px 12px;
   border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: var(--surface);
   color: var(--text);
   font-size: var(--fs-md);
   width: 100%;
@@ -2596,8 +2579,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   cursor: pointer;
   transition: border-color 0.15s, color 0.15s, background 0.15s;
 }
-.prefs-chip:hover { border-color: var(--accent-dim); color: var(--text); }
-.prefs-chip.active { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
 
 /* ══════════════════════════════════════════════════
    TIER LIST
@@ -2708,7 +2689,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   cursor: pointer;
   user-select: none;
 }
-.tl-toggle-label input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+.tl-toggle-label input[type="checkbox"] { width: 15px; height: 15px; cursor: pointer; }
 /* Hauteur fixe partagée par toute ligne de curseur (seul ou encadré d'inputs number) :
    sans ça, la ligne "Taille" (curseur seul, ~4px) et la ligne "Répartition" (curseur +
    inputs number, ~20px) n'ont pas la même hauteur de boîte, donc leurs thumbs ne sont
@@ -2755,8 +2736,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
 
 .tl-split-value-input {
   width: 34px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
   color: var(--text);
   font-size: var(--fs-xs);
@@ -3010,7 +2989,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   box-sizing: border-box;
   padding: 0 8px;
   background: var(--surface-3);
-  border: 1px solid var(--accent);
+  border: 1px solid var(--field-focus);
   border-radius: var(--radius);
   color: var(--white);
   font-size: var(--fs-2xl);
@@ -3110,14 +3089,11 @@ body.tl-slideshow-mode #tl-btn-toggle-unplaced { display: none !important; }
   flex-shrink: 0; /* même taille dans tous les modes */
   box-sizing: border-box;
   padding: 0 10px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
   color: var(--text);
   font-size: var(--fs-xs);
 }
 .tl-tier-search-input::placeholder { color: var(--text-muted); }
-.tl-tier-search-input:focus { outline: none; border-color: var(--accent-dim); }
 body:not(.compare-tierlist-mode) #tl-tier-search.tl-on-template { display: none; }
 .tl-img-card.tl-search-hidden { display: none !important; }
 
@@ -3211,7 +3187,7 @@ body:not(.compare-tierlist-mode) #tl-tier-search.tl-on-template { display: none;
   width: 100%;
   max-width: 120px;
   background: var(--shade-soft);
-  border: 1px solid rgba(255,255,255,0.6);
+  border: 1px solid var(--field-focus);
   border-radius: var(--radius-sm);
   color: var(--text-on-light);
   font-size: var(--fs-lg);
@@ -3401,7 +3377,7 @@ body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
   text-align: center;
   color: var(--text);
   background: var(--shade);
-  border: 1px solid var(--accent);
+  border: 1px solid var(--field-focus);
   padding: 3px 4px;
   line-height: 1.4;
   outline: none;
@@ -3587,17 +3563,11 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   display: flex;
   align-items: center;
   gap: 6px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
   color: var(--text-muted);
   height: 32px;
   padding: 0 12px;
   transition: border-color 0.15s, background 0.15s;
-}
-.tl-add-text-wrap:focus-within {
-  border-color: #5b9de8;
-  background: rgba(91,157,232,0.08);
 }
 .tl-add-text-input {
   flex: 1;
@@ -3816,8 +3786,6 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 /* ── Select dossier dans modal ── */
 .modal-folder-select {
   width: 100%;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
   color: var(--text);
   font-size: var(--fs-md);
@@ -3831,7 +3799,6 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   background-position: right 12px center;
   padding-right: 30px;
 }
-.modal-folder-select:focus { border-color: var(--accent); }
 .modal-folder-select option { background: var(--surface); color: var(--text); }
 .modal-folder-select-label {
   font-size: var(--fs-xs);
@@ -3846,8 +3813,6 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   align-items: center;
   gap: 8px;
   width: 100%;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
   color: var(--text);
   font-size: var(--fs-md);
@@ -3857,8 +3822,6 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   transition: var(--transition);
   text-align: left;
 }
-.folder-tree-dropdown-btn:hover { border-color: var(--accent-dim); }
-.folder-tree-dropdown-btn.open { border-color: var(--accent); }
 .folder-tree-dropdown-btn [data-lucide] { width: 15px; height: 15px; flex-shrink: 0; margin-right: 0; color: var(--text-muted); }
 .folder-tree-dropdown-btn span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .folder-tree-dropdown-btn::after {
@@ -3881,13 +3844,10 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   height: 32px;
   padding: 0 12px;
   border-radius: var(--radius);
-  background: var(--surface-3);
-  border: 1px solid var(--border);
   font-size: var(--fs-sm);
   cursor: pointer;
   transition: var(--transition);
 }
-.folder-tree-dropdown-choose:hover { border-color: var(--text-muted); }
 .folder-tree-dropdown-panel {
   position: fixed;
   z-index: 1200;
@@ -3917,7 +3877,6 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   color: var(--text);
   margin-bottom: 2px;
 }
-.folder-tree-dropdown-root:hover { border-color: var(--info); background: var(--surface-3); }
 /* .folder-tree-dropdown-root.selected : plus de surbrillance (aucune couleur de sélection). */
 
 .modal-numbering-checks {
@@ -3948,8 +3907,6 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   width: 64px;
   min-width: 0;
   text-align: center;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
   color: var(--text);
   font-size: var(--fs-sm);
@@ -3957,7 +3914,6 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   outline: none;
   transition: var(--transition);
 }
-.modal-numbering-label:focus { border-color: var(--accent); }
 .modal-numbering-wrap.hidden {
   display: none;
 }
@@ -3965,8 +3921,6 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   width: 52px;
   min-width: 0;
   text-align: center;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
   color: var(--text);
   font-size: var(--fs-sm);
@@ -3974,7 +3928,6 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   outline: none;
   transition: var(--transition);
 }
-.modal-numbering-number:focus { border-color: var(--accent); }
 
 /* Champ nom du dossier avec préfixe de numérotation (S01/Ep01) affiché en grisé,
    superposé au placeholder pour prévisualiser le rendu final du nom composé. */
@@ -4005,8 +3958,6 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   align-items: center;
   justify-content: flex-start;
   gap: 8px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
   color: var(--text);
   font-size: var(--fs-md);
@@ -4014,7 +3965,6 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   cursor: pointer;
   transition: var(--transition);
 }
-.tl-preset-dropdown-btn:hover { border-color: var(--accent-dim); }
 .tl-preset-dropdown-btn::after {
   content: '';
   flex-shrink: 0;
@@ -4051,7 +4001,6 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   text-align: left;
   cursor: pointer;
 }
-.tl-preset-dropdown-item:hover { background: var(--surface-3); }
 
 /* ── Archives & Corbeille : modaux fixes centrés (même base que .folders-panel pour le contenu
    interne, mais comportement de modal classique — pas de drawer déplaçable, overlay derrière). ── */
@@ -4235,14 +4184,15 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 .tl-empty-btn--folders,
 .btn-profile-header,
 .archived-theme-btn,
-.btn-google {
+.btn-google,
+.folder-tree-dropdown-choose {
   background: var(--btn-bg);
   border: 1px solid var(--btn-border);
 }
 :is(.btn-action, .tl-toolbar-btn, .size-btn, .sort-btn, .path-menu-sort-btn, .tl-unplaced-sort-btn,
     .folders-page-btn-presets, .folders-page-btn-trash, .fp-tpl-list-btn:not(.fp-tpl-list-add), .btn-icon,
     .bingo-hero-path, .tl-empty-btn--folders, .btn-profile-header, .archived-theme-btn,
-    .btn-google):hover:not(:disabled):not(.btn-disabled) {
+    .btn-google, .folder-tree-dropdown-choose):hover:not(:disabled):not(.btn-disabled) {
   background: var(--btn-bg-hover);
   border-color: var(--btn-border-hover);
 }
@@ -4318,6 +4268,61 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 #btn-generate.btn-generate-done:not(.btn-disabled):not(:disabled) { opacity: 0.4; }
 #btn-generate.btn-generate-done:not(.btn-disabled):not(:disabled):not(:hover) { box-shadow: none; }
 #btn-generate.btn-generate-done:not(.btn-disabled):not(:disabled):hover { opacity: 1; }
+
+/* ═══════════════════ MODÈLES DE CHAMPS, MENUS ET CHOIX (étape 3, 2026-12-03) ═══════════════════
+   Mêmes principes que les boutons : les règles propres à chaque champ/menu, plus haut, ne fixent que
+   sa taille et sa place, jamais ses couleurs. Choix de l'utilisateur : tout ce qui est ACTIF ou
+   CHOISI est en bleu clair, plus de jaune. */
+
+/* ── Champs (texte, listes, champs à menu comme « Emplacement ») : fond sombre + fin contour ;
+   contour BLEU CLAIR quand le champ est actif (on écrit dedans, menu ouvert ou survolé).
+   background-color (jamais background) : garde la petite flèche dessinée des listes.
+   Les renommages sur place (nom d'une case, d'une grille, d'un tier, d'une image…) n'existent que
+   pendant l'écriture : leur contour est directement var(--field-focus) dans leur propre règle. */
+.modal-text-input,
+.add-element-form input,
+.tl-ce-new-input,
+.tl-tier-search-input,
+.tl-add-text-wrap,
+.folders-sort-select,
+.modal-folder-select,
+.folder-tree-dropdown-btn,
+.tl-preset-dropdown-btn,
+.modal-numbering-label,
+.modal-numbering-number,
+.tl-split-value-input,
+.auth-email-form input {
+  background-color: var(--field-bg);
+  border: 1px solid var(--field-border);
+}
+:is(.modal-text-input, .add-element-form input, .tl-ce-new-input, .tl-tier-search-input,
+    .folders-sort-select, .modal-folder-select, .modal-numbering-label, .modal-numbering-number,
+    .tl-split-value-input, .auth-email-form input):focus,
+.tl-add-text-wrap:focus-within,
+.folder-tree-dropdown-btn:hover,
+.folder-tree-dropdown-btn.open,
+.tl-preset-dropdown-btn:hover {
+  outline: none;
+  border-color: var(--field-focus);
+}
+
+/* ── Lignes de menus (clic droit, listes déroulantes) : survol = fond plus clair seulement.
+   Aucune ligne colorée sauf « + Tier list » (vert, cf .ctx-menu-item.ctx-green). ── */
+.ctx-menu-item:hover,
+.tl-dropdown-item:hover,
+.tl-preset-dropdown-item:hover,
+.folder-tree-dropdown-root:hover {
+  background: var(--menu-hover);
+}
+
+/* ── Coché / choisi : bleu clair ── */
+input[type="checkbox"],
+input[type="radio"] { accent-color: var(--choice); }
+/* Ligne cochée d'un menu à cases (épisodes des Stats, grilles…) ou liste affichée (menu Liste). */
+.tl-dropdown-item.active { background: var(--choice-soft); color: var(--text); }
+/* Pastilles de choix (Préférences) : survol comme un bouton, pastille choisie en bleu. */
+.prefs-chip:hover { border-color: var(--btn-border-hover); }
+.prefs-chip.active { border-color: var(--choice); background: var(--choice-soft); }
 
 /* Aucun texte en gras par défaut dans l'appli (demandé 2026-11-30), y compris <b>/<strong>/h1-h6 du
    navigateur. Seule exception : "Michels" du logo (.logo-michels, plus spécifique). */
