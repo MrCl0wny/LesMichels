@@ -178,13 +178,13 @@ button, input, select, textarea { font-family: inherit; }
 [data-lucide="folder"],
 [data-lucide="folder-closed"],
 [data-lucide="folder-open"] { stroke: var(--plus-blue) !important; fill: var(--plus-blue) !important; }
-/* Tailles d'icônes autres que 16px. margin-right: 0 = icône seule dans son bouton (pas d'écart avec
-   un texte). */
-.path-menu-sort-btn [data-lucide] { width: 12px; height: 12px; margin-right: 0; }
+/* Taille unique 16px pour toutes les icônes (seules exceptions : flèches du Diaporama, étoile du titre
+   des grilles). margin-right: 0 = icône seule dans son bouton (pas d'écart avec un texte). */
+.path-menu-sort-btn [data-lucide],
 .grid-tab-ctx-btn [data-lucide],
 .grid-tab-main-btn [data-lucide],
 .tl-btn-add-image [data-lucide],
-.tree-arrow [data-lucide] { width: 13px; height: 13px; margin-right: 0; }
+.tree-arrow [data-lucide],
 .sort-btn [data-lucide],
 .tl-unplaced-sort-btn [data-lucide],
 .fp-folder-arrow [data-lucide],
@@ -194,11 +194,11 @@ button, input, select, textarea { font-family: inherit; }
 .element-preset-fav-btn [data-lucide],
 .tl-img-zoom-btn [data-lucide],
 .tl-split-grip [data-lucide],
-.tl-folder-drag-handle [data-lucide] { width: 14px; height: 14px; margin-right: 0; }
+.tl-folder-drag-handle [data-lucide],
 #btn-presets-elements-panel [data-lucide],
 .cases-bulk-btn [data-lucide],
-.folder-tree-dropdown-btn [data-lucide] { width: 15px; height: 15px; margin-right: 0; }
-.tl-tier-settings-btn [data-lucide] { width: 22px; height: 22px; margin-right: 0; }
+.folder-tree-dropdown-btn [data-lucide],
+.tl-tier-settings-btn [data-lucide],
 .fp-folder-icon [data-lucide],
 .tl-path-menu-icon [data-lucide],
 .modal-close [data-lucide],
@@ -855,7 +855,7 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   cursor: pointer;
   transition: transform 0.15s;
   flex-shrink: 0;
-  width: 14px;
+  width: 16px;
   text-align: center;
   user-select: none;
 }
@@ -969,7 +969,7 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 /* display:flex : l'icône centrée en hauteur sur le chemin (en inline, elle suivait la ligne de base du texte). */
 .fp-recent-row .fp-recent-icon { font-size: var(--fs-xs); flex-shrink: 0; color: inherit; display: flex; align-items: center; }
 /* translateY(-1px) : le texte du chemin (majuscules/chiffres) a son centre visuel ~1px au-dessus du centre de la ligne. */
-.fp-recent-row .fp-recent-icon [data-lucide] { width: 14px; height: 14px; margin-right: 0; vertical-align: middle; transform: translateY(-1px); }
+.fp-recent-row .fp-recent-icon [data-lucide] { margin-right: 0; vertical-align: middle; transform: translateY(-1px); }
 .fp-recent-row:hover .fp-folder-ctx-btn { opacity: 1; }
 .fp-recent-path {
   flex: 1;
@@ -3331,7 +3331,7 @@ body.tl-split-dragging .tl-split-handle::before { background: var(--text-muted);
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
+  width: 18px;            /* icône 16px + bordures */
   height: 48px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
@@ -3853,7 +3853,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   user-select: none;
   transition: transform 0.15s;
   flex-shrink: 0;
-  width: 12px;
+  width: 16px;
   display: inline-block;
   text-align: center;
 }
