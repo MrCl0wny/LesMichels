@@ -6570,82 +6570,174 @@ document.getElementById('modal-dialog').addEventListener('keydown', e => {
   if (e.key === 'Escape') _uiDialogClose(false);
 });
 
+// ── Couleurs OKLCH (teinte, intensité, clarté) pour le sélecteur de couleur maison ──
+const _CP_CMAX = 0.37;   // intensité maximale proposée par le curseur
+const _cpToSrgb = x => x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055;
+const _cpToLin  = x => x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+// oklch → RVB linéaire NON borné (une composante hors de [0, 1] = couleur hors des écrans courants).
+function _cpOklchToLin(l, c, h) {
+  const a = c * Math.cos(h * Math.PI / 180), b = c * Math.sin(h * Math.PI / 180);
+  const L = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const M = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const S = (l - 0.0894841775 * a - 1.2914855480 * b) ** 3;
+  return [4.0767416621 * L - 3.3077115913 * M + 0.2309699292 * S,
+         -1.2684380046 * L + 2.6097574011 * M - 0.3413193965 * S,
+         -0.0041960863 * L - 0.7034186147 * M + 1.7076147010 * S];
+}
+const _cpInGamut = lin => lin.every(x => x >= -0.001 && x <= 1.001);
+// oklch → '#rrggbb' (ou '#rrggbbaa' si transparente), ramené à ce que l'écran sait afficher.
+function _cpHex(l, c, h, alpha = 1) {
+  const px = _cpOklchToLin(l, c, h).map(x => Math.round(_cpToSrgb(Math.min(1, Math.max(0, x))) * 255));
+  if (alpha < 1) px.push(Math.round(alpha * 255));
+  return '#' + px.map(x => x.toString(16).padStart(2, '0')).join('');
+}
+// Lit '#rgb', '#rrggbb', '#rrggbbaa', 'rgb(r, g, b)', 'rgba(r, g, b, a)', 'r, g, b' ou
+// 'oklch(L% C H / A)' → { l, c, h, a, hex } ; h = null pour un gris (teinte indéfinie), hex = le code
+// hexa si la valeur était en RVB ; null si illisible.
+function _cpParse(str) {
+  str = String(str).trim();
+  let m = /^(?:rgba?\(\s*)?(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*(?:[,/]\s*([\d.]+)(%?)\s*)?\)?$/i.exec(str);
+  if (m) {
+    const a = m[4] === undefined ? 1 : Math.min(1, Math.max(0, m[5] ? m[4] / 100 : +m[4]));
+    const hx = [m[1], m[2], m[3]].map(x => Math.min(255, +x).toString(16).padStart(2, '0')).join('');
+    return _cpParse('#' + hx + (a < 1 ? Math.round(a * 255).toString(16).padStart(2, '0') : ''));
+  }
+  m = /^oklch\(\s*([\d.]+)(%?)\s+([\d.]+)\s+([\d.]+)(?:deg)?\s*(?:\/\s*([\d.]+)(%?))?\s*\)$/i.exec(str);
+  if (m) return { l: m[2] ? m[1] / 100 : +m[1], c: +m[3], h: +m[4] % 360, a: m[5] === undefined ? 1 : (m[6] ? m[5] / 100 : +m[5]), hex: null };
+  m = /^#?([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(str);
+  if (!m) return null;
+  let s = m[1].toLowerCase();
+  if (s.length === 3) s = s.replace(/./g, '$&$&');
+  const [r, g, b] = [0, 2, 4].map(i => _cpToLin(parseInt(s.slice(i, i + 2), 16) / 255));
+  const L = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const M = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const S = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const A = 1.9779984951 * L - 2.4285922050 * M + 0.4505937099 * S;
+  const B = 0.0259040371 * L + 0.7827717662 * M - 0.8086757660 * S;
+  const c = Math.hypot(A, B);
+  return { l: 0.2104542553 * L + 0.7936177850 * M - 0.0040720468 * S, c,
+           h: c < 0.002 ? null : (Math.atan2(B, A) * 180 / Math.PI + 360) % 360,
+           a: s.length === 8 ? parseInt(s.slice(6), 16) / 255 : 1, hex: '#' + s };
+}
+const _cpNum  = (n, d) => String(+n.toFixed(d));
+const _cpCode = o => `oklch(${_cpNum(o.l * 100, 1)}% ${_cpNum(o.c, 3)} ${_cpNum(o.h, 0)}${o.a < 1 ? ' / ' + _cpNum(o.a * 100, 0) + '%' : ''})`;
+// '#rrggbb' → 'rgb(r, g, b)' ; '#rrggbbaa' → 'rgba(r, g, b, a)'.
+const _cpRgbText = hex => {
+  const s = hex.slice(1), [r, g, b] = [0, 2, 4].map(i => parseInt(s.slice(i, i + 2), 16));
+  return s.length === 8 ? `rgba(${r}, ${g}, ${b}, ${_cpNum(parseInt(s.slice(6), 16) / 255, 2)})` : `rgb(${r}, ${g}, ${b})`;
+};
+// Fond de la ligne de chaque curseur = couleurs obtenues en le déplaçant (les autres réglages fixes),
+// + masques des zones hachurées (couleurs que les écrans courants ne savent pas afficher).
+// La ligne Teinte montre toujours les teintes vives, pour les reconnaître même sur une couleur sombre.
+function _cpTracks(o) {
+  const N = 36, h = [], c = [], l = [], cOut = [], lOut = [];
+  const seg = (i, out) => `${out ? '#000' : 'transparent'} ${Math.max(0, (i - 0.5) / N * 100)}% ${Math.min(100, (i + 0.5) / N * 100)}%`;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, p = ` ${t * 100}%`;
+    h.push(_cpHex(0.72, 0.13, t * 360) + p);
+    c.push(_cpHex(o.l, t * _CP_CMAX, o.h) + p);
+    l.push(_cpHex(t, o.c, o.h) + p);
+    cOut.push(seg(i, !_cpInGamut(_cpOklchToLin(o.l, t * _CP_CMAX, o.h))));
+    lOut.push(seg(i, !_cpInGamut(_cpOklchToLin(t, o.c, o.h))));
+  }
+  const lg = arr => `linear-gradient(to right, ${arr.join(', ')})`;
+  return { h: lg(h), c: lg(c), l: lg(l), a: `linear-gradient(to right, transparent, ${_cpHex(o.l, o.c, o.h)})`, cOut: lg(cOut), lOut: lg(lOut) };
+}
+
 // Sélecteur de couleur maison — remplace <input type="color"> (qui ouvre la fenêtre Windows).
-// Bouton "Autre" + pastille de la couleur courante, qui déplie un carré saturation/luminosité, une
-// barre de teinte et un champ hexa. Se comporte comme l'input natif : propriété .value (#rrggbb,
+// Bouton "Autre" + pastille de la couleur courante, qui déplie 4 curseurs (Teinte, Intensité, Clarté,
+// Opacité) dont la ligne montre les couleurs obtenues, puis un champ de code (accepte oklch, rgb ou
+// #hexa collés ; affiché en oklch ou en RVB selon la bascule OKLCH | RVB) et la pipette (prendre une
+// couleur n'importe où sur l'écran : Chrome/Edge seulement, bouton absent ailleurs). Se comporte comme l'input natif : propriété .value (#rrggbb, ou #rrggbbaa si transparente ;
 // modifiable sans déclencher d'événement), 'input' pendant le réglage, 'change' au relâchement ou
-// à la validation du code hexa.
+// à la validation du code.
 function buildColorPicker(initial = '#e85b47') {
   const el = document.createElement('div');
   el.className = 'color-picker-field';
+  const row = (k, label, min, max, step) => `<div class="color-picker-row"><span class="color-picker-label">${label}</span>`
+    + `<div class="color-picker-track color-picker-track--${k}"><div class="color-picker-out"></div>`
+    + `<input type="range" class="color-picker-range" data-k="${k}" min="${min}" max="${max}" step="${step}" /></div>`
+    + `<span class="color-picker-num" data-k="${k}"></span></div>`;
   el.innerHTML = '<button type="button" class="color-picker-toggle" title="Couleur personnalisée"><span>Autre</span><span class="color-picker-dot"></span></button>'
     + '<div class="color-picker hidden">'
-    + '<div class="color-picker-sv"><div class="color-picker-sv-cursor"></div></div>'
-    + '<input type="range" class="color-picker-hue" min="0" max="359" step="1" />'
-    + '<input type="text" class="field modal-text-input color-picker-hex" maxlength="7" spellcheck="false" />'
-    + '</div>';
-  const panel    = el.querySelector('.color-picker');
-  const dot      = el.querySelector('.color-picker-dot');
-  const sv       = el.querySelector('.color-picker-sv');
-  const cursor   = el.querySelector('.color-picker-sv-cursor');
-  const hueInput = el.querySelector('.color-picker-hue');
-  const hexInput = el.querySelector('.color-picker-hex');
-  let h = 0, s = 0, v = 0, hex = '#000000';
+    + '<div class="color-picker-main"><div class="color-picker-preview"></div><div class="color-picker-rows">'
+    + row('h', 'Teinte', 0, 360, 1) + row('c', 'Intensité', 0, _CP_CMAX, 0.001)
+    + row('l', 'Clarté', 0, 100, 0.1) + row('a', 'Opacité', 0, 100, 1)
+    + '</div></div>'
+    + '<div class="color-picker-code-row">'
+    + '<input type="text" class="field modal-text-input color-picker-code" spellcheck="false" />'
+    + '<div class="color-picker-modes"><button type="button" class="color-picker-mode active" data-mode="oklch">OKLCH</button><button type="button" class="color-picker-mode" data-mode="rgb">RVB</button></div>'
+    + (window.EyeDropper ? '<button type="button" class="btn btn--sm btn--square color-picker-eyedropper" title="Pipette"><i data-lucide="pipette"></i></button>' : '')
+    + '</div></div>';
+  if (window.lucide) lucide.createIcons({ root: el });
+  const panel     = el.querySelector('.color-picker');
+  const dot       = el.querySelector('.color-picker-dot');
+  const codeInput = el.querySelector('.color-picker-code');
+  let mode = 'oklch';   // affichage du champ de code : 'oklch' ou 'rgb'
+  const codeText = () => mode === 'rgb' ? _cpRgbText(hex) : _cpCode(o);
+  const ranges = {}, nums = {};
+  el.querySelectorAll('.color-picker-range').forEach(r => { ranges[r.dataset.k] = r; });
+  el.querySelectorAll('.color-picker-num').forEach(s => { nums[s.dataset.k] = s; });
+  let o = { l: 0, c: 0, h: 0, a: 1 }, hex = '#000000';
 
-  const toHex = () => {
-    const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
-    return '#' + [f(5), f(3), f(1)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
-  };
-  // Lit un code hexa (#rrggbb) dans h/s/v ; garde la teinte courante pour un gris (teinte indéfinie).
-  const fromHex = str => {
-    const m = /^#?([0-9a-f]{6})$/i.exec(String(str).trim());
-    if (!m) return false;
-    const n = parseInt(m[1], 16);
-    const r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
-    const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
-    v = max;
-    s = max ? d / max : 0;
-    if (d) h = 60 * (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4);
-    hex = '#' + m[1].toLowerCase();
+  // Lit un code (hexa ou oklch) ; garde la teinte courante pour un gris (teinte indéfinie).
+  const apply = str => {
+    const p = _cpParse(str);
+    if (!p) return false;
+    o = { l: Math.min(1, Math.max(0, p.l)), c: Math.min(_CP_CMAX, Math.max(0, p.c)), h: p.h === null ? o.h : p.h, a: Math.min(1, Math.max(0, p.a)) };
+    hex = p.hex || _cpHex(o.l, o.c, o.h, o.a);
     return true;
   };
   const render = () => {
-    sv.style.background = `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), hsl(${h}, 100%, 50%)`;
-    cursor.style.left = (s * 100) + '%';
-    cursor.style.top  = ((1 - v) * 100) + '%';
-    cursor.style.background = hex;
+    const t = _cpTracks(o);
+    ['h', 'c', 'l', 'a'].forEach(k => ranges[k].parentElement.style.setProperty('--cp-track', t[k]));
+    ranges.c.parentElement.style.setProperty('--cp-out', t.cOut);
+    ranges.l.parentElement.style.setProperty('--cp-out', t.lOut);
+    ranges.h.value = o.h; ranges.c.value = o.c; ranges.l.value = o.l * 100; ranges.a.value = o.a * 100;
+    nums.h.textContent = _cpNum(o.h, 0);
+    nums.c.textContent = _cpNum(o.c, 3);
+    nums.l.textContent = _cpNum(o.l * 100, 1) + ' %';
+    nums.a.textContent = _cpNum(o.a * 100, 0) + ' %';
     dot.style.background = hex;
-    hueInput.value = Math.round(h);
-    if (document.activeElement !== hexInput) hexInput.value = hex;
+    el.querySelector('.color-picker-preview').style.setProperty('--cp-color', hex);
+    if (document.activeElement !== codeInput) codeInput.value = codeText();
   };
   const emit = type => el.dispatchEvent(new Event(type));
 
   el.querySelector('.color-picker-toggle').addEventListener('click', () => panel.classList.toggle('hidden'));
 
-  const pickSv = e => {
-    const r = sv.getBoundingClientRect();
-    s = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
-    v = 1 - Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
-    hex = toHex(); render(); emit('input');
-  };
-  sv.addEventListener('pointerdown', e => { e.preventDefault(); sv.setPointerCapture(e.pointerId); pickSv(e); });
-  sv.addEventListener('pointermove', e => { if (sv.hasPointerCapture(e.pointerId)) pickSv(e); });
-  sv.addEventListener('pointerup', e => { if (sv.hasPointerCapture(e.pointerId)) emit('change'); });
-
   // stopPropagation : les événements natifs des champs internes ne doivent pas remonter jusqu'aux
   // écouteurs posés sur le sélecteur (qui reçoivent déjà ceux émis par emit()).
-  hueInput.addEventListener('input', e => { e.stopPropagation(); h = +hueInput.value; hex = toHex(); render(); emit('input'); });
-  hueInput.addEventListener('change', e => { e.stopPropagation(); emit('change'); });
-  hexInput.addEventListener('input', e => { e.stopPropagation(); if (fromHex(hexInput.value)) { render(); emit('input'); } });
-  hexInput.addEventListener('change', e => { e.stopPropagation(); hexInput.value = hex; emit('change'); });
-  hexInput.addEventListener('keydown', e => {
+  Object.values(ranges).forEach(r => {
+    r.addEventListener('input', e => {
+      e.stopPropagation();
+      const v = +r.value, k = r.dataset.k;
+      if (k === 'l') o.l = v / 100; else if (k === 'a') o.a = v / 100; else o[k] = v;
+      hex = _cpHex(o.l, o.c, o.h, o.a); render(); emit('input');
+    });
+    r.addEventListener('change', e => { e.stopPropagation(); emit('change'); });
+  });
+  codeInput.addEventListener('input', e => { e.stopPropagation(); if (apply(codeInput.value)) { render(); emit('input'); } });
+  codeInput.addEventListener('change', e => { e.stopPropagation(); codeInput.value = codeText(); emit('change'); });
+  codeInput.addEventListener('keydown', e => {
     e.stopPropagation();
-    if (e.key === 'Enter') { e.preventDefault(); hexInput.blur(); }
+    if (e.key === 'Enter') { e.preventDefault(); codeInput.blur(); }
+  });
+  el.querySelectorAll('.color-picker-mode').forEach(b => b.addEventListener('click', () => {
+    mode = b.dataset.mode;
+    el.querySelectorAll('.color-picker-mode').forEach(x => x.classList.toggle('active', x === b));
+    codeInput.value = codeText();
+  }));
+  const eyedropper = el.querySelector('.color-picker-eyedropper');
+  if (eyedropper) eyedropper.addEventListener('click', () => {
+    new window.EyeDropper().open()
+      .then(res => { if (apply(res.sRGBHex)) { render(); emit('input'); emit('change'); } })
+      .catch(() => {});   // Échap ou clic annulé : rien à faire
   });
 
   Object.defineProperty(el, 'value', {
     get: () => hex,
-    set: val => { if (fromHex(val)) render(); },
+    set: val => { if (apply(val)) render(); },
   });
   el.close = () => panel.classList.add('hidden');
   el.value = initial;
@@ -11981,7 +12073,7 @@ function _tlOpenPresetColorPopover(dotEl, tier) {
   document.body.appendChild(popover);
   const dotRect = dotEl.getBoundingClientRect();
   popover.style.position = 'fixed';
-  popover.style.left = dotRect.left + 'px';
+  popover.style.left = Math.max(8, Math.min(dotRect.left, window.innerWidth - popover.offsetWidth - 8)) + 'px';
   // Sous la pastille, ou au-dessus si le sélecteur déplié dépasse du bas de l'écran.
   const placePopover = () => {
     const below = dotRect.bottom + 6;

@@ -93,31 +93,38 @@
   --radius-full: 999px;  /* pilules */
 
   /* ══════════ PALETTE : les seules vraies couleurs de l'appli ══════════
-     Tout le reste du fichier pointe vers elles, directement ou par les « rôles » plus bas. */
+     Tout le reste du fichier pointe vers elles, directement ou par les « rôles » plus bas.
+
+     Écriture : oklch(CLARTÉ INTENSITÉ TEINTE)
+       - clarté    : 0% = noir … 100% = blanc
+       - intensité : 0 = gris pur ; ~0.03-0.05 = gris à peine teinté ; 0.15 et plus = couleur vive
+       - teinte    : angle sur le cercle des couleurs : 30 rouge, 60 orange, 150 vert,
+                     230 bleu ciel, 260 bleu, 290 violet
+     Pour changer seulement l'intensité d'une couleur, on ne touche qu'au nombre du milieu. */
 
   /* Fonds, du plus sombre au plus clair (bleutés, imposés à tous) */
-  --bg:           #0a0e16;   /* fond de la page */
-  --surface:      #121a28;   /* cadres, panneaux, modals */
-  --surface-2:    #1a2436;   /* éléments posés dans un cadre (boutons neutres, cases, lignes) */
-  --surface-3:    #212d42;   /* élément survolé ou actif */
-  --border:       #2a3850;   /* contours fins */
+  --bg:           oklch(16.4% 0.018 264);   /* fond de la page */
+  --surface:      oklch(21.7% 0.03 261);    /* cadres, panneaux, modals */
+  --surface-2:    oklch(26% 0.037 262);     /* éléments posés dans un cadre (boutons neutres, cases, lignes) */
+  --surface-3:    oklch(29.6% 0.042 261);   /* élément survolé ou actif */
+  --border:       oklch(34% 0.046 261);     /* contours fins */
 
   /* Textes */
-  --text:          #e8e8f0;   /* texte normal */
-  --text-muted:    #7a7a90;   /* texte secondaire, indications, textes vides, textes grisés des champs */
-  --white:         #fff;      /* texte des boutons, contours de mise en évidence */
-  --text-on-light: #111;      /* texte sur fond clair (couleurs des tiers) */
+  --text:          oklch(93.3% 0.011 286);  /* texte normal */
+  --text-muted:    oklch(58.7% 0.033 285);  /* texte secondaire, indications, textes vides, textes grisés des champs */
+  --white:         oklch(100% 0 0);         /* texte des boutons, contours de mise en évidence */
+  --text-on-light: oklch(17.8% 0 0);        /* texte sur fond clair (couleurs des tiers) */
 
   /* Couleurs vives. Il y a aujourd'hui TROIS bleus (ceux du look actuel) : quand le bleu principal
      sera choisi, --blue-deep et --sky pourront être calculés à partir de --blue. */
-  --blue:         #60a5fa;   /* bleu principal : coché, choisi, champ actif, élément sélectionné, étoile */
-  --blue-deep:    #1d4ed8;   /* bleu foncé : « + Dossier », icônes dossier, pastille New */
-  --sky:          #38bdf8;   /* bleu vif : soirée en cours, Création, Générer */
-  --green:        #15803d;   /* boutons « + … » */
-  --red:          #e85b47;   /* supprimer, erreurs */
-  --orange:       #f97316;   /* case cochée (Bingo) */
-  --mint:         #50dc8c;   /* ligne de bingo */
-  --logo-orange:  #f08a24;   /* "Michels" du logo (orange des cases de icons/icon.svg) */
+  --blue:         oklch(71.4% 0.143 254.6);    /* bleu principal : coché, choisi, champ actif, élément sélectionné, étoile */
+  --blue-deep:    oklch(48.8% 0.217 264.4);    /* bleu foncé : « + Dossier », icônes dossier, pastille New */
+  --sky:          oklch(75.4% 0.139 232.7);    /* bleu vif : soirée en cours, Création, Générer */
+  --green:        oklch(52.7% 0.137 150);      /* boutons « + … » */
+  --red:          oklch(65.1% 0.179 30.6);     /* supprimer, erreurs */
+  --orange:       oklch(70.49% 0.1867 47.6);   /* case cochée (Bingo) */
+  --mint:         oklch(79.9% 0.166 154.6);    /* ligne de bingo */
+  --logo-orange:  oklch(72.9% 0.162 58.8);     /* "Michels" du logo (orange des cases de icons/icon.svg) */
   --logo-text:    var(--white); /* "Les" du logo et nom de la page en dessous */
 
   /* Noir et blanc transparents */
@@ -144,13 +151,13 @@
   --live-glow-hover:   color-mix(in srgb, var(--sky) 70%, transparent);
 
   --danger-soft:   color-mix(in srgb, var(--red) 12%, transparent);
-  --danger-border: #a82015;                                       /* à part : rouge plus sombre (confirmation de suppression) */
+  --danger-border: oklch(47.5% 0.173 29.7);                                    /* à part : rouge plus sombre (confirmation de suppression) */
 
   --checked-veil:  color-mix(in srgb, var(--orange) 38%, transparent);
-  --checked-text:  #fdba74;                                       /* à part : orange clair */
+  --checked-text:  oklch(83.7% 0.117 66.3);                                    /* à part : orange clair */
 
   --bingo-glow:    color-mix(in srgb, var(--mint) 35%, transparent);
-  --bingo-line:    rgba(34, 197, 94, 0.40);                       /* à part : voile vert un peu plus soutenu */
+  --bingo-line:    oklch(72.3% 0.192 149.6 / 0.4);                    /* à part : voile vert un peu plus soutenu */
 
   /* ══════════ RÔLES : à quoi sert chaque couleur ══════════ */
   /* Boutons (cf composant .btn) */
@@ -196,7 +203,8 @@
   --drop-bg:       var(--choice-soft);  /* zone où l'élément glissé va tomber : fond */
   --drop-line:     var(--choice);       /* … et ses pointillés */
 
-  /* Seule couleur écrite en dur plus bas (voulue) : l'arc-en-ciel du sélecteur de couleur. */
+  /* Aucune couleur écrite en dur plus bas : les lignes des curseurs du sélecteur de couleur
+     (buildColorPicker) sont calculées en JS. */
 
   --transition:   0.18s ease;
 }
@@ -2110,9 +2118,9 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  /* Largeur calée pour que les 27 pastilles (voir TL_PRESET_COLORS) tiennent en 3 rangées de 9,
-     même agencement que le sélecteur du modal Nouveau/Modifier tier (.tl-modal-tier-box). */
-  width: 306px;
+  /* Largeur du sélecteur de couleur (aperçu + curseurs), même place que dans le modal Nouveau/Modifier
+     tier (.tl-modal-tier-box) ; les 27 pastilles restent en 3 rangées de 9 (cf .tl-color-swatches). */
+  width: 416px;
   padding: var(--space-5);
   background: var(--surface-2);
   border: 1px solid var(--border);
@@ -2123,6 +2131,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
+  max-width: calc(9 * 26px + 8 * var(--space-3));   /* 3 rangées de 9 pastilles */
 }
 .tl-preset-color-popover .color-picker-field {
   border-top: 1px solid var(--border);
@@ -3419,9 +3428,9 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 }
 
 /* Assez large pour 9 pastilles par rangée (27 couleurs = 3 rangées, TL_PRESET_COLORS). */
-.tl-modal-tier-box {
-  min-width: 336px;
-  max-width: 336px;
+.tl-modal-tier-box {   /* largeur du sélecteur de couleur (aperçu + curseurs) */
+  min-width: 440px;
+  max-width: 440px;
 }
 
 /* ── Color picker ── */
@@ -3443,6 +3452,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   display: flex;
   gap: var(--space-3);
   flex-wrap: wrap;
+  max-width: calc(9 * 26px + 8 * var(--space-3));   /* 3 rangées de 9 pastilles */
 }
 .tl-swatch {
   width: 26px;
@@ -3486,53 +3496,125 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   flex-direction: column;
   gap: var(--space-4);
 }
-.color-picker-sv {
-  position: relative;
-  height: 120px;
+/* Carré d'aperçu de la couleur obtenue (damier visible si transparente), à gauche des 4 curseurs. */
+.color-picker-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+.color-picker-preview {
+  flex-shrink: 0;
+  width: 92px;
+  height: 92px;
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  cursor: crosshair;
-  touch-action: none;
-  user-select: none;
+  background: linear-gradient(var(--cp-color), var(--cp-color)),
+              repeating-conic-gradient(var(--text-muted) 0 25%, var(--text) 0 50%) 0 0 / 12px 12px;
 }
-.color-picker-sv-cursor {
-  position: absolute;
-  width: 14px;
+.color-picker-rows {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+/* Une ligne par réglage (Teinte, Intensité, Clarté, Opacité) : nom, curseur, valeur. */
+.color-picker-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: var(--space-4);
+}
+.color-picker-label,
+.color-picker-num {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+.color-picker-num { text-align: right; font-variant-numeric: tabular-nums; }
+/* La ligne du curseur montre les couleurs obtenues en le déplaçant (dégradé calculé en JS : --cp-track). */
+.color-picker-track {
+  position: relative;
   height: 14px;
-  border: 2px solid var(--white);
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--overlay);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
+  border-radius: var(--radius-sm);
+  background: var(--cp-track);
 }
-.color-picker-hue {
+.color-picker-track--a {   /* opacité : damier visible derrière la couleur transparente */
+  background: var(--cp-track), repeating-conic-gradient(var(--text-muted) 0 25%, var(--text) 0 50%) 0 0 / 10px 10px;
+}
+/* Hachures = couleurs que les écrans courants ne savent pas afficher (zones calculées en JS : --cp-out). */
+.color-picker-out {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: repeating-linear-gradient(45deg, var(--overlay) 0 2px, transparent 2px 5px);
+  -webkit-mask-image: var(--cp-out, linear-gradient(transparent, transparent));
+  mask-image: var(--cp-out, linear-gradient(transparent, transparent));
+}
+/* Curseur transparent posé sur la ligne, débordant d'un demi-rond de chaque côté : le centre du rond
+   tombe pile sur la couleur qu'il désigne. Rond creux pour laisser voir la couleur dessous. */
+.color-picker-range {
   -webkit-appearance: none;
   appearance: none;
-  width: 100%;
-  height: 12px;
+  position: absolute;
+  top: 0;
+  left: -8px;
+  width: calc(100% + 16px);
+  height: 100%;
   margin: 0;
-  border-radius: var(--radius-sm);
-  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  background: none;
   cursor: pointer;
 }
-.color-picker-hue::-webkit-slider-thumb {
+.color-picker-range::-moz-range-track { background: none; }
+.color-picker-range::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--white);
   border-radius: 50%;
-  background: var(--white);
-  box-shadow: 0 0 0 1px var(--overlay);
+  background: transparent;
+  box-shadow: 0 0 0 1px var(--overlay), inset 0 0 0 1px var(--overlay);
 }
-.color-picker-hue::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
+.color-picker-range::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--white);
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 0 0 1px var(--overlay), inset 0 0 0 1px var(--overlay);
+}
+/* Rangée du bas : champ de code, bascule OKLCH | RVB, pipette. */
+.color-picker-code-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.color-picker-modes {
+  display: flex;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.color-picker-mode {
+  height: var(--btn-h-sm);
+  padding: 0 var(--space-3);
+  background: none;
   border: none;
-  border-radius: 50%;
-  background: var(--white);
-  box-shadow: 0 0 0 1px var(--overlay);
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+  cursor: pointer;
 }
-.color-picker-hex {
-  font-size: var(--fs-sm);
-  padding: var(--space-3) var(--space-5);
+.color-picker-mode:hover { color: var(--text); }
+.color-picker-mode.active { background: var(--surface-3); color: var(--text); }
+.color-picker-eyedropper { flex-shrink: 0; }
+.color-picker-code {
+  flex: 1;
+  min-width: 0;
+  height: var(--btn-h-sm);
+  font-size: var(--fs-xs);
+  padding: 0 var(--space-3);
 }
 
 /* Modal générique (uiAlert/uiConfirm/uiPrompt) : peut s'ouvrir par-dessus une autre modale ou un popover */
