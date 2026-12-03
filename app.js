@@ -285,9 +285,7 @@ function setupAuth() {
       currentPseudo = user.displayName || user.email;
       modalAuth.classList.add('hidden');
       loadUserPrefs();
-      _asOnAuth(user); // réglages d'affichage (admin seulement, cf fin du fichier)
     } else {
-      _asOnAuth(null);
       currentUser   = null;
       currentPseudo = null;
       _prefsReady            = false;
@@ -6416,7 +6414,6 @@ function _commitFavTitleInput() {
 
 function openPrefsModal() {
   _refreshPrefsModal();
-  document.getElementById('prefs-section-appstyle').classList.toggle('hidden', !isAdmin());
   modalPrefs.classList.remove('hidden');
 }
 
@@ -14372,35 +14369,3 @@ function _homeRenderHero() {
 
 document.getElementById('home-btn-current-event')?.addEventListener('click', _goToCurrentEvent);
 
-
-// ──────────────────────────────────────────────
-// Réglages d'affichage — fonctionnalité admin (Profil > Préférences > Réglages d'affichage)
-// ──────────────────────────────────────────────
-// Réglages temporaires (session en cours, admin seul) : au chargement de la page, CSS d'origine pour tout le monde,
-// admin compris, et rien n'est chargé ni calculé. Le panneau (appstyle.js + appstyle.css) n'est chargé qu'à son
-// ouverture. Incrémenter ?v= ci-dessous à chaque modification de appstyle.js.
-const AS_PANEL_SCRIPT = 'appstyle.js?v=11';
-const _asLoads = {};
-function _asLoad(src) {
-  if (!_asLoads[src]) {
-    _asLoads[src] = new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = src;
-      s.onload = resolve;
-      s.onerror = () => { delete _asLoads[src]; reject(new Error(src + ' introuvable')); };
-      document.head.appendChild(s);
-    });
-  }
-  return _asLoads[src];
-}
-const _asLoadPanel = () => _asLoad(AS_PANEL_SCRIPT);
-// Déconnexion (ou compte non admin) : fermer le panneau et revenir à l'apparence d'origine, s'il a servi.
-function _asOnAuth(user) {
-  if (user && isAdmin()) return;
-  if (typeof _asClosePanel === 'function') _asClosePanel();
-  if (typeof _asResetLocal === 'function') _asResetLocal();
-}
-document.getElementById('btn-open-appstyle').addEventListener('click', () => {
-  closePrefsModal();
-  _asLoadPanel().then(() => openAppStylePanel()).catch(e => console.warn(e));
-});
