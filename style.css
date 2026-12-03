@@ -42,7 +42,8 @@
   --white:         #fff;      /* texte sur fond coloré, contours de mise en évidence */
   --text-on-light: #111;      /* texte sur fond clair (jaune, couleurs des tiers) */
 
-  /* ── Accent jaune : survols, sélection, curseurs ── */
+  /* ── Ancien accent jaune : plus utilisé à l'écran depuis la restructuration (étapes 2 à 6, 2026-12-03) ;
+     encore cité par 2 règles toujours écrasées (.grid-tab, .bingo-cell.checked::after), à nettoyer. ── */
   --accent:       #e8c547;
   --accent-dim:   #a88c28;
   --accent-glow:  rgba(232, 197, 71, 0.15);
@@ -87,10 +88,17 @@
   --bingo-green:   #50dc8c;                    /* ligne de bingo : contour, texte */
   --bingo-line:    rgba(34, 197, 94, 0.40);    /* ligne de bingo : voile */
   --bingo-glow:    rgba(80, 220, 140, 0.35);   /* ligne de bingo : halo */
-  --star:          #f5c518;                    /* étoile « favori » */
+  --star:          var(--choice);              /* étoile « favori » : bleu clair comme tout ce qui est choisi (2026-12-03, avant jaune) */
   --logo-orange:   #f08a24;                    /* "Michels" du logo (orange des cases de icons/icon.svg) */
-  --grid-title:    var(--text);                /* titre au-dessus de chaque grille */
+  --grid-title:    var(--text);                /* titre au-dessus de chaque grille (et de chaque liste en Comparaison) */
   --new-dot:       var(--plus-blue);           /* pastille des cases nouvelles (« New ») */
+
+  /* ── Tier List (cf « MODÈLES DE LA TIER LIST » en fin de fichier) ── */
+  --selected:      var(--choice);              /* élément sélectionné (cadre) */
+  --selected-soft: var(--choice-soft);         /* élément en surbrillance (Comparaison) : fond */
+  --drop-bg:       var(--choice-soft);         /* zone où l'élément glissé va tomber : fond */
+  --drop-line:     var(--choice);              /* … et ses pointillés */
+  --hover-veil:    rgba(255, 255, 255, 0.15);  /* survol d'une icône posée sur une couleur (roue d'un tier) */
 
   /* ── Boutons : couleurs du modèle NEUTRE (cf « MODÈLES DE BOUTONS » en fin de fichier) ── */
   --btn-bg:               var(--surface-2);   /* tous les boutons, sauf « + … » et bleu vif */
@@ -994,7 +1002,6 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
   margin: -4px -4px 4px;
   padding: 6px 4px 4px;
   font-size: clamp(0.9rem, 2vw, 1.5rem);
-  color: var(--accent);
   text-align: center;
   position: sticky;
   top: -4px;
@@ -1020,18 +1027,13 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
   gap: 4px;
   padding: 4px;
 }
-.tl-compare-tier-row .tl-tier-images.drag-over { background: var(--accent-glow); }
 
 /* Menu "Listes" (mode comparaison) : un .ctx-menu classique, positionné en fixed via JS
    (positionCtxMenu) — jamais en absolute dans la toolbar, qui a overflow-x:auto et le couperait. */
 #tl-compare-lists-menu { padding-top: 6px; }
 
-/* Surbrillance clic gauche en mode comparaison : bordure + léger fond, distincte de .selected */
-.tl-img-card.tl-compare-highlight {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1.5px var(--accent);
-  background: var(--accent-glow);
-}
+/* Surbrillance clic gauche en mode comparaison : bordure + léger fond, distincte de .selected
+   (couleurs : cf « MODÈLES DE LA TIER LIST » en fin de fichier). */
 
 /* ── Panneaux ── */
 .panel {
@@ -2113,9 +2115,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   border: 1px solid var(--border);
   padding: 0;
 }
-.tl-preset-dot-btn:hover {
-  border-color: var(--accent-dim);
-}
 
 .tl-preset-color-popover {
   /* position:fixed + top/left calculés en JS (voir _tlOpenPresetColorPopover) — nécessaire pour
@@ -2708,7 +2707,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--accent);
   cursor: pointer;
 }
 
@@ -2935,8 +2933,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
 .tl-slideshow-item--highlight { outline: 3px solid var(--white); outline-offset: -3px; }
 .tl-slideshow-item { cursor: pointer; }
 /* Élément affiché sélectionné (clic gauche, Suppr le supprime) : couleur de sélection des cartes,
-   prioritaire sur le cadre blanc/vert tant qu'il est sélectionné. */
-.tl-slideshow-stage .tl-slideshow-item.tl-slideshow-item--selected { outline: 3px solid var(--accent); outline-offset: -3px; }
+   prioritaire sur le cadre blanc/vert tant qu'il est sélectionné (cf « MODÈLES DE LA TIER LIST »). */
 .tl-slideshow-empty { color: var(--text-muted); }
 /* "Non placés uniquement", plus rien à placer : cadre vide à la place de l'élément, où déposer un
    élément d'un tier (cf drop sur #tl-slideshow-stage). */
@@ -2954,10 +2951,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex !important; }
   font-style: italic;
   font-size: var(--fs-md);
   transition: background 0.15s;
-}
-.tl-slideshow-dropzone.drag-over {
-  background: var(--accent-glow);
-  border-color: var(--accent);
 }
 /* Renommage du nom de l'élément affiché (clic sur le nom, cf _tlSlideshowRenameName) */
 .tl-slideshow-name-input {
@@ -3025,7 +3018,6 @@ body:not(.tl-slideshow-mode) #tl-ss-unplaced-only-toggle { display: none !import
   transition: var(--transition);
 }
 .tl-slideshow-arrow [data-lucide] { flex-shrink: 0; width: 80px; height: 80px; stroke-width: 3.5; margin-right: 0; }
-.tl-slideshow-arrow:hover:not(:disabled) { color: var(--accent); }
 .tl-slideshow-arrow:disabled { opacity: 0.2; cursor: default; }
 /* Nom (blanc, gras, gros), sous l'élément : largeur de la zone entre les flèches, au-delà coupé par "…" */
 .tl-slideshow-nav {
@@ -3121,7 +3113,7 @@ body:not(.compare-tierlist-mode) #tl-tier-search.tl-on-template { display: none;
   display: flex;
 }
 .tl-tier-wrap:hover .tl-tier-settings-btn { opacity: 1; }
-.tl-tier-settings-btn:hover { opacity: 1; color: var(--accent); background: var(--accent-glow); }
+.tl-tier-settings-btn:hover { opacity: 1; }
 .tl-tier-settings-btn [data-lucide] { width: 22px; height: 22px; margin-right: 0; }
 
 .tl-tier-row {
@@ -3208,11 +3200,7 @@ body.tl-single-row .tl-tier-images {
 .tl-compare-tier-row .tl-tier-images { padding-right: 40px; }
 body.tl-single-row .tl-compare-tier-row .tl-tier-images { padding-right: 4px; }
 body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
-.tl-tier-images.drag-over {
-  background: var(--accent-glow) !important;
-  outline: 2px dashed var(--accent);
-  outline-offset: -2px;
-}
+.tl-tier-images.drag-over { outline-offset: -2px; }
 .tl-tier-images-empty {
   color: var(--text-faint);
   font-style: italic;
@@ -3236,9 +3224,7 @@ body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
   flex-shrink: 0;
   user-select: none;
 }
-.tl-img-card:hover { border-color: var(--accent-dim); }
 .tl-img-card.dragging { opacity: 0.4; cursor: grabbing; transform: scale(0.95); }
-.tl-img-card.selected { border-color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent); }
 /* Élément encadré pour tout le groupe (double-clic dans les non-placés) : même cadre blanc que la
    dernière case cochée du Bingo (.bingo-cell.last-checked). */
 .tl-img-card.tl-img-card--highlight { outline: 3px solid var(--white); outline-offset: -3px; }
@@ -3275,10 +3261,6 @@ body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
   width: 14px;
   height: 14px;
   margin-right: 0;
-}
-.tl-img-zoom-btn:hover {
-  background: var(--accent);
-  color: var(--text-on-light);
 }
 
 #tl-modal-img-zoom {
@@ -3512,10 +3494,6 @@ body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
   transition: var(--transition);
 }
 .tl-split-grip [data-lucide] { width: 14px; height: 14px; margin-right: 0; }
-.tl-split-handle:hover::before,
-body.tl-split-dragging .tl-split-handle::before { background: var(--accent); }
-.tl-split-handle:hover .tl-split-grip,
-body.tl-split-dragging .tl-split-grip { color: var(--accent); border-color: var(--accent); }
 .tl-editor-body--template .tl-split-handle { display: none; }
 body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 
@@ -3575,12 +3553,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   padding: 8px;
   transition: background 0.15s;
 }
-.tl-unplaced-zone.drag-over {
-  background: var(--accent-glow);
-  border-color: var(--accent);
-  outline: 2px dashed var(--accent);
-  outline-offset: -2px;
-}
+.tl-unplaced-zone.drag-over { outline-offset: -2px; }
 .tl-unplaced-hint {
   color: var(--text-faint);
   font-style: italic;
@@ -3740,15 +3713,13 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   padding: 0 4px;
   user-select: none;
 }
-.tl-folder-drag-handle:hover { opacity: 1 !important; color: var(--accent); }
+.tl-folder-drag-handle:hover { opacity: 1 !important; }
 .tl-folder-drag-handle:active { cursor: grabbing; }
 .tl-folder-drag-handle [data-lucide] { width: 14px; height: 14px; margin-right: 0; vertical-align: middle; }
 
 /* ── Aperçu temps réel du dépôt (placeholder qui pousse les cartes voisines) ── */
 .tl-drop-placeholder {
   border-radius: var(--radius-sm);
-  border: 2px dashed var(--accent);
-  background: var(--accent-glow);
   flex-shrink: 0;
   animation: tl-drop-placeholder-pulse 0.9s ease-in-out infinite;
 }
@@ -4366,6 +4337,63 @@ input[type="radio"] { accent-color: var(--choice); }
 
 /* ── Pastille des cases nouvelles : petit rond bleu vif, sans texte ── */
 .bingo-cell-new-badge { background: var(--new-dot); }
+
+/* ═══════════════════ MODÈLES DE LA TIER LIST (étape 6, 2026-12-03) ═══════════════════
+   Choix de l'utilisateur : plus aucun jaune. Sélectionné et zone de dépôt = bleu clair, survols neutres
+   (plus clair), curseurs bleu clair. Le cadre blanc (élément « à placer ») et le cadre vert (placé
+   par toutes les listes) restent dans leurs règles. */
+
+/* ── Nom de chaque liste en haut de sa colonne (Comparaison) : blanc, comme le titre des grilles ── */
+.tl-compare-column-title { color: var(--grid-title); }
+
+/* ── Survols : neutres, plus clairs ── */
+.tl-img-card:hover { border-color: var(--btn-border-hover); }
+.tl-tier-settings-btn:hover { color: var(--white); background: var(--hover-veil); }
+.tl-img-zoom-btn:hover { background: var(--btn-bg-hover); color: var(--white); }
+/* Grosses flèches du Diaporama (déjà blanches) : un peu estompées au repos, nettes au survol. */
+.tl-slideshow-arrow:not(:disabled) { opacity: 0.8; }
+.tl-slideshow-arrow:hover:not(:disabled) { opacity: 1; }
+/* Barre de répartition Tiers / Non placés (et sa pastille à 6 points), au survol et pendant le glissement. */
+.tl-split-handle:hover::before,
+body.tl-split-dragging .tl-split-handle::before { background: var(--text-muted); }
+.tl-split-handle:hover .tl-split-grip,
+body.tl-split-dragging .tl-split-grip { color: var(--text); border-color: var(--text-muted); }
+/* Modal Preset tiers : poignée ⋮⋮ et pastille de couleur d'un tier. */
+.tl-folder-drag-handle:hover { color: var(--white); }
+.tl-preset-dot-btn:hover { border-color: var(--btn-border-hover); }
+
+/* ── Élément sélectionné : cadre bleu clair (clic, zoom, Diaporama) ; surbrillance en Comparaison
+   (et élément du Diaporama retrouvé dans les tiers) : cadre + léger fond bleu clair. ── */
+.tl-img-card.selected { border-color: var(--selected); box-shadow: 0 0 0 1.5px var(--selected); }
+.tl-img-card.tl-compare-highlight {
+  border-color: var(--selected);
+  box-shadow: 0 0 0 1.5px var(--selected);
+  background: var(--selected-soft);
+}
+.tl-slideshow-stage .tl-slideshow-item.tl-slideshow-item--selected { outline: 3px solid var(--selected); outline-offset: -3px; }
+
+/* ── Glisser-déposer : zone où l'élément va tomber + aperçu de sa place = fond bleuté + pointillés ── */
+.tl-tier-images.drag-over {
+  background: var(--drop-bg) !important;
+  outline: 2px dashed var(--drop-line);
+}
+.tl-unplaced-zone.drag-over {
+  background: var(--drop-bg);
+  border-color: var(--drop-line);
+  outline: 2px dashed var(--drop-line);
+}
+.tl-slideshow-dropzone.drag-over {
+  background: var(--drop-bg);
+  border-color: var(--drop-line);
+}
+.tl-drop-placeholder {
+  border: 2px dashed var(--drop-line);
+  background: var(--drop-bg);
+}
+
+/* ── Curseurs (Taille des images, Répartition…) : rond bleu clair. Règle seule : un sélecteur
+   ::-webkit-… mélangé à d'autres ferait ignorer toute la règle par les autres navigateurs. ── */
+.tl-slider::-webkit-slider-thumb { background: var(--choice); }
 
 /* Aucun texte en gras par défaut dans l'appli (demandé 2026-11-30), y compris <b>/<strong>/h1-h6 du
    navigateur. Seule exception : "Michels" du logo (.logo-michels, plus spécifique). */
