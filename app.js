@@ -3290,7 +3290,7 @@ function _fitBingoCellTexts(root = gridWrapper) {
   const jobs = [];
   root.querySelectorAll('.bingo-cell > .bingo-cell-text').forEach(textEl => {
     const cell = textEl.parentElement;
-    // Grilles secondaires : texte masqué par CSS (font-size:0 !important), rien à ajuster.
+    // Grilles secondaires : texte masqué par CSS (font-size:0), rien à ajuster.
     if (cell.closest('.grid-wrapper-secondary-col')) return;
     const cs = getComputedStyle(cell);
     const W = (cell.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * _CELL_FIT_MARGIN;
