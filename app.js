@@ -11684,7 +11684,7 @@ function tlPopulateFolderSelect(selectEl, selectedId, excludeId) {
     activeFolders.filter(f => (f.parentId || null) === (parentId || null) && !excluded.has(f.id)).forEach(f => {
       const opt = document.createElement('option');
       opt.value = f.id;
-      opt.textContent = ' '.repeat(depth * 3) + '📁 ' + f.name;
+      opt.textContent = ' '.repeat(depth * 3) + f.name;
       if (f.id === selectedId) opt.selected = true;
       selectEl.appendChild(opt);
       addOptions(f.id, depth + 1);
@@ -11872,11 +11872,11 @@ function _tlPopulateImportTiersSelect(selectEl, excludeId) {
       const folderTierlists = tlState.tierlists.filter(t => !t.archived && t.folderId === f.id && !_tlHasLiveTemplate(t) && t.id !== excludeId);
       if (folderTierlists.length > 0) {
         const group = document.createElement('optgroup');
-        group.label = ' '.repeat(depth * 3) + '📁 ' + f.name;
+        group.label = ' '.repeat(depth * 3) + f.name;
         folderTierlists.forEach(t => {
           const opt = document.createElement('option');
           opt.value = t.id;
-          opt.textContent = (t.isTemplate ? '📋 ' : '') + t.name;
+          opt.textContent = t.name;
           group.appendChild(opt);
         });
         selectEl.appendChild(group);
@@ -11889,7 +11889,7 @@ function _tlPopulateImportTiersSelect(selectEl, excludeId) {
   toplevel.forEach(t => {
     const opt = document.createElement('option');
     opt.value = t.id;
-    opt.textContent = (t.isTemplate ? '📋 ' : '') + t.name;
+    opt.textContent = t.name;
     selectEl.appendChild(opt);
   });
 }

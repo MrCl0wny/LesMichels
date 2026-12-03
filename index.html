@@ -10,15 +10,14 @@
   <link rel="icon" type="image/png" href="icons/icon-192.png?v=2" />
   <link rel="apple-touch-icon" href="icons/icon-192.png?v=2" />
   <meta name="theme-color" content="#0a0e16" />
-  <link rel="stylesheet" href="style.css?v=449" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Brygada+1918:ital,wght@0,400..700;1,400..700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=451" />
+  <link rel="preload" href="fonts/brygada-latin.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Firebase SDK (compat) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-  <!-- Lucide (icônes) -->
-  <script src="https://unpkg.com/lucide@1.60.0/dist/umd/lucide.min.js"></script>
+  <!-- Lucide (icônes) : copie locale des seules icônes utilisées -->
+  <script src="icons/lucide-icons.js?v=1"></script>
   <!-- JSZip (export "Exporter images" en .zip) -->
   <script src="https://unpkg.com/jszip@3.10.1/dist/jszip.min.js"></script>
 </head>
@@ -327,9 +326,9 @@
             <button class="btn tl-shrink-0" id="btn-grids-dropdown" title="Gérer les grilles : affichage, favorite, renommer, supprimer, ajouter"><i data-lucide="grid-3x3"></i> Grilles</button>
             <div class="lock-group">
               <div class="subgrid-size-control" id="global-size-control" title="Redimensionner toutes les grilles affichées">
-                <button class="btn btn--sm btn--square size-btn" id="btn-size-minus" title="Réduire les grilles">−</button>
+                <button class="btn btn--sm btn--square" id="btn-size-minus" title="Réduire les grilles"><i data-lucide="minus"></i></button>
                 <span id="grid-size-display" class="subgrid-size-display">4×4</span>
-                <button class="btn btn--sm btn--square size-btn" id="btn-size-plus" title="Agrandir les grilles">+</button>
+                <button class="btn btn--sm btn--square" id="btn-size-plus" title="Agrandir les grilles"><i data-lucide="plus"></i></button>
               </div>
               <button class="btn btn--live tl-shrink-0" id="btn-generate" title="Générer aléatoirement toutes les grilles affichées"><i data-lucide="dices"></i> Générer</button>
             </div>
@@ -360,7 +359,7 @@
             <div class="cases-toolbar">
             <div class="add-element-form">
               <input class="field" type="text" id="new-element-input" placeholder="Ajouter ou rechercher une case..." maxlength="80" />
-              <button id="btn-add-element" class="btn btn--plus btn--square btn-icon" title="Ajouter une case">+</button>
+              <button id="btn-add-element" class="btn btn--plus btn--square" title="Ajouter une case"><i data-lucide="plus"></i></button>
             </div>
             <!-- Activer / Archiver / Supprimer : agissent sur les cases cochées de l'onglet affiché
                  (_casesSel). -->
@@ -410,7 +409,7 @@
           <div class="folders-panel-tree panel-elements-body">
             <div class="add-element-form">
               <input class="field" type="text" id="new-suggestion-input" placeholder="Ajouter ou rechercher une idée..." maxlength="80" />
-              <button id="btn-add-suggestion" class="btn btn--plus btn--square btn-icon" title="Ajouter une idée">+</button>
+              <button id="btn-add-suggestion" class="btn btn--plus btn--square" title="Ajouter une idée"><i data-lucide="plus"></i></button>
             </div>
             <ul id="suggestions-list" class="elements-list"></ul>
           </div>
@@ -818,7 +817,7 @@
         </div>
         <div class="add-element-form">
           <input class="field" type="text" id="element-preset-edit-input" placeholder="Ajouter ou rechercher une case..." maxlength="80" />
-          <button id="btn-element-preset-edit-add" class="btn btn--plus btn--square btn-icon" title="Ajouter une case">+</button>
+          <button id="btn-element-preset-edit-add" class="btn btn--plus btn--square" title="Ajouter une case"><i data-lucide="plus"></i></button>
         </div>
         <ul id="element-preset-edit-list" class="elements-list"></ul>
       </div>
@@ -978,7 +977,7 @@
       <div class="modal-body">
         <p class="modal-msg">Remettre toutes les images dans « Non placées » ?</p>
         <div class="modal-actions">
-          <button class="btn" id="tl-btn-confirm-reset">⟳ Reset</button>
+          <button class="btn" id="tl-btn-confirm-reset"><i data-lucide="undo-dot"></i> Reset</button>
         </div>
       </div>
     </div>
@@ -1039,6 +1038,6 @@
     firebase.initializeApp(firebaseConfig);
     window._db = firebase.database();
   </script>
-  <script src="app.js?v=590"></script>
+  <script src="app.js?v=591"></script>
 </body>
 </html>
