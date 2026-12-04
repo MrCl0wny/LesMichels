@@ -11,8 +11,9 @@
    4. Règles propres à chaque page et fenêtre : chaque élément décrit à UN seul endroit (place,
       taille, couleurs et états), ses couleurs toujours par les variables de :root.
 
-   RÈGLE : aucune couleur, taille de texte ou arrondi écrit en dur hors de :root — toujours une
-   variable.
+   RÈGLE : aucune couleur, taille de texte, arrondi, couche (z-index) ou durée d'animation écrit
+   en dur hors de :root — toujours une variable. Pas d'adaptation téléphone : l'appli n'est pas
+   faite pour.
 ═══════════════════════════════════════════════ */
 
 /* ══════════ FICHIERS DE POLICE (dossier fonts/, copie locale de Google Fonts) ══════════
@@ -62,19 +63,30 @@
   --font-ui:    'Brygada 1918', Georgia, serif;   /* tout le reste : textes, boutons, champs, menus */
 
   /* ══════════ TAILLES ══════════ */
-  /* Texte (le texte de base fait 15px, cf body) */
+  /* Texte */
+  --fs-body: 15px;      /* texte de base de la page (les tailles en rem ci-dessous partent de 16px, pas de celle-ci) */
   --fs-2xs:  0.7rem;    /* toutes petites étiquettes (titres de cadres en majuscules, compteurs) */
   --fs-xs:   0.78rem;   /* petits boutons, tris, textes secondaires */
-  --fs-sm:   0.85rem;   /* boutons, lignes de listes et de menus */
-  --fs-md:   0.95rem;   /* champs de texte, textes de modals */
+  --fs-sm:   0.85rem;   /* lignes de listes et de menus, champs, textes « vide » */
+  --fs-md:   0.95rem;   /* textes de modals */
   --fs-lg:   1.1rem;    /* gros boutons du haut, noms des tiers */
   --fs-xl:   1.35rem;   /* très gros textes (logo, renommage) */
   --fs-2xl:  2rem;      /* nom de l'élément affiché en Diaporama */
+  --field-fs:      var(--fs-sm);   /* texte écrit dans un champ */
+  --caps-tracking: 0.06em;         /* espacement des lettres des petits titres en MAJUSCULES */
+  --checkbox-size: 15px;           /* cases à cocher (modal Grilles, options des listes) */
 
-  /* Hauteur des boutons (cf composant .btn) */
+  /* Hauteur des boutons (cf composant .btn) et des champs (cf composant .field) */
   --btn-h:     32px;    /* bouton normal */
   --btn-h-sm:  28px;    /* petit bouton (.btn--sm) */
   --btn-h-xs:  22px;    /* tout petit bouton (.btn--xs : listes d'un template, tri des menus Chemin) */
+  --field-h:    var(--btn-h);      /* champ normal : hauteur d'un bouton normal */
+  --field-h-sm: var(--btn-h-sm);   /* petit champ (.field--sm : code couleur, filtre Tag) */
+
+  /* Transparences et contours de mise en évidence */
+  --dim-opacity:      0.4;   /* bouton non cliquable, élément qu'on glisse, choix impossible */
+  --archived-opacity: 0.5;   /* ligne archivée (dossier, bingo, template, case) */
+  --highlight-w:      3px;   /* contour de mise en évidence : dernière case cochée, élément encadré */
 
   /* Espacements (marges, écarts entre éléments) : n'utiliser QUE ces crans */
   --space-1:  2px;    /* réglages fins (lignes de listes collées, petits champs de renommage) */
@@ -131,7 +143,6 @@
   --overlay:         rgba(0, 0, 0, 0.6);           /* fond assombri derrière les modals */
   --shade:           rgba(0, 0, 0, 0.72);          /* bandeau sombre posé sur une image (nom, zoom) */
   --shade-soft:      rgba(0, 0, 0, 0.35);          /* ombre légère (bas des boutons d'envoi du Diaporama) */
-  --veil-faint:      rgba(255, 255, 255, 0.025);   /* voile à peine visible (groupe Taille / Générer) */
   --hover-veil:      rgba(255, 255, 255, 0.15);    /* survol d'une icône posée sur une couleur (roue d'un tier) */
   --dot-ring:        rgba(255, 255, 255, 0.15);    /* fin contour d'une pastille de couleur (presets de tiers) */
   --dot-ring-strong: rgba(255, 255, 255, 0.25);    /* … plus marqué (pastille du tier en Diaporama) */
@@ -143,12 +154,10 @@
   --blue-mid:     color-mix(in oklab, var(--blue), var(--blue-deep) 41%);   /* contour d'un preset sélectionné */
   --blue-soft:    color-mix(in srgb, var(--blue) 18%, transparent);         /* fond d'un élément choisi */
 
-  --live-bg:           color-mix(in srgb, var(--sky) 45%, transparent);
-  --live-bg-hover:     color-mix(in srgb, var(--sky) 58%, transparent);
-  --live-border:       color-mix(in oklab, var(--sky), white 30%);
-  --live-border-hover: color-mix(in oklab, var(--sky), white 60%);
-  --live-glow:         color-mix(in srgb, var(--sky) 55%, transparent);     /* halo */
-  --live-glow-hover:   color-mix(in srgb, var(--sky) 70%, transparent);
+  --accent-bg:           color-mix(in srgb, var(--sky) 45%, transparent);
+  --accent-bg-hover:     color-mix(in srgb, var(--sky) 58%, transparent);
+  --accent-border:       color-mix(in oklab, var(--sky), white 30%);
+  --accent-border-hover: color-mix(in oklab, var(--sky), white 60%);
 
   --danger-soft:   color-mix(in srgb, var(--red) 12%, transparent);
   --danger-border: oklch(47.5% 0.173 29.7);                                    /* à part : rouge plus sombre (confirmation de suppression) */
@@ -161,32 +170,49 @@
 
   /* ══════════ RÔLES : à quoi sert chaque couleur ══════════ */
   /* Boutons (cf composant .btn) */
-  --btn-bg:               var(--surface-2);   /* bouton neutre : tous, sauf « + … » et bleu vif */
+  --btn-bg:               var(--surface-2);   /* bouton neutre : tous, sauf « + … », mis en valeur et danger */
   --btn-border:           var(--border);
   --btn-bg-hover:         var(--surface-3);   /* survol : simple éclaircissement */
   --btn-border-hover:     var(--text-muted);
   --btn-text:             var(--white);       /* texte des boutons .btn (chaque catégorie peut en changer via --b-text) */
-  --btn-disabled-opacity: 0.4;                /* bouton non cliquable */
   --plus-green:           var(--green);       /* « + … » */
   --plus-blue:            var(--blue-deep);   /* « + Dossier » (et icônes dossier) */
+  --btn-danger:           var(--danger);      /* bouton danger : Supprimer, Vider, Reset et leurs confirmations */
   --plus-gap:             var(--space-7);             /* écart entre gros boutons */
 
+  /* Petits boutons d'icône seule : ⋮, croix, étoile (cf modèle « petit bouton d'icône ») */
+  --icon-btn:          var(--text-muted);   /* au repos : gris discret */
+  --icon-btn-hover:    var(--text);         /* au survol (croix de suppression : rouge, cf --danger) */
+  --icon-btn-hover-bg: var(--surface-3);    /* fond au survol */
+
   /* Champs, menus et choix (cf composant .field) */
-  --field-bg:     var(--surface-2);   /* champs de texte, listes, champs à menu (Emplacement…) */
+  --field-bg:     var(--surface-2);   /* champs de texte, listes, champs à menu (Emplacement…), onglets */
   --field-border: var(--border);
-  --field-focus:  var(--blue);        /* contour d'un champ actif (on écrit dedans, menu ouvert/survolé) */
+  --field-focus:  var(--blue);        /* contour d'un champ actif (on écrit dedans, menu ouvert/survolé, renommage) */
+  --rename-bg:    var(--surface-3);   /* champ de renommage sur place (nom d'une case, d'un tier, d'une image…) */
+  --menu-bg:      var(--surface-2);   /* tous les menus flottants (clic droit, Chemin, Emplacement, Preset…) */
+  --menu-border:  var(--border);
   --menu-hover:   var(--surface-3);   /* ligne de menu survolée (fond plus clair seulement) */
   --choice:       var(--blue);        /* coché / choisi : cases à cocher, boutons ronds, pastilles */
   --choice-soft:  var(--blue-soft);   /* fond d'une ligne ou pastille choisie */
-  --danger:       var(--red);         /* supprimer, erreurs */
+  --danger:       var(--red);         /* supprimer, erreurs, lignes « Supprimer » des menus */
 
-  /* Dossiers */
-  --frame-bg:      var(--surface-2);    /* cadres posés dans un panneau (Dossiers, … à venir) */
+  /* Cadres */
+  --panel-bg:      var(--surface);      /* grands cadres sur le fond de page : panneaux, fenêtres, rangée de contrôle */
+  --panel-border:  var(--border);
+  --frame-bg:      var(--surface-2);    /* cadres posés dans un grand cadre (Dossiers, à venir, Tiers, grilles…) */
   --frame-border:  var(--border);
-  --frame-title:   var(--text-muted);   /* titres de cadres en petites majuscules */
-  --row-bg:        var(--surface-2);    /* lignes en carte (dossiers, bingos, templates) */
+  --row-bg:        var(--surface-2);    /* lignes en carte (dossiers, bingos, templates, cases, corbeille) */
   --row-border:    var(--border);
   --row-hover:     var(--surface-3);    /* survol : fond plus clair seulement */
+
+  /* Textes */
+  --frame-title:   var(--text-muted);   /* petits titres en MAJUSCULES (cadres, fenêtres, Non placés) */
+  --label-text:    var(--text-muted);   /* petites étiquettes grises (Trier par, titres de champs, légendes) */
+  --empty-text:    var(--text-muted);   /* textes « vide » (Aucun dossier ici, Vide.…) */
+  --highlight:     var(--white);        /* contour de mise en évidence (dernière case cochée, élément encadré) */
+
+  /* Dossiers */
   --crumb:         var(--text-muted);   /* fil d'Ariane : dossiers parents et « \ » */
   --crumb-current: var(--text);         /* fil d'Ariane : dossier où l'on est */
 
@@ -206,7 +232,23 @@
   /* Aucune couleur écrite en dur plus bas : les lignes des curseurs du sélecteur de couleur
      (buildColorPicker) sont calculées en JS. */
 
-  --transition:   0.18s ease;
+  /* ══════════ ANIMATIONS ══════════ */
+  --dur:        0.15s;               /* durée unique de toutes les animations (survol, appui, glisser, fondus) */
+  --transition: var(--dur) ease;     /* « tout ce qui change » */
+
+  /* ══════════ COUCHES (qui passe devant qui, du plus bas au plus haut) ══════════
+     Les 4 premières ne comptent qu'à l'intérieur de leur élément (carte, cadre, fenêtre). */
+  --z-raise:       2;      /* bouton posé sur une carte (loupe d'image) */
+  --z-sticky:      3;      /* titre collant qui passe au-dessus des cartes qui défilent (Comparaison) */
+  --z-handle:      5;      /* poignée de séparation des colonnes */
+  --z-inline-menu: 30;     /* menu déroulant ouvert dans sa fenêtre (Preset de tiers) */
+  --z-header:      50;     /* boutons fixes du haut (changement de page, profil) */
+  --z-modal:       200;    /* fenêtres et leur fond sombre, aperçu d'une case au survol */
+  --z-drawer:      201;    /* drawers (Archives, Corbeille, Cases…) : juste au-dessus des fenêtres */
+  --z-dropdown:    1200;   /* menu Emplacement (au-dessus des fenêtres qui l'ouvrent) */
+  --z-popover:     2100;   /* choix de couleur d'un tier */
+  --z-dialog:      3000;   /* fenêtre de confirmation (toujours devant le reste) */
+  --z-top:         9999;   /* menus du clic droit, confettis */
 }
 
 /* font-weight : aucun gras par défaut (y compris <b>/<strong>/h1-h6), sauf "Michels" du logo. */
@@ -251,6 +293,7 @@ button, input, select, textarea { font-family: inherit; }
 .fp-folder-icon [data-lucide],
 .tl-path-menu-icon [data-lucide],
 .modal-close [data-lucide],
+.icon-btn [data-lucide],
 .btn-profile-header [data-lucide] { margin-right: 0; }
 /* Icônes dans un bouton qui n'est pas en flex : centrées sur la hauteur du texte. */
 .grid-tab-ctx-btn [data-lucide],
@@ -271,7 +314,7 @@ body {
   overflow-x: hidden;
   background: var(--bg);
   color: var(--text);
-  font-size: 15px;
+  font-size: var(--fs-body);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -301,8 +344,9 @@ body {
    plus bas, ne fixent que sa place (et ses rares exceptions de taille) — jamais ses couleurs. */
 
 /* ── BOUTON : class="btn", plus au besoin :
-   - une couleur : btn--plus (vert, « + … »), btn--folder (bleu, « + Dossier »), btn--live (bleu vif +
-     halo : soirée en cours, Création, Générer). Sans couleur = neutre (gris sombre + fin contour).
+   - une couleur : btn--plus (vert, « + … »), btn--folder (bleu, « + Dossier »), btn--accent (« mis en
+     valeur », bleu vif : soirée en cours, Création, Générer), btn--danger (rouge : Supprimer, Vider,
+     Reset, et leurs confirmations). Sans couleur = neutre (gris sombre + fin contour).
    - une taille : btn--sm (petit), btn--xs (tout petit), btn--lg (gros boutons du haut). Sans taille = normal.
    - btn--square : carré, pour une icône seule.
    Ne sont pas des .btn (ce ne sont pas des boutons à l'écran) : lignes de menus, onglets, pastilles de
@@ -323,7 +367,6 @@ body {
   height: var(--b-h);
   padding: 0 var(--space-5);
   font-size: var(--fs-xs);
-  letter-spacing: 0.02em;
   white-space: nowrap;
   color: var(--b-text);
   background: var(--b-bg);
@@ -339,7 +382,7 @@ body {
 /* Non cliquable : transparent (btn-disabled = même aspect, posé par app.js sans désactiver). */
 .btn:disabled,
 .btn.btn-disabled {
-  opacity: var(--btn-disabled-opacity);
+  opacity: var(--dim-opacity);
   cursor: not-allowed;
   pointer-events: none;
 }
@@ -361,33 +404,84 @@ body {
   --b-bg: var(--plus-blue);  --b-border: var(--plus-blue);
   --b-bg-hover: var(--plus-blue);  --b-border-hover: var(--plus-blue);
 }
+/* Danger (rouge) : même principe que les « + … ». */
+.btn--danger {
+  --b-bg: var(--btn-danger);  --b-border: var(--btn-danger);
+  --b-bg-hover: var(--btn-danger);  --b-border-hover: var(--btn-danger);
+}
 .btn--plus:hover:not(:disabled),
-.btn--folder:hover:not(:disabled) { filter: brightness(1.1); }
+.btn--folder:hover:not(:disabled),
+.btn--danger:hover:not(:disabled) { filter: brightness(1.1); }
 
-/* Bleu vif + halo. Création le prend selon son état (classes posées par app.js, cf
+/* Mis en valeur (bleu vif, sans halo). Création le prend selon son état (classes posées par app.js, cf
    updateCreationButton / _setBingoCreationOpen) : à ouvrir (grille à générer) ou ouvert — jamais quand
    on ne peut pas le quitter (désactivé, il reste alors neutre et transparent). */
-.btn--live,
+.btn--accent,
 #btn-bingo-creation.btn-creation-needed:not(:disabled),
 #btn-bingo-creation[aria-expanded="true"]:not(:disabled) {
-  --b-bg: var(--live-bg);  --b-border: var(--live-border);
-  --b-bg-hover: var(--live-bg-hover);  --b-border-hover: var(--live-border-hover);
-  box-shadow: 0 0 16px var(--live-glow);
+  --b-bg: var(--accent-bg);  --b-border: var(--accent-border);
+  --b-bg-hover: var(--accent-bg-hover);  --b-border-hover: var(--accent-border-hover);
 }
-.btn--live:hover,
-#btn-bingo-creation.btn-creation-needed:not(:disabled):hover,
-#btn-bingo-creation[aria-expanded="true"]:not(:disabled):hover {
-  box-shadow: 0 0 20px var(--live-glow-hover);
+
+/* ── PETIT BOUTON D'ICÔNE SEULE (⋮, croix, étoile) : class="icon-btn" ou l'une des classes ci-dessous.
+   Sans fond, gris discret ; survol = gris plus clair + fond plus clair. Croix de suppression : rouge au
+   survol. Étoile « favori » choisie : bleu clair (--star). Pas des .btn : ils n'ont pas l'air de boutons.
+   À part (posés sur une couleur ou une image) : roue d'un tier, loupe d'une image. ── */
+.icon-btn,
+.fp-folder-ctx-btn,
+.grid-tab-ctx-btn,
+.grid-tab-main-btn,
+.grid-title-main-btn,
+.grid-tab-del-btn,
+.elem-menu-btn,
+.modal-close,
+.element-preset-fav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: var(--space-1) var(--space-2);
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--icon-btn);
+  line-height: 1;
+  cursor: pointer;
+  transition: var(--transition);
 }
+.icon-btn:hover,
+.fp-folder-ctx-btn:hover,
+.grid-tab-ctx-btn:hover,
+.grid-tab-main-btn:hover,
+.grid-title-main-btn:hover,
+.grid-tab-del-btn:hover,
+.elem-menu-btn:hover,
+.modal-close:hover,
+.element-preset-fav-btn:hover { color: var(--icon-btn-hover); background: var(--icon-btn-hover-bg); }
+/* Croix de suppression (modal Grilles, Idées, cases et tiers des presets) : rouge au survol. */
+.icon-btn--del:hover,
+.grid-tab-del-btn:hover,
+.elem-menu-btn:hover { color: var(--danger); }
+.grid-tab-main-btn.active,
+.grid-title-main-btn.active,
+.element-preset-fav-btn.active { color: var(--star); }
+.grid-tab-main-btn.active [data-lucide],
+.grid-title-main-btn.active [data-lucide],
+.element-preset-fav-btn.active [data-lucide] { fill: var(--star); }
 
 
 /* ── CHAMP : class="field" — champ de texte, liste, ou cadre qui contient un champ (barre « + Image »).
    field--menu en plus : bouton qui ouvre un menu de choix (Emplacement, preset de tiers).
-   Fond sombre + fin contour ; contour BLEU CLAIR quand le champ est actif (on écrit dedans, menu
-   ouvert ou survolé). background-color (jamais background) : garde la petite flèche des listes.
-   Les renommages sur place (nom d'une case, d'une grille, d'un tier, d'une image…) n'existent que
-   pendant l'écriture : leur contour est directement var(--field-focus) dans leur propre règle. ── */
+   field--sm en plus : petit champ (code couleur, filtre Tag).
+   Hauteur d'un bouton (normal ou petit), même taille de texte partout ; fond sombre + fin contour ;
+   contour BLEU CLAIR quand le champ est actif (on écrit dedans, menu ouvert ou survolé).
+   background-color (jamais background) : garde la petite flèche des listes.
+   Les renommages sur place ont leur propre modèle (plus bas). ── */
 .field {
+  --f-h: var(--field-h);
+  height: var(--f-h);
+  padding: 0 var(--space-5);
+  font-size: var(--field-fs);
   background-color: var(--field-bg);
   border: 1px solid var(--field-border);
   border-radius: var(--radius);
@@ -400,9 +494,235 @@ body {
 .field--menu.open {
   border-color: var(--field-focus);
 }
+.field--sm { --f-h: var(--field-h-sm); }
+.field::placeholder,
+.field input::placeholder { color: var(--text-muted); }
 /* Coché / choisi (cases à cocher, boutons ronds) : bleu clair, comme tout ce qui est choisi. */
 input[type="checkbox"],
 input[type="radio"] { accent-color: var(--choice); }
+
+/* ── RENOMMAGE SUR PLACE : champ qui remplace un nom pendant qu'on l'écrit (case, preset, grille, tier,
+   image, élément du Diaporama). Fond plus clair, contour bleu clair. La taille du texte reste celle du
+   nom remplacé (règle de chaque élément). Exception : renommage d'une grille (contour sans place prise). ── */
+.element-edit-input,
+.element-preset-rename-input,
+.grid-tab-rename-input,
+.tl-tier-label-input,
+.tl-img-label-input,
+.tl-slideshow-name-input {
+  padding: var(--space-1) var(--space-3);
+  background: var(--rename-bg);
+  border: 1px solid var(--field-focus);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  outline: none;
+}
+
+/* ── ONGLETS : rangée de choix collés (onglets du panneau Cases, bascule OKLCH | RVB). Rangée au look
+   d'un champ ; onglet choisi = fond plus clair et texte clair. ── */
+.elements-tabs,
+.color-picker-modes {
+  display: flex;
+  padding: var(--space-1);
+  background: var(--field-bg);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius);
+}
+.tab-btn,
+.color-picker-mode {
+  padding: var(--space-2) var(--space-3);
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--label-text);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  transition: var(--transition);
+}
+.tab-btn:hover,
+.color-picker-mode:hover { color: var(--text); }
+.tab-btn.active,
+.color-picker-mode.active { background: var(--surface-3); color: var(--text); }
+
+/* ── MENU : tous les menus flottants (clic droit, Chemin, Emplacement, menus déroulants, Preset de
+   tiers) ; le popover de couleur des presets en prend le cadre. Lignes arrondies avec une petite marge
+   autour, fond plus clair au survol. Lignes colorées : « + Tier list » (vert), « Supprimer » (rouge). ── */
+.ctx-menu,
+.folder-tree-dropdown-panel,
+.tl-preset-dropdown-list,
+.tl-preset-color-popover {
+  background: var(--menu-bg);
+  border: 1px solid var(--menu-border);
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+.ctx-menu,
+.folder-tree-dropdown-panel,
+.tl-preset-dropdown-list { padding: var(--space-2); }
+.ctx-menu-item,
+.tl-dropdown-item,
+.tl-path-menu-row,
+.tl-preset-dropdown-item,
+.folder-tree-dropdown-panel .fp-folder-row {
+  padding: var(--space-3) var(--space-4);
+  background: none;
+  border: none;
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  transition: background var(--dur);
+}
+.ctx-menu-item:hover,
+.tl-dropdown-item:hover,
+.tl-path-menu-row:hover,
+.tl-preset-dropdown-item:hover,
+.folder-tree-dropdown-panel .fp-folder-row:hover { background: var(--menu-hover); }
+/* Ligne cochée d'un menu à cases (épisodes des Stats, grilles…) ou liste affichée (menu Liste). */
+.tl-dropdown-item.active { background: var(--choice-soft); }
+.ctx-menu-item.ctx-green { color: var(--plus-green); }
+.ctx-menu-item.ctx-danger { color: var(--danger); }
+
+/* ── CADRES. Panneau : grand cadre posé sur le fond de page (panneaux, drawers, fenêtres, rangée de
+   contrôle, cadre New/Stats/Idées). Cadre : posé dans un panneau (Dossiers, à venir, chaque grille,
+   Tiers, Non placés, colonnes de la Comparaison, options de la liste). Les marges intérieures restent
+   propres à chaque cadre (elles dépendent de son contenu). ── */
+.panel,
+.tl-main,
+.tl-control-panel,
+.folders-panel,
+.folders-page-panel,
+.bingo-tools-frame,
+.modal-box {
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+}
+.fp-tree-frame,
+.fp-recent,
+.grid-view-wrapper,
+.tl-tiers-zone,
+.tl-unplaced-section,
+.tl-compare-column,
+.tl-list-options-frame {
+  background: var(--frame-bg);
+  border: 1px solid var(--frame-border);
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+}
+
+/* ── LIGNE EN CARTE : une ligne de liste (dossiers, bingos, templates, à venir, cases, presets,
+   Archives / Corbeille). Fond, contour, marges et texte communs ; survol = fond plus clair seulement.
+   Dans un menu (Emplacement), elle prend le modèle des lignes de menu (cf MENU). ── */
+.fp-folder-row,
+.fp-recent-row,
+.element-item,
+.tree-node-row,
+.tree-leaf-row {
+  padding: var(--space-3) var(--space-5);
+  background: var(--row-bg);
+  border: 1px solid var(--row-border);
+  border-radius: var(--radius);
+  transition: var(--transition);
+}
+.fp-folder-row:hover,
+.fp-recent-row:hover,
+.element-item:hover,
+.tree-node-row:hover,
+.tree-leaf-row:hover { background: var(--row-hover); }
+/* Texte d'une ligne (listes et menus). */
+.fp-folder-name,
+.fp-recent-path,
+.element-text,
+.tree-node-label,
+.tree-leaf-label { font-size: var(--fs-sm); color: var(--text); }
+/* Ligne archivée : transparente (même réglage partout). */
+.fp-folder-row.is-archived,
+.tl-path-menu-row.is-archived,
+.element-item.archived { opacity: var(--archived-opacity); }
+
+/* ── TEXTES ── */
+/* Petits titres en MAJUSCULES (titres de cadres, « Non placés » et son compteur, titre du sélecteur de
+   couleur, titres des fenêtres — ceux-ci en plus gros, cf .modal-header h3). */
+.fp-tree-frame-title,
+.fp-recent-title,
+.tl-unplaced-label,
+.tl-unplaced-count,
+.tl-color-picker-label,
+.modal-header h3 {
+  font-size: var(--fs-2xs);
+  text-transform: uppercase;
+  letter-spacing: var(--caps-tracking);
+  color: var(--frame-title);
+}
+/* Petites étiquettes grises : « Trier par », titres de champs, légendes des curseurs, « Tout »,
+   compteurs, textes des confirmations en ligne… */
+.sort-label,
+.folders-panel-sort,
+.cases-panel-folder-name,
+.cases-select-all,
+.element-presets-label,
+.element-preset-count,
+.grid-name-preset-label,
+.grids-modal-new-title,
+.grids-modal-del-confirm,
+.modal-small-label,
+.modal-folder-select-label,
+.tl-toggle-label,
+.color-picker-label,
+.color-picker-num,
+.color-picker-toggle,
+.auth-separator,
+.trash-empty-confirm-inline-text { font-size: var(--fs-xs); color: var(--label-text); }
+/* Textes « vide » (« Aucun dossier ici », « Vide. », « Aucune case trouvée »…) : gris, en italique,
+   taille du texte des lignes. */
+.fp-empty,
+.archived-empty,
+.element-presets-empty,
+.bingo-stats-empty,
+.no-grid-msg,
+.tl-list-empty,
+.tl-preset-empty,
+.tl-tier-images-empty,
+.tl-unplaced-hint,
+.tl-slideshow-empty,
+.tl-slideshow-dropzone,
+.folder-tree-dropdown-empty,
+.tl-path-menu-row.is-empty,
+.bingo-cell.empty {
+  font-size: var(--fs-sm);
+  color: var(--empty-text);
+  font-style: italic;
+}
+.tl-path-menu-row.is-empty { background: none; cursor: default; }
+
+/* ── ÉTATS COMMUNS ── */
+/* Mise en évidence : contour blanc épais (dernière case cochée, élément encadré, tier actuel du
+   Diaporama — celui-ci autour du bouton, cf .tl-slideshow-tier-btn--current). */
+.bingo-cell.last-checked,
+.tl-img-card.tl-img-card--highlight,
+.tl-slideshow-item--highlight,
+.tl-slideshow-tier-btn--current {
+  outline: var(--highlight-w) solid var(--highlight);
+  outline-offset: calc(-1 * var(--highlight-w));
+}
+/* Zone où l'élément glissé va tomber : fond bleuté + pointillés bleu clair. */
+.tl-tier-images.drag-over,
+.tl-unplaced-zone.drag-over,
+.tl-slideshow-dropzone.drag-over,
+.tl-drop-placeholder {
+  background: var(--drop-bg);
+  outline: 2px dashed var(--drop-line);
+  outline-offset: -2px;
+}
+/* Transparent : élément qu'on glisse, choix impossible, bouton non cliquable hors .btn. */
+.grid-tab.dragging,
+.tl-preset-edit-row.dragging,
+.tl-img-card.dragging,
+.ctx-menu-item.tl-mode-unavailable,
+.tl-slideshow-tier-btn:disabled,
+.tl-slideshow-arrow:disabled { opacity: var(--dim-opacity); }
 
 /* ── Sélecteur de page "LesMichels" : même place en haut à gauche sur
    toutes les pages, centré verticalement sur la rangée des gros boutons (Dossiers, Bingo). Sur Tier
@@ -412,7 +732,7 @@ input[type="radio"] { accent-color: var(--choice); }
   top: 46px;
   left: 12px;
   transform: translateY(-50%);
-  z-index: 50;
+  z-index: var(--z-header);
   flex-shrink: 0;
   padding: var(--space-3) var(--space-5);
   background: none;
@@ -446,7 +766,7 @@ input[type="radio"] { accent-color: var(--choice); }
   position: absolute;
   top: 8px;
   right: 12px;
-  z-index: 50;
+  z-index: var(--z-header);
 }
 /* Au démarrage, rien n'est affiché tant que les données ne sont pas chargées (cf _revealApp).
    visibility (pas display:none) : la mise en page reste calculée, les tailles des grilles sont justes. */
@@ -497,7 +817,7 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   padding-top: var(--space-6);
 }
 
-.home-ce-btn {                   /* .btn .btn--lg .btn--live (soirée en cours) */
+.home-ce-btn {                   /* .btn .btn--lg .btn--accent (soirée en cours) */
   justify-content: center;
   gap: var(--space-3);
   align-self: center;
@@ -531,10 +851,7 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   width: calc(100% - 16px);
   margin: var(--space-2) var(--space-4) var(--space-4);
   box-sizing: border-box;
-  font-size: var(--fs-sm);
-  padding: var(--space-4) var(--space-5);
 }
-.tl-ce-new-input::placeholder { color: var(--text-muted); }
 
 /* ── Colonne de gauche Bingo : cadre New/Stats/Idées, bouton Création, panneau Création dessous ── */
 .bingo-left-col {
@@ -555,9 +872,6 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   align-items: stretch;
   gap: var(--space-4);
   padding: var(--space-4);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
 }
 .bingo-tools-frame .btn,
 .bingo-left-col > #btn-bingo-creation { justify-content: center; }
@@ -580,19 +894,8 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 .bingo-tools-frame,
 .bingo-left-col > .creation-sidebar.open { width: calc(var(--bingo-btn-w, 120px) + 18px); }
 .bingo-left-col > .creation-sidebar.open > * { width: 100%; }
-/* Ouvert, le panneau Création laisse dépasser le halo de Générer (sinon coupé net au bord). */
-.bingo-left-col > .creation-sidebar.open,
-.bingo-left-col > .creation-sidebar.open .panel-elements-body { overflow: visible; }
 #bingo-creation-group { align-items: center; }
-/* Groupe Taille/Générer : ni cadre ni séparateur. */
-#bingo-creation-group .lock-group {
-  align-items: center;
-  border: none;
-  border-radius: 0;
-  background: none;
-  padding: 0;
-  align-self: stretch;
-}
+#bingo-creation-group .lock-group { align-self: stretch; }
 /* Fermé, le panneau Création (hauteur 0) ne doit pas ajouter l'écart sous le bouton Création. */
 .bingo-left-col > .creation-sidebar:not(.open) { margin-top: -8px; }
 
@@ -606,12 +909,9 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 .bingo-creation-group .lock-group { flex-direction: column; }
 .bingo-creation-group .btn,
 .bingo-creation-group .subgrid-size-control { justify-content: center; }
-/* Couleurs du bouton Création (neutre / bleu vif) : cf .btn--live (composants communs, début de fichier). */
+/* Couleurs du bouton Création (neutre / mis en valeur) : cf .btn--accent (composants communs, début de fichier). */
 
 .tl-control-panel {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
   padding: var(--space-5) var(--space-6) var(--space-3);
   margin-bottom: var(--space-6);
   position: relative;
@@ -631,7 +931,6 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   gap: var(--space-4);
   flex-wrap: wrap;
 }
-.ctrl-row-toolbar       { padding-bottom: var(--space-2); }
 
 /* Zone centrale de la rangée de contrôle */
 .ctrl-row-toolbar-center {
@@ -649,21 +948,17 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 /* Panneaux flottants (non déplaçables) */
 .folders-panel {
   position: fixed;
-  z-index: 201;
+  z-index: var(--z-drawer);
   width: 380px;
   max-width: 90vw;
   max-height: 80vh;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
   display: flex;
   flex-direction: column;
-  box-shadow: none;
   /* masqué par défaut via transform hors écran */
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.18s ease, visibility 0.18s ease;
+  transition: opacity var(--transition), visibility var(--transition);
 }
 .folders-panel.open {
   visibility: visible;
@@ -684,15 +979,9 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   min-width: 0;
   font-size: var(--fs-md);
   color: var(--text);
-  letter-spacing: 0.04em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.cases-panel-folder-name {
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-  letter-spacing: 0;
 }
 
 .folders-panel-scroll {
@@ -710,22 +999,14 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
 }
-.folders-sort-select {
+.folders-sort-select {           /* .field .field--sm (filtre Tag du panneau Cases) */
   flex: 1;
   min-width: 0;
-  font-size: var(--fs-xs);
-  padding: var(--space-2) var(--space-3);
   cursor: pointer;
 }
 /* "Trier par" devant chaque bouton de tri (cf _setSortBtn / _openSortMenu). */
-.sort-label {
-  white-space: nowrap;
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-}
+.sort-label { white-space: nowrap; }
 /* Bouton de tri (pages Dossiers, Preset cases) : icône + libellé du tri choisi, ouvre un menu. */
 .sort-btn {               /* .btn .btn--sm */
   gap: var(--space-2);
@@ -739,10 +1020,7 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border-radius: var(--radius-lg);
   overflow: hidden;
-  background: var(--frame-bg);
-  border: 1px solid var(--frame-border);
 }
 .fp-tree-frame-header {
   flex-shrink: 0;
@@ -752,20 +1030,10 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   gap: var(--space-4);
   padding: var(--space-4) var(--space-5) var(--space-3);
 }
-.fp-tree-frame-title {
-  font-size: var(--fs-2xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--frame-title);
-}
-
 /* Titre à gauche, boutons "+ Dossier" / "+ Bingo" / "+ Template" groupés à droite */
 .fp-tree-frame-header .fp-tree-frame-title { margin-right: auto; }
 /* Petits "+ Bingo" / "+ Template" verts (seuls boutons de création de la page Dossiers) */
 .fp-tree-frame-btn-new { flex-shrink: 0; }   /* .btn .btn--plus */
-/* Dossier/bingo/template archivé (toujours affiché) : ligne à moitié transparente */
-.fp-folder-row.is-archived,
-.tl-path-menu-row.is-archived { opacity: 0.5; }
 .folders-panel-tree {
   flex: 1;
   overflow-y: auto;
@@ -800,9 +1068,6 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   grid-template-columns: 1fr 1fr;
   gap: var(--space-6);
 }
-@media (max-width: 900px) {
-  .folders-page-columns { grid-template-columns: 1fr; }
-}
 /* Preset / Archives / Corbeille : dans le header de chaque colonne (Bingo, Tier List). Neutres
    (sans couleur) pour ne pas détourner l'attention du bouton soirée en cours. */
 .folders-page-btn-presets,
@@ -815,16 +1080,13 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 .folders-page-panel .folders-panel-scroll {
   flex: 1;
   min-height: 0;
 }
-.folders-page-panel .folders-panel-header { flex-wrap: wrap; row-gap: var(--space-3); }
+.folders-page-panel .folders-panel-header { flex-wrap: wrap; gap: var(--space-3); }
 
 /* ── Sidebar fixe Cases (droite) dans le layout bingo ── */
 /* Remplace le comportement "drawer flottant" pour ce panneau précis :
@@ -847,6 +1109,7 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   /* Aucune animation : les panneaux apparaissent/disparaissent d'un coup. */
   transition: none;
   align-self: flex-start;
+  box-shadow: none;   /* sans l'ombre portée des drawers flottants */
 }
 .cases-sidebar.open {
   height: auto;
@@ -861,22 +1124,13 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 }
 
 /* ── Noeuds dans le drawer dossiers ── */
-.fp-folder-row {
+.fp-folder-row {                 /* modèle : ligne en carte (composants communs) */
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius);
   cursor: pointer;
   user-select: none;
-  transition: var(--transition);
-  background: var(--row-bg);
-  border: 1px solid var(--row-border);
 }
-/* Survol d'une ligne en carte : fond plus clair seulement. Lignes du modal Preset cases (même classe
-   que les lignes de dossiers) : survol d'origine gardé. */
-.fp-folder-row:not(.element-preset-row):hover { background: var(--row-hover); }
-.element-preset-row:hover { border-color: var(--blue); background: var(--surface-3); }
 /* Aucune couleur à la sélection d'un dossier / bingo / template, nulle part (seul le survol change).
    Exception : le preset en cours d'édition du modal Preset cases. */
 .element-preset-row.active,
@@ -886,8 +1140,6 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 .fp-list-item .fp-folder-icon { color: var(--white); } /* icônes bingo / template du cadre Dossiers : blanches */
 .fp-folder-name {
   flex: 1;
-  font-size: var(--fs-sm);
-  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -897,27 +1149,13 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   font-size: var(--fs-xs);
   color: inherit;
   cursor: pointer;
-  transition: transform 0.15s;
+  transition: transform var(--dur);
   flex-shrink: 0;
   width: 16px;
   text-align: center;
   user-select: none;
 }
 .fp-folder-arrow.collapsed { transform: rotate(-90deg); }
-.fp-folder-ctx-btn {
-  font-size: var(--fs-sm);
-  color: inherit;
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-sm);
-  opacity: 0.6;
-  transition: opacity var(--transition), color var(--transition);
-  flex-shrink: 0;
-}
-.fp-folder-row:hover .fp-folder-ctx-btn { opacity: 1; }
-.fp-folder-ctx-btn:hover { color: var(--text); background: var(--surface-3); opacity: 1; }
 /* Ligne template (cadre Dossiers Tier List) : nom à sa largeur, puis un bouton par liste + "+ Tier list"
    vert (cf _tlBuildTemplateListsBar), qui passent à la ligne s'ils sont trop nombreux. */
 .fp-tpl-row .fp-folder-name { flex: 0 1 auto; max-width: 45%; }
@@ -959,11 +1197,8 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 .fp-icons-crumb-sep { margin: 0 var(--space-1); color: var(--crumb); }
 
 .fp-empty {
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
   text-align: center;
   padding: var(--space-7) var(--space-5);
-  font-style: italic;
 }
 
 /* ── Bingos / Templates à venir (haut de chaque colonne de la page Dossiers) : cadre neutre, comme
@@ -973,18 +1208,9 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  border-radius: var(--radius-lg);
   padding: var(--space-5);
-  background: var(--frame-bg);
-  border: 1px solid var(--frame-border);
 }
-.fp-recent-title {
-  font-size: var(--fs-2xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 0 var(--space-1);
-  color: var(--frame-title);
-}
+.fp-recent-title { padding: 0 var(--space-1); }
 /* Sans limite en JS (cf _renderRecentFolderPaths/_tlRenderRecentFolderPaths) : hauteur FIXE de 3
    lignes (même avec moins d'éléments, ou aucun), scroll interne pour les autres. */
 .fp-recent-list {
@@ -995,30 +1221,23 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   flex-shrink: 0;
   overflow-y: auto;
 }
-.fp-recent-row {
+.fp-recent-row {                 /* modèle : ligne en carte, à hauteur fixe */
   display: flex;
   align-items: center;
   gap: var(--space-3);
   height: 30px;
-  padding: 0 var(--space-2) 0 var(--space-4);
-  border-radius: var(--radius);
+  padding-top: 0;
+  padding-bottom: 0;
   cursor: pointer;
   user-select: none;
-  transition: var(--transition);
   flex-shrink: 0;
-  background: var(--row-bg);
-  border: 1px solid var(--row-border);
 }
-.fp-recent-row:hover { background: var(--row-hover); }
 /* display:flex : l'icône centrée en hauteur sur le chemin (en inline, elle suivait la ligne de base du texte). */
 .fp-recent-row .fp-recent-icon { font-size: var(--fs-xs); flex-shrink: 0; color: inherit; display: flex; align-items: center; }
 /* translateY(-1px) : le texte du chemin (majuscules/chiffres) a son centre visuel ~1px au-dessus du centre de la ligne. */
 .fp-recent-row .fp-recent-icon [data-lucide] { margin-right: 0; vertical-align: middle; transform: translateY(-1px); }
-.fp-recent-row:hover .fp-folder-ctx-btn { opacity: 1; }
 .fp-recent-path {
   flex: 1;
-  font-size: var(--fs-xs);
-  color: inherit;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1029,7 +1248,6 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 
 /* "+ Bingo" (panneau Dossiers, onglet Bingo) : crée un dossier-bingo + sa première grille en une
    action, même style que .btn-new-folder-in-grids/.btn-new-grid mais en vert. */
-.btn-new-bingo-folder { flex-shrink: 0; }      /* .btn .btn--plus */
 
 /* ── Bingo layout ── */
 /* 3 colonnes : panneau Création | cadre des grilles | panneau Cases ou Suggestions.
@@ -1057,8 +1275,6 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 .creation-sidebar.open > * { width: auto; }
 .creation-sidebar .panel-elements-body { padding: var(--space-4); }
 .creation-sidebar .folders-panel-title { text-align: center; }
-/* Panneaux latéraux (Création, Cases, Suggestions) : sans l'ombre portée des drawers flottants. */
-.cases-sidebar { box-shadow: none; }
 .bingo-layout > .creation-sidebar.open { margin-left: 0; margin-right: var(--space-5); }
 /* Panneau Idées : seule la liste défile (le champ d'ajout reste en haut), hauteur plafonnée par
    _adjustSidebarMaxHeight. */
@@ -1110,9 +1326,6 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface-2);
 }
 .tl-compare-column::-webkit-scrollbar { width: 4px; }
 /* Titre collé en haut au défilement : marge négative = padding de la colonne (4px), sinon les
@@ -1124,10 +1337,10 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
   text-align: center;
   position: sticky;
   top: -4px;
-  /* Doit rester au-dessus de .tl-img-zoom-btn (z-index:2, sur chaque carte) — sinon son bouton
+  /* Doit rester au-dessus de .tl-img-zoom-btn (--z-raise, sur chaque carte) — sinon son bouton
      zoom en position:absolute continue d'apparaître par-dessus le titre pendant le scroll. */
-  background: var(--surface-2);
-  z-index: 3;
+  background: var(--frame-bg);   /* masque les cartes qui défilent dessous : fond du cadre */
+  z-index: var(--z-sticky);
   flex-shrink: 0;
   color: var(--grid-title);
 }
@@ -1150,15 +1363,11 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
 
 /* Menu "Listes" (mode comparaison) : un .ctx-menu classique, positionné en fixed via JS
    (positionCtxMenu) — jamais en absolute dans la toolbar, qui a overflow-x:auto et le couperait. */
-#tl-compare-lists-menu { padding-top: var(--space-3); }
 
 /* ── Panneaux ── */
 .panel {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
   padding: var(--space-6);
-  transition: padding 0.22s ease, min-width 0.22s ease;
+  transition: padding var(--transition), min-width var(--transition);
   min-width: 0;
   overflow: hidden;
 }
@@ -1198,11 +1407,7 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
 .add-element-form input {
   flex: 1;
   min-width: 0;
-  height: var(--btn-h);   /* même hauteur que le « + » */
-  font-size: var(--fs-md);
-  padding: 0 var(--space-5);
 }
-.add-element-form input::placeholder { color: var(--text-muted); }
 
 #btn-presets-elements-panel {    /* .btn .btn--sm */
   flex: 1;
@@ -1210,11 +1415,11 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
 }
 /* Activer / Archiver / Supprimer (cases cochées) : même rangée que Preset, texte seul, le plus
    étroits possible (la rangée fixe la largeur minimale du panneau Cases). */
+/* Même taille que Preset (hauteur 28px, padding, police, icône) — largeur selon le texte. */
 .cases-bulk-btn {                /* .btn .btn--sm */
   flex: none;
+  gap: var(--space-3);
 }
-/* Même taille que Preset (hauteur 28px, padding, police, icône) — largeur selon le texte. */
-.cases-bulk-btn { gap: var(--space-3); }
 .cases-bulk-btn [data-lucide] { flex-shrink: 0; }
 /* Preset : dans la rangée du titre du panneau Cases, tout à droite (le titre, flex:1, le pousse). */
 .folders-panel-header #btn-presets-elements-panel { flex: none; }
@@ -1226,8 +1431,6 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
   cursor: pointer;
   user-select: none;
 }
@@ -1270,30 +1473,14 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
 }
 
 /* ── Tabs ── */
-.elements-tabs {
-  display: flex;
+.elements-tabs {                 /* modèle : onglets (composants communs) */
   gap: var(--space-2);
   margin-bottom: var(--space-5);
-  background: var(--surface-2);
-  border-radius: var(--radius);
-  padding: var(--space-2);
 }
 /* Libellé toujours sur une seule rangée : chaque onglet prend la largeur de son texte (compteur compris). */
 .tab-btn {
   flex: 1 1 auto;
   white-space: nowrap;
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  font-size: var(--fs-xs);
-  padding: var(--space-3) var(--space-3);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: var(--transition);
-}
-.tab-btn.active {
-  background: var(--surface-3);
-  color: var(--text);
 }
 
 /* ── Liste d'éléments ── */
@@ -1310,20 +1497,14 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
 .elements-list::-webkit-scrollbar-track { background: transparent; }
 
 /* Grid à 2 colonnes fixes : texte (wrap dedans) | menu "..." (toujours en haut à droite). */
-.element-item {
+.element-item {                  /* modèle : ligne en carte (composants communs) */
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: start;
   gap: var(--space-3);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: var(--space-4) var(--space-5);
-  transition: var(--transition);
   animation: slide-in 0.2s ease;
   cursor: pointer;
 }
-.element-item:hover { border-color: var(--surface-3); background: var(--surface-3); }
 
 .element-item-content {
   display: flex;
@@ -1339,11 +1520,9 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
 
 .element-text {
   flex: 1 1 auto;
-  font-size: var(--fs-sm);
-  color: var(--text);
   word-break: break-word;
+  cursor: text;   /* clic = renommer */
 }
-.element-item.archived .element-text { color: var(--text-muted); font-style: italic; }
 
 /* Case cochée dans une grille du sous-thème : même orange que dans la grille. */
 .element-item.elem-checked {
@@ -1352,15 +1531,9 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
 }
 .element-item.elem-checked .element-text { color: var(--checked-text); }
 
-.element-edit-input {
+.element-edit-input {           /* modèle : renommage sur place */
   flex: 1;
-  background: var(--surface-3);
-  border: 1px solid var(--field-focus);
-  border-radius: var(--radius-sm);
-  color: var(--text);
   font-size: var(--fs-sm);
-  padding: var(--space-1) var(--space-3);
-  outline: none;
 }
 
 textarea.element-edit-input {
@@ -1372,70 +1545,18 @@ textarea.element-edit-input {
   word-wrap: break-word;
 }
 
-.element-text { cursor: text; }  /* clic = renommer */
-
-.elem-menu-btn {
-  flex-shrink: 0;
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  font-size: var(--fs-lg);
-  line-height: 1;
-  cursor: pointer;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius);
-  transition: background 0.15s, color 0.15s;
-  letter-spacing: 1px;
-}
-.elem-menu-btn:hover { background: var(--surface-3); color: var(--text); }
 
 .hidden { display: none !important; }
 
 /* ── Grilles ── */
+/* Ligne de grille ou de liste des menus (toujours avec .tl-dropdown-item, modèle : ligne de menu). */
 .grid-tab {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: var(--space-2) var(--space-4);
-  cursor: pointer;
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-  transition: var(--transition);
   user-select: none;
 }
-.grid-tab:hover { color: var(--text); background: var(--surface-3); }
 .grid-tab-name { white-space: nowrap; }
-
-/* ── Petits boutons d'icône des grilles : ⋮ et étoile du menu Grilles, étoile à côté du titre d'une
-   grille (.grid-title-main-btn), croix de suppression (.grid-tab-del-btn). Sans fond, estompés,
-   fond plus clair au survol ; étoile de la grille favorite en bleu clair. ── */
-.grid-tab-ctx-btn,
-.grid-tab-main-btn,
-.grid-title-main-btn,
-.grid-tab-del-btn {
-  flex-shrink: 0;
-  background: none;
-  border: none;
-  color: inherit;
-  cursor: pointer;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  opacity: 0.6;
-  transition: var(--transition);
-}
-.grid-tab-ctx-btn:hover,
-.grid-tab-main-btn:hover,
-.grid-title-main-btn:hover,
-.grid-tab-del-btn:hover { opacity: 1; background: var(--surface-3); }
-.grid-tab-main-btn.active,
-.grid-title-main-btn.active { opacity: 1; color: var(--star); }
-.grid-tab-main-btn.active [data-lucide],
-.grid-title-main-btn.active [data-lucide] { fill: var(--star); }
-
-.grid-tab.dragging { opacity: 0.4; }
 
 .btn-new-grid {                  /* .btn .btn--plus */
   justify-content: center;
@@ -1450,6 +1571,7 @@ textarea.element-edit-input {
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-5);
+  padding-bottom: var(--space-2);
   position: relative;
 }
 /* Zones gauche / droite de la rangée de contrôle. */
@@ -1492,10 +1614,6 @@ textarea.element-edit-input {
   align-items: center;
   gap: var(--space-3) var(--space-4);
   padding: 0 var(--space-5);
-  border-radius: var(--radius-lg);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  box-shadow: none;
   max-width: 100%;
 }
 /* Rangée unique du panneau Tier List : [Tiers + cadre Options Liste] à gauche / Comparaison centré /
@@ -1515,18 +1633,15 @@ textarea.element-edit-input {
   gap: var(--space-1);
 }
 .tl-list-options-frame .tl-toggle-label-head,
-.tl-compare-only .tl-toggle-label-head {
-  height: 14px;
-  font-size: var(--fs-2xs);
-}
+.tl-compare-only .tl-toggle-label-head { height: 14px; }
 /* Réglages du mode Comparaison (Listes/Taille/Noms), à gauche de la rangée, seulement dans ce mode. */
 .tl-compare-only { display: none; align-items: center; gap: var(--space-5); }
 body.compare-tierlist-mode .tl-compare-only { display: flex; }
 /* Bouton Mode : chevron après le libellé (menu déroulant). */
 #tl-btn-mode { gap: var(--space-3); }
 #tl-btn-mode .tl-mode-chevron { width: 14px; height: 14px; margin-left: -2px; }
-/* Menu Mode : mode impossible ici = transparent, non cliquable. */
-.ctx-menu-item.tl-mode-unavailable { opacity: 0.4; pointer-events: none; }
+/* Menu Mode : mode impossible ici = transparent (cf états communs), non cliquable. */
+.ctx-menu-item.tl-mode-unavailable { pointer-events: none; }
 
 #grid-size-display {
   font-size: var(--fs-xs);
@@ -1535,34 +1650,26 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   text-align: center;
 }
 
-/* ── Groupe Taille / Générer (panneau Création) ── */
+/* ── Groupe Taille / Générer (panneau Création) : ni cadre ni séparateur. ── */
 .lock-group {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-3);
   min-height: 32px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: var(--space-2) var(--space-5) var(--space-2) var(--space-4);
-  background: var(--veil-faint);
-  box-sizing: border-box;
 }
-/* Générer non cliquable (pas assez de cases) : transparent, sans halo. */
-#btn-generate:disabled,
-#btn-generate.btn-disabled { box-shadow: none; }
-/* Grilles affichées toutes générées : Générer transparent et sans halo, mais toujours cliquable
-   (régénérer) ; redevient net, avec son halo, au survol. */
-#btn-generate.btn-generate-done:not(.btn-disabled):not(:disabled) { opacity: 0.4; }
-#btn-generate.btn-generate-done:not(.btn-disabled):not(:disabled):not(:hover) { box-shadow: none; }
+/* Grilles affichées toutes générées : Générer transparent, mais toujours cliquable (régénérer) ;
+   redevient net au survol. */
+#btn-generate.btn-generate-done:not(.btn-disabled):not(:disabled) { opacity: var(--dim-opacity); }
 #btn-generate.btn-generate-done:not(.btn-disabled):not(:disabled):hover { opacity: 1; }
 
 /* ── Modal renommage grand ── */
-/* plus précis que .modal-text-input (défini plus bas) pour passer devant lui */
+/* Seul champ hors des hauteurs communes : grand champ de la fenêtre Renommer. Plus précis que .field
+   et .modal-text-input pour passer devant eux. */
 .modal-text-input.modal-rename-input {
+  height: auto;
   font-size: var(--fs-xl);
   padding: var(--space-6);
-  letter-spacing: 0.01em;
 }
 
 .grid-error {
@@ -1607,11 +1714,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   min-width: 0;
   max-width: 100%;
   padding: var(--space-3) var(--space-3);
-  border-radius: var(--radius-lg);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  box-shadow: none;
-  transition: opacity 0.15s, border-color 0.15s;
+  transition: opacity var(--dur), border-color var(--dur);
   overflow: hidden;
 }
 /* Avec 1 à 3 grilles affichées (maximum, cf MAX_VISIBLE_GRIDS), elles se partagent la rangée
@@ -1696,7 +1799,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
 
 #bingo-secondary-cell-preview {
   position: fixed;
-  z-index: 200;
+  z-index: var(--z-modal);
   min-width: 140px;
   max-width: 260px;
   padding: var(--space-6) var(--space-6);
@@ -1742,7 +1845,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   outline: none;
   padding: var(--space-2) var(--space-4);
   transition: var(--transition);
-  letter-spacing: 0.03em;
   cursor: default;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1751,12 +1853,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   font-size: clamp(0.75rem, 6cqi, 1.5rem);
   color: var(--grid-title);
 }
-/* Étoile "grille principale" à côté du titre (modèle : petits boutons d'icône des grilles) */
-.grid-title-main-btn {
-  color: var(--text-muted);
-  display: inline-flex;
-  align-items: center;
-}
+/* Étoile "grille principale" à côté du titre (modèle : petit bouton d'icône), proportionnelle à la grille. */
 .grid-title-main-btn [data-lucide] { width: clamp(12px, 5cqi, 18px); height: clamp(12px, 5cqi, 18px); margin-right: 0; }
 .grid-wrapper.grid-wrapper-has-main .grid-wrapper-secondary-col .grid-title-main-btn [data-lucide] { width: 14px; height: 14px; }
 /* Générer/Vider des grilles secondaires : plus petits que ceux de la grille favorite */
@@ -1814,7 +1911,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   cursor: pointer;
   padding: var(--space-3);
   line-height: 1.2;
-  transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
+  transition: background var(--dur), border-color var(--dur), color var(--dur), transform var(--dur);
   word-break: break-word;
   overflow-wrap: break-word;
   overflow: hidden;
@@ -1854,18 +1951,9 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   color: var(--bingo-green);
   box-shadow: 0 0 14px var(--bingo-glow);
 }
-/* Dernière case validée (cf _bingoLastCheckedElementId) : outline plutôt que border/box-shadow, peint
-   par-dessus le voile ::after des cases cochées et sans décaler le contenu. */
-.bingo-cell.last-checked {
-  outline: 3px solid var(--white);
-  outline-offset: -3px;
-}
-.bingo-cell.empty {
-  color: var(--text-muted);
-  font-style: italic;
-  cursor: default;
-  font-size: var(--fs-sm);
-}
+/* Dernière case validée (cf _bingoLastCheckedElementId) : contour de mise en évidence (états communs),
+   en outline : peint par-dessus le voile ::after des cases cochées et sans décaler le contenu. */
+.bingo-cell.empty { cursor: default; }
 .bingo-cell.empty:hover { border-color: var(--border); background: var(--surface-2); }
 /* Survol d'une case : fond plus clair seulement. */
 .bingo-cell:hover:not(.checked):not(.empty) { background: var(--row-hover); }
@@ -1885,10 +1973,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
 .no-grid-msg {
   grid-column: 1 / -1;
   text-align: center;
-  color: var(--text-muted);
-  font-style: italic;
   padding: 40px 0;
-  font-size: var(--fs-md);
 }
 
 /* Gros "+ …" Bingo : identiques aux gros boutons Tier List (.tl-empty-btn). */
@@ -1915,17 +2000,12 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: var(--radius-sm); }   /* toutes les barres */
 
 /* ── Menu contextuel (double-clic thème / grille) ── */
-.ctx-menu {
+.ctx-menu {                      /* modèle : menu (composants communs) */
   position: fixed;
-  z-index: 9999;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: none;
+  z-index: var(--z-top);
   min-width: 160px;
   overflow: visible;
   animation: ctx-appear 0.1s ease;
-  padding-top: var(--space-3);
 }
 .ctx-menu:not(.hidden) { position: fixed; }
 /* Menu "Chemin" (Bingo + Tier List) : hauteur bornée par JS (cf _positionPathMenu, le haut ne
@@ -1935,56 +2015,30 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   from { opacity: 0; transform: scale(0.95); }
   to   { opacity: 1; transform: scale(1); }
 }
-.ctx-menu-item {
+.ctx-menu-item {                 /* modèle : ligne de menu */
   display: block;
   width: 100%;
-  background: none;
-  border: none;
-  color: var(--text);
-  font-size: var(--fs-sm);
-  padding: var(--space-4) var(--space-6);
   text-align: left;
-  cursor: pointer;
-  transition: background 0.12s;
 }
-/* Survol d'une ligne de menu : fond plus clair seulement. */
-.ctx-menu-item:hover { background: var(--menu-hover); }
-/* « + Tier list » : vert comme tous les « + … » (seule ligne de menu colorée). */
-.ctx-menu-item.ctx-green { color: var(--plus-green); }
 
 /* ── Ligne composite des dropdowns Template/Tier lists : nom cliquable (switch) +
-   bouton ⋮ (renommer/dupliquer/archiver/supprimer…), réutilise le style .grid-tab
-   mais en pleine largeur et sans bordure, empilée comme un item de menu classique. */
+   bouton ⋮ (renommer/dupliquer/archiver/supprimer…), en pleine largeur. Modèle : ligne de menu. */
 .tl-dropdown-item {
   width: 100%;
-  border: none;
-  border-radius: 0;
-  background: none;
   justify-content: space-between;
-  padding: var(--space-3) var(--space-6);
 }
-.tl-dropdown-item:hover { background: var(--menu-hover); }
-/* Ligne cochée d'un menu à cases (épisodes des Stats, grilles…) ou liste affichée (menu Liste). */
-.tl-dropdown-item.active { background: var(--choice-soft); color: var(--text); }
 .tl-dropdown-item .grid-tab-name { flex: 1; cursor: pointer; }
 
 /* ── Menu déroulant Chemin : arborescence pliable/dépliable (même look que .tl-folder-header
    dans le drawer Dossiers). Pas de chevron : icône folder / folder-open selon l'état déplié. ── */
-.tl-path-menu-row {
+.tl-path-menu-row {              /* modèle : ligne de menu */
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius);
-  cursor: pointer;
   user-select: none;
-  font-size: var(--fs-xs);
-  color: var(--text);
   white-space: nowrap;
 }
-.tl-path-menu-row:hover { background: var(--menu-hover); }
-/* Ligne « Aucun dossier ici » / « Aucun bingo » d'un menu vide (non cliquable). */
-.tl-path-menu-row.is-empty { opacity: 0.6; cursor: default; }
+/* Ligne « Aucun dossier ici » / « Aucun bingo » d'un menu vide (non cliquable) : texte « vide ». */
 /* Petit bouton de tri en haut du menu Chemin (cf _ensurePathMenuSortBtn). */
 .path-menu-sort-btn {            /* .btn .btn--xs */
   display: flex;
@@ -1997,7 +2051,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
 .path-menu-top-row,
 .path-menu-sort { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-3); margin: 0 var(--space-4) var(--space-2); }
 .path-menu-top-row .path-menu-sort-btn { margin: 0; }
-.path-menu-sort .sort-label { font-size: var(--fs-2xs); }
 .path-menu-sort .path-menu-sort-btn,
 .path-menu-top-row .path-menu-sort { margin: 0; }
 /* Bingos/Templates à venir des menus Chemin : entre séparateurs, 3 lignes visibles max puis scroll */
@@ -2018,21 +2071,17 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   position: fixed;
   inset: 0;
   background: var(--overlay);
-  z-index: 200;
+  z-index: var(--z-modal);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.modal-box {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+.modal-box {                     /* modèle : panneau */
   padding: var(--space-7);
   min-width: 340px;
   max-width: 500px;
   width: 100%;
-  box-shadow: none;
 }
 
 .modal-header {
@@ -2041,23 +2090,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   justify-content: space-between;
   margin-bottom: var(--space-6);
 }
-.modal-header h3 {
-  font-size: var(--fs-md);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-.modal-close {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  font-size: var(--fs-md);
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius);
-  transition: var(--transition);
-}
-.modal-close:hover { color: var(--text); background: var(--surface-3); }
+.modal-header h3 { font-size: var(--fs-md); }   /* modèle : petit titre en MAJUSCULES, en plus gros */
 
 .modal-items-list {
   display: flex;
@@ -2114,7 +2147,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
 .tl-preset-color-popover {
   /* position:fixed + top/left calculés en JS (voir _tlOpenPresetColorPopover) — nécessaire pour
      échapper à l'overflow-y:auto de la liste de tiers, qui coupait un positionnement absolute. */
-  z-index: 2100;
+  z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -2122,10 +2155,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
      tier (.tl-modal-tier-box) ; les 27 pastilles restent en 3 rangées de 9 (cf .tl-color-swatches). */
   width: 416px;
   padding: var(--space-5);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: none;
 }
 .tl-preset-color-popover-swatches {
   display: flex;
@@ -2144,18 +2173,9 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
 /* Nom d'un tier (clic = renommer) et son champ de renommage : prennent toute la place libre. */
 .tl-preset-edit-row .tl-preset-row-name { flex: 1; cursor: text; }
 .tl-preset-edit-row .modal-text-input { flex: 1; }
-/* « Aucun preset standard. » (modal Preset tiers). */
-.tl-preset-empty { font-size: var(--fs-xs); color: var(--text-muted); }
-.tl-preset-edit-row.dragging {
-  opacity: 0.4;
-}
-
 
 .archived-empty {
   text-align: center;
-  color: var(--text-muted);
-  font-style: italic;
-  font-size: var(--fs-sm);
   padding: var(--space-7) 0;
 }
 
@@ -2207,8 +2227,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   min-height: 0;
 }
 .element-presets-label {
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
   display: block;
   margin-bottom: var(--space-2);
 }
@@ -2228,11 +2246,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   margin-bottom: var(--space-5);
   padding-right: var(--space-2);
 }
-.element-presets-empty {
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-  padding: var(--space-4) var(--space-2);
-}
+.element-presets-empty { padding: var(--space-4) var(--space-2); }
 .element-preset-row input[type="checkbox"],
 .element-preset-case-check,
 .cases-sel-check {
@@ -2244,21 +2258,11 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
 .element-preset-case-check { margin: var(--space-1) 0 0; }
 .element-item > .cases-sel-check { margin: var(--space-1) 0 0; }
 .cases-select-all > .cases-sel-check { margin: 0; }
-.element-preset-count {
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-.element-preset-rename-input {
+.element-preset-count { flex-shrink: 0; }
+.element-preset-rename-input {   /* modèle : renommage sur place */
   flex: 1;
   min-width: 0;
-  background: var(--surface);
-  border: 1px solid var(--field-focus);
-  border-radius: var(--radius);
-  color: var(--text);
   font-size: var(--fs-sm);
-  padding: var(--space-1) var(--space-3);
-  outline: none;
 }
 #btn-import-element-presets {
   justify-content: center;
@@ -2292,18 +2296,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   align-items: center;
   justify-content: space-between;
 }
-.element-preset-fav-btn {
-  flex-shrink: 0;
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: 0 var(--space-1);
-  display: inline-flex;
-}
-.element-preset-fav-btn:hover { color: var(--text); }
-.element-preset-fav-btn.active { color: var(--star); }
-.element-preset-fav-btn.active [data-lucide] { fill: var(--star); }
 /* Confirmation de suppression inline, affichée juste sous la ligne concernée. */
 .element-preset-delete-confirm {
   display: flex;
@@ -2331,8 +2323,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   margin-top: var(--space-4);
 }
 
-/* « Aucune case trouvée… » (Stats sans résultat). */
-.bingo-stats-empty { color: var(--text-muted); font-size: var(--fs-sm); }
 .bingo-stats-list .modal-item-row {
   justify-content: space-between;
   gap: var(--space-6);
@@ -2353,11 +2343,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   gap: var(--space-6);
 }
 
-.modal-text-input {
-  width: 100%;
-  font-size: var(--fs-md);
-  padding: var(--space-5) var(--space-6);
-}
+.modal-text-input { width: 100%; }   /* .field */
 
 .grid-name-presets {
   display: flex;
@@ -2365,11 +2351,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   gap: var(--space-5);
   flex-wrap: wrap;
 }
-.grid-name-preset-label {
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-  white-space: nowrap;
-}
+.grid-name-preset-label { white-space: nowrap; }
 .grid-name-preset-check {
   display: flex;
   align-items: center;
@@ -2380,30 +2362,29 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   user-select: none;
 }
 .grid-name-preset-check input[type="checkbox"] {
-  width: 15px;
-  height: 15px;
+  width: var(--checkbox-size);
+  height: var(--checkbox-size);
   cursor: pointer;
 }
 
 /* Modal Grilles : sous les autres modales (Renommer, Supprimer) qu'il ouvre via le menu ⋮ — même
    z-index qu'elles sinon, et celles placées avant lui dans le HTML passeraient derrière. */
-#modal-grids { z-index: 199; }
+#modal-grids { z-index: calc(var(--z-modal) - 1); }
+/* Lignes de grille le plus étroites possible : une seule colonne centrée, à la largeur de la ligne la
+   plus longue (toutes les lignes de même largeur). */
 .grids-modal-list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  justify-content: center;
+  align-content: start;
   gap: var(--space-1);
   max-height: 50vh;
   overflow-y: auto;
 }
-.grids-modal-list .tl-dropdown-item { border-radius: var(--radius); padding: var(--space-3) var(--space-4); }
 .grids-modal-list .tl-dropdown-item input[type="checkbox"] { cursor: pointer; }
-/* Lignes de grille le plus étroites possible : une seule colonne centrée, à la largeur de la ligne la
-   plus longue (toutes les lignes de même largeur). */
-.grids-modal-list { display: grid; justify-content: center; align-content: start; }
 .grids-modal-list .tl-dropdown-item { width: auto; gap: var(--space-4); }
 .grids-modal-list .grid-tab-name { cursor: text; }
-/* Champ de renommage : taille fixée en JS à celle du nom remplacé ; ni padding ni bordure (contour en
-   outline, qui ne prend pas de place) pour que la ligne ne s'agrandisse pas. */
+/* Champ de renommage (modèle : renommage sur place) : taille fixée en JS à celle du nom remplacé ; ni
+   padding ni bordure (contour en outline, qui ne prend pas de place) pour que la ligne ne s'agrandisse pas. */
 .grid-tab-rename-input {
   flex: none;
   box-sizing: border-box;
@@ -2411,9 +2392,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   margin: 0;
   padding: 0;
   border: none;
-  border-radius: var(--radius-sm);
-  background: var(--surface-3);
-  color: var(--text);
   font: inherit;
   line-height: inherit;
   outline: 1px solid var(--field-focus);
@@ -2424,13 +2402,9 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   justify-content: flex-end;
   gap: var(--space-4);
   padding: var(--space-2) var(--space-4) var(--space-3);
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
 }
 
 .grids-modal-new-title {
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
   border-top: 1px solid var(--border);
   padding-top: var(--space-5);
   margin-bottom: -6px;
@@ -2453,8 +2427,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   display: flex;
   align-items: center;
   text-align: center;
-  color: var(--text-muted);
-  font-size: var(--fs-xs);
   margin: var(--space-6) 0;
 }
 .auth-separator::before,
@@ -2471,11 +2443,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   gap: var(--space-5);
   width: 100%;
 }
-.auth-email-form input {
-  padding: var(--space-5) var(--space-5);
-  font-size: var(--fs-md);
-  width: 100%;
-}
+.auth-email-form input { width: 100%; }   /* .field */
 
 .btn-profile-header { gap: var(--space-3); }   /* .btn .btn--sm */
 #profile-menu .ctx-menu-item [data-lucide] { margin-right: var(--space-3); }
@@ -2504,7 +2472,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   color: inherit;
   font-size: var(--fs-sm);
   cursor: pointer;
-  transition: border-color 0.15s, color 0.15s, background 0.15s;
+  transition: border-color var(--dur), color var(--dur), background var(--dur);
 }
 /* Pastilles de choix (Préférences) : survol comme un bouton, pastille choisie en bleu. */
 .prefs-chip:hover { border-color: var(--btn-border-hover); }
@@ -2529,9 +2497,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
 }
 
 /* ── Sidebar tierlist (sidebar fixe qui pousse le contenu, comme le Bingo) ── */
-.folders-page-panel .folders-panel-header {
-  gap: var(--space-3);
-}
 
 .tl-list {
   display: flex;
@@ -2543,15 +2508,12 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
 }
 .tl-list::-webkit-scrollbar { width: 4px; }
 /* « Vide. » : liste sans élément. */
-.tl-list-empty { color: var(--text-muted); font-style: italic; font-size: var(--fs-xs); padding: var(--space-4) var(--space-2); }
+.tl-list-empty { padding: var(--space-4) var(--space-2); }
 
 /* ── Zone principale éditeur ── */
 .tl-main {
   display: flex;
   flex-direction: column;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
   padding: var(--space-6);
   min-height: 300px;
   flex: 1;
@@ -2584,12 +2546,10 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   flex-direction: column;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
   cursor: pointer;
   user-select: none;
 }
-.tl-toggle-label input[type="checkbox"] { width: 15px; height: 15px; cursor: pointer; }
+.tl-toggle-label input[type="checkbox"] { width: var(--checkbox-size); height: var(--checkbox-size); cursor: pointer; }
 /* Hauteur fixe pour toute ligne de curseur : les ronds des curseurs voisins restent alignés. */
 .tl-toggle-label-slider-row {
   display: flex;
@@ -2627,8 +2587,10 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   background: var(--choice);
 }
 
+/* Petit nombre dans le libellé d'un curseur (« Taille 120 ») : hors des hauteurs communes des champs. */
 .tl-split-value-input {
   width: 34px;
+  height: auto;
   font-size: var(--fs-xs);
   text-align: center;
   padding: var(--space-1) 0;
@@ -2752,19 +2714,19 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   word-break: break-word;
   overflow: hidden;
   cursor: pointer;
-  transition: transform 0.1s, filter 0.1s;
+  transition: transform var(--dur), filter var(--dur);
 }
 .tl-slideshow-tier-btn + .tl-slideshow-tier-btn { margin-top: min(var(--space-4), calc(var(--tl-tb-slot) * 0.12)); }
 .tl-slideshow-tier-btn:hover:not(:disabled) { filter: brightness(1.15); }
 .tl-slideshow-tier-btn:active:not(:disabled) { filter: brightness(0.95); transform: translateY(1px); }
-.tl-slideshow-tier-btn:disabled { opacity: 0.4; cursor: default; }
+.tl-slideshow-tier-btn:disabled { cursor: default; }
 .tl-slideshow-tier-btn.tl-slideshow-tier-btn--unplaced {
   margin-top: min(var(--space-6), calc(var(--tl-tb-slot) * 0.12 + var(--space-4))); /* séparé des tiers */
   background: var(--surface-3);
   color: var(--text);
   box-shadow: inset 0 0 0 1px var(--border);
 }
-.tl-slideshow-tier-btn--current { outline: 3px solid var(--white); outline-offset: 2px; }
+.tl-slideshow-tier-btn--current { outline-offset: 2px; }   /* contour de mise en évidence, autour du bouton */
 /* Cadre de l'élément : à la taille de l'élément (pas de toute la largeur), pour que les flèches
    restent collées à lui. */
 .tl-slideshow-stage {
@@ -2801,12 +2763,13 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   word-break: break-word;
   user-select: none;
 }
-.tl-slideshow-item--highlight { outline: 3px solid var(--white); outline-offset: -3px; }
 .tl-slideshow-item { cursor: pointer; }
 /* Élément affiché sélectionné (clic gauche, Suppr le supprime) : couleur de sélection des cartes,
    prioritaire sur le cadre blanc/vert tant qu'il est sélectionné. */
-.tl-slideshow-stage .tl-slideshow-item.tl-slideshow-item--selected { outline: 3px solid var(--selected); outline-offset: -3px; }
-.tl-slideshow-empty { color: var(--text-muted); }
+.tl-slideshow-stage .tl-slideshow-item.tl-slideshow-item--selected {
+  outline: var(--highlight-w) solid var(--selected);
+  outline-offset: calc(-1 * var(--highlight-w));
+}
 /* "Non placés uniquement", plus rien à placer : cadre vide à la place de l'élément, où déposer un
    élément d'un tier (cf drop sur #tl-slideshow-stage). */
 .tl-slideshow-dropzone {
@@ -2816,39 +2779,28 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  border: 2px dashed var(--border);
   border-radius: var(--radius);
   background: var(--surface-2);
-  color: var(--text-muted);
-  font-style: italic;
-  font-size: var(--fs-md);
-  transition: background 0.15s;
+  /* Pointillés au repos en outline (comme quand un élément glissé passe dessus, cf états communs). */
+  outline: 2px dashed var(--border);
+  outline-offset: -2px;
+  transition: background var(--dur);
 }
-.tl-slideshow-dropzone.drag-over {
-  background: var(--drop-bg);
-  border-color: var(--drop-line);
-}
-/* Renommage du nom de l'élément affiché (clic sur le nom, cf _tlSlideshowRenameName) */
+/* Renommage du nom de l'élément affiché (clic sur le nom, cf _tlSlideshowRenameName ; modèle :
+   renommage sur place) */
 .tl-slideshow-name-input {
   flex: 1 1 auto;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
-  padding: 0 var(--space-4);
-  background: var(--surface-3);
-  border: 1px solid var(--field-focus);
-  border-radius: var(--radius);
-  color: var(--white);
   font-size: var(--fs-2xl);
   line-height: 1.2;
   text-align: center;
   outline: none;
 }
-.tl-slideshow-name { cursor: text; }
 /* Bouton "Non placés uniquement" : diaporama seulement (tout à droite, après Annuler) */
 body:not(.tl-slideshow-mode) #tl-ss-unplaced-only-toggle { display: none; }
 /* Zoom d'un élément : boutons d'envoi à gauche de l'image (cf _tlOpenImgZoom) */
-#tl-modal-img-zoom { gap: var(--space-6); }
 #tl-img-zoom-tier-btns { height: 90vh; align-self: center; }
 /* [boutons d'envoi] ← [élément + nom] → : tout à position fixe (le cadre Tiers va jusqu'aux boutons
    et ne bouge pas) ; une image étroite est centrée entre les flèches. --tl-ss-side = place prise à
@@ -2894,7 +2846,7 @@ body:not(.tl-slideshow-mode) #tl-ss-unplaced-only-toggle { display: none; }
   transition: var(--transition);
 }
 .tl-slideshow-arrow [data-lucide] { flex-shrink: 0; width: 80px; height: 80px; stroke-width: 3.5; margin-right: 0; }
-.tl-slideshow-arrow:disabled { opacity: 0.2; cursor: default; }
+.tl-slideshow-arrow:disabled { cursor: default; }
 /* Déjà blanches : un peu estompées au repos, nettes au survol. */
 .tl-slideshow-arrow:not(:disabled) { opacity: 0.8; }
 .tl-slideshow-arrow:hover:not(:disabled) { opacity: 1; }
@@ -2909,6 +2861,7 @@ body:not(.tl-slideshow-mode) #tl-ss-unplaced-only-toggle { display: none; }
   min-width: 0;
 }
 .tl-slideshow-name {
+  cursor: text;
   color: var(--white);
   font-size: var(--fs-2xl);
   line-height: 1.2;
@@ -2932,15 +2885,10 @@ body:not(.tl-slideshow-mode) #tl-ss-unplaced-only-toggle { display: none; }
 body.tl-slideshow-mode #tl-btn-toggle-unplaced { display: none; }
 
 /* Recherche dans les tiers (rangée de contrôle, à gauche, tous les modes) : filtre l'affichage seul */
-.tl-tier-search-input {
-  height: 32px;
+.tl-tier-search-input {         /* .field */
   width: 160px;
   flex-shrink: 0; /* même taille dans tous les modes */
-  box-sizing: border-box;
-  padding: 0 var(--space-5);
-  font-size: var(--fs-xs);
 }
-.tl-tier-search-input::placeholder { color: var(--text-muted); }
 body:not(.compare-tierlist-mode) #tl-tier-search.tl-on-template { display: none; }
 .tl-img-card.tl-search-hidden { display: none; }
 
@@ -2953,9 +2901,6 @@ body:not(.compare-tierlist-mode) #tl-tier-search.tl-on-template { display: none;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface-2);
 }
 .tl-tiers-zone::-webkit-scrollbar { width: 4px; }
 
@@ -3015,7 +2960,6 @@ body:not(.compare-tierlist-mode) #tl-tier-search.tl-on-template { display: none;
   flex-shrink: 0;
   color: var(--text-on-light);
   font-size: var(--fs-lg);
-  letter-spacing: 0.02em;
   user-select: none;
   position: relative;
   padding: var(--space-3) var(--space-2);
@@ -3028,18 +2972,12 @@ body:not(.compare-tierlist-mode) #tl-tier-search.tl-on-template { display: none;
   cursor: text;
 }
 
-.tl-tier-label-input {
+.tl-tier-label-input {          /* modèle : renommage sur place */
   width: 100%;
   max-width: 120px;
-  background: var(--shade-soft);
-  border: 1px solid var(--field-focus);
-  border-radius: var(--radius-sm);
-  color: var(--text-on-light);
   font-size: var(--fs-lg);
   line-height: 1.1;
   text-align: center;
-  padding: var(--space-1) var(--space-2);
-  outline: none;
   box-sizing: border-box;
   resize: none;
   overflow: hidden;
@@ -3075,17 +3013,9 @@ body.tl-single-row .tl-tier-images {
 .tl-compare-tier-row .tl-tier-images { padding-right: 40px; }
 body.tl-single-row .tl-compare-tier-row .tl-tier-images { padding-right: var(--space-2); }
 body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
-.tl-tier-images.drag-over {
-  background: var(--drop-bg);
-  outline: 2px dashed var(--drop-line);
-  outline-offset: -2px;
-}
 /* Messages « vide » d'un tier et des non placés */
 .tl-tier-images-empty,
 .tl-unplaced-hint {
-  color: var(--text-muted);
-  font-style: italic;
-  font-size: var(--fs-xs);
   align-self: center;
   pointer-events: none;
 }
@@ -3100,7 +3030,7 @@ body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
   border: 1.5px solid transparent;
   cursor: grab;
   background: var(--surface-3);
-  transition: border-color 0.15s, transform 0.1s, opacity 0.15s, margin-left 0.12s ease, outline-color 0.12s ease;
+  transition: border-color var(--dur), transform var(--dur), opacity var(--dur), margin-left var(--dur) ease, outline-color var(--dur) ease;
   position: relative;
   flex-shrink: 0;
   user-select: none;
@@ -3114,11 +3044,9 @@ body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
   box-shadow: 0 0 0 1.5px var(--selected);
   background: var(--selected-soft);
 }
-.tl-img-card.dragging { opacity: 0.4; cursor: grabbing; transform: scale(0.95); }
-/* Élément encadré pour tout le groupe (double-clic dans les non-placés) : même cadre blanc que la
-   dernière case cochée du Bingo (.bingo-cell.last-checked). */
-.tl-img-card.tl-img-card--highlight { outline: 3px solid var(--white); outline-offset: -3px; }
-/* Élément encadré placé par TOUTES les listes du groupe : cadre vert (cf _tlHighlightAllPlaced) */
+.tl-img-card.dragging { cursor: grabbing; transform: scale(0.95); }
+/* Élément encadré pour tout le groupe (double-clic dans les non-placés) : contour de mise en évidence
+   (états communs). Élément encadré placé par TOUTES les listes du groupe : cadre vert (cf _tlHighlightAllPlaced) */
 .tl-img-card.tl-img-card--highlight.tl-highlight-done,
 .tl-slideshow-item--highlight.tl-highlight-done { outline-color: var(--bingo-green); }
 
@@ -3144,14 +3072,15 @@ body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
   background: var(--overlay);
   color: var(--white);
   cursor: pointer;
-  z-index: 2;
-  transition: background 0.15s;
+  z-index: var(--z-raise);
+  transition: background var(--dur);
 }
 .tl-img-zoom-btn:hover { background: var(--btn-bg-hover); color: var(--white); }
 
-#tl-modal-img-zoom {
+#tl-modal-img-zoom {   /* boutons d'envoi à gauche de l'image */
   align-items: center;
   justify-content: center;
+  gap: var(--space-6);
 }
 #tl-img-zoom-frame {
   position: relative;
@@ -3217,16 +3146,11 @@ body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
   cursor: text;
 }
 
-.tl-img-label-input {
+.tl-img-label-input {           /* modèle : renommage sur place */
   display: block;
   font-size: var(--fs-2xs);
   text-align: center;
-  color: var(--text);
-  background: var(--shade);
-  border: 1px solid var(--field-focus);
-  padding: var(--space-2) var(--space-2);
   line-height: 1.4;
-  outline: none;
   box-sizing: border-box;
 }
 
@@ -3239,9 +3163,6 @@ body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
   flex: 1;
   min-width: 0;
   min-height: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface-2);
   padding: var(--space-5);
 }
 
@@ -3300,20 +3221,8 @@ body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
   min-height: 0;
 }
 
-.tl-unplaced-label {
-  font-size: var(--fs-2xs);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-/* Compteur "(m/n)" en simple texte à côté de "Non placés" */
-.tl-unplaced-count {
-  font-size: var(--fs-2xs);
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
-  margin-left: -4px;
-}
+/* Compteur "(m/n)" en simple texte à côté de "Non placés" (modèle : petit titre en MAJUSCULES) */
+.tl-unplaced-count { margin-left: -4px; }
 
 /* Même police que les autres boutons (Noms, etc.). Largeur fixe posée en JS
    (_tlFixUnplacedSortBtnWidth : celle du libellé le plus long). */
@@ -3330,7 +3239,7 @@ body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
   top: -1px;
   bottom: -1px;
   left: -17px;
-  z-index: 5;
+  z-index: var(--z-handle);
   width: 16px;
   padding: 0;
   display: flex;
@@ -3381,7 +3290,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   gap: var(--space-2);
 }
 
-.tl-add-text-wrap {
+.tl-add-text-wrap {              /* .field : cadre du champ */
   flex: 0 1 140px;
   min-width: 90px;
   max-width: 140px;
@@ -3389,8 +3298,6 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   align-items: center;
   gap: var(--space-3);
   color: var(--text-muted);
-  height: 32px;
-  padding: 0 var(--space-5);
 }
 .tl-add-text-input {
   flex: 1;
@@ -3398,10 +3305,9 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   background: transparent;
   border: none;
   color: var(--text);
-  font-size: var(--fs-xs);
+  font-size: inherit;
   padding: 0;
 }
-.tl-add-text-input::placeholder { color: var(--text-muted); }
 .tl-add-text-input:focus { outline: none; }
 
 .tl-unplaced-zone {
@@ -3418,13 +3324,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   align-content: flex-start;
   gap: var(--space-2);
   padding: var(--space-4);
-  transition: background 0.15s;
-}
-.tl-unplaced-zone.drag-over {
-  background: var(--drop-bg);
-  border-color: var(--drop-line);
-  outline: 2px dashed var(--drop-line);
-  outline-offset: -2px;
+  transition: background var(--dur);
 }
 
 /* Assez large pour 9 pastilles par rangée (27 couleurs = 3 rangées, TL_PRESET_COLORS). */
@@ -3441,13 +3341,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   align-items: stretch;
   gap: var(--space-4);
 }
-.tl-color-picker-label {
-  font-size: var(--fs-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
+.tl-color-picker-label { flex-shrink: 0; }
 .tl-color-swatches {
   display: flex;
   gap: var(--space-3);
@@ -3460,7 +3354,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   border-radius: 50%;
   border: 2px solid transparent;
   cursor: pointer;
-  transition: transform 0.12s, border-color 0.12s;
+  transition: transform var(--dur), border-color var(--dur);
   flex-shrink: 0;
 }
 /* .tl-swatch : jamais d’agrandissement au survol */
@@ -3480,11 +3374,9 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   background: none;
   border: none;
   padding: 0;
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
   cursor: pointer;
 }
-.color-picker-toggle:hover { color: var(--text); }
+.color-picker-toggle:hover { color: var(--icon-btn-hover); }
 .color-picker-dot {
   width: 30px;
   height: 26px;
@@ -3524,11 +3416,6 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   grid-template-columns: 64px minmax(0, 1fr) 48px;
   align-items: center;
   gap: var(--space-4);
-}
-.color-picker-label,
-.color-picker-num {
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
 }
 .color-picker-num { text-align: right; font-variant-numeric: tabular-nums; }
 /* La ligne du curseur montre les couleurs obtenues en le déplaçant (dégradé calculé en JS : --cp-track). */
@@ -3590,35 +3477,15 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   align-items: center;
   gap: var(--space-3);
 }
-.color-picker-modes {
-  display: flex;
-  flex-shrink: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  overflow: hidden;
-}
-.color-picker-mode {
-  height: var(--btn-h-sm);
-  padding: 0 var(--space-3);
-  background: none;
-  border: none;
-  font-size: var(--fs-2xs);
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.color-picker-mode:hover { color: var(--text); }
-.color-picker-mode.active { background: var(--surface-3); color: var(--text); }
+.color-picker-modes { flex-shrink: 0; }   /* modèle : onglets */
 .color-picker-eyedropper { flex-shrink: 0; }
-.color-picker-code {
+.color-picker-code {             /* .field .field--sm */
   flex: 1;
   min-width: 0;
-  height: var(--btn-h-sm);
-  font-size: var(--fs-xs);
-  padding: 0 var(--space-3);
 }
 
 /* Modal générique (uiAlert/uiConfirm/uiPrompt) : peut s'ouvrir par-dessus une autre modale ou un popover */
-#modal-dialog { z-index: 3000; }
+#modal-dialog { z-index: var(--z-dialog); }
 
 .tl-btn-new-folder {             /* .btn .btn--folder */
   flex-shrink: 0;
@@ -3639,13 +3506,12 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 .tl-folder-drag-handle:hover { color: var(--white); }
 .tl-folder-drag-handle:active { cursor: grabbing; }
 
-/* ── Aperçu temps réel du dépôt (placeholder qui pousse les cartes voisines) ── */
+/* ── Aperçu temps réel du dépôt (placeholder qui pousse les cartes voisines) : look de la zone de
+   dépôt (états communs). ── */
 .tl-drop-placeholder {
   border-radius: var(--radius-sm);
   flex-shrink: 0;
   animation: tl-drop-placeholder-pulse 0.9s ease-in-out infinite;
-  border: 2px dashed var(--drop-line);
-  background: var(--drop-bg);
 }
 @keyframes tl-drop-placeholder-pulse {
   0%, 100% { opacity: 0.55; }
@@ -3656,10 +3522,8 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 }
 
 /* ── Select dossier dans modal ── */
-.modal-folder-select {
+.modal-folder-select {           /* .field */
   width: 100%;
-  font-size: var(--fs-md);
-  padding: var(--space-4) var(--space-5);
   cursor: pointer;
   appearance: none;
   /* Petite flèche ▼ dessinée par deux demi-carrés (suit --text-muted) */
@@ -3671,11 +3535,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   padding-right: var(--space-8);
 }
 .modal-folder-select option { background: var(--surface); color: var(--text); }
-.modal-folder-select-label {
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-  margin-bottom: -8px;
-}
+.modal-folder-select-label { margin-bottom: -8px; }
 
 /* ── Fenêtres : petits réglages de mise en page ── */
 /* Message d'une fenêtre de confirmation (Se déconnecter ?, Supprimer… ?, Générer…). */
@@ -3698,7 +3558,6 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 /* Stats : boutons Emplacement (gauche) et Épisodes (droite). */
 .bingo-stats-buttons { display: flex; justify-content: space-between; margin-bottom: var(--space-2); }
 /* Modal Preset tiers : petits titres, rangées champ + boutons. */
-.modal-small-label { font-size: var(--fs-xs); color: var(--text-muted); }
 .modal-small-label.is-block { display: block; margin-bottom: var(--space-2); }
 .modal-small-label.is-spaced { margin-top: var(--space-5); }
 .modal-label-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-2); }
@@ -3714,13 +3573,11 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 
 /* ── Dropdown "Emplacement" arborescent (modals Nouveau Bingo / Nouveau Template) — même
    méthode de rétractation que le panneau Dossiers (.fp-folder-row / .fp-children). ── */
-.folder-tree-dropdown-btn {
+.folder-tree-dropdown-btn {      /* .field .field--menu */
   display: flex;
   align-items: center;
   gap: var(--space-4);
   width: 100%;
-  font-size: var(--fs-md);
-  padding: var(--space-4) var(--space-5);
   cursor: pointer;
   text-align: left;
 }
@@ -3750,27 +3607,16 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   margin-top: var(--space-3);
   justify-content: center;
 }
+/* Menu Emplacement / Dossier cible (modèle : menu ; ses lignes de dossiers : lignes de menu). */
 .folder-tree-dropdown-panel {
   position: fixed;
-  z-index: 1200;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: none;
-  padding: var(--space-3);
+  z-index: var(--z-dropdown);
   max-height: 320px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
 }
-/* Lignes de dossiers dans les menus Emplacement / Dossier cible : sans fond ni contour (contour
-   transparent : même hauteur qu'une carte), survol = fond plus clair. */
-.folder-tree-dropdown-panel .fp-folder-row {
-  background: none;
-  border-color: transparent;
-}
-.folder-tree-dropdown-panel .fp-folder-row:hover { background: var(--menu-hover); }
 
 .modal-numbering-checks {
   display: flex;
@@ -3796,22 +3642,20 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   gap: var(--space-3);
 }
 /* Texte affiché avant le numéro (S, Ep...) — même look que le champ numéro, sans gras. */
-.modal-numbering-label {
+.modal-numbering-label {         /* .field, étroit */
   width: 64px;
   min-width: 0;
   text-align: center;
-  font-size: var(--fs-sm);
-  padding: var(--space-3) var(--space-2);
+  padding: 0 var(--space-2);
 }
 .modal-numbering-wrap.hidden {
   display: none;
 }
-.modal-numbering-number {
+.modal-numbering-number {        /* .field, étroit */
   width: 52px;
   min-width: 0;
   text-align: center;
-  font-size: var(--fs-sm);
-  padding: var(--space-3) var(--space-2);
+  padding: 0 var(--space-2);
 }
 
 /* Champ nom du dossier avec préfixe de numérotation (S01/Ep01) affiché en grisé,
@@ -3825,7 +3669,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   top: 50%;
   transform: translateY(-50%);
   color: var(--text-muted);
-  font-size: var(--fs-md);
+  font-size: var(--field-fs);   /* même taille que le texte du champ */
   pointer-events: none;
   white-space: nowrap;
 }
@@ -3837,45 +3681,32 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 .tl-preset-dropdown {
   position: relative;
 }
-.tl-preset-dropdown-btn {
+.tl-preset-dropdown-btn {        /* .field .field--menu */
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: flex-start;
   gap: var(--space-4);
-  font-size: var(--fs-md);
-  padding: var(--space-4) var(--space-5);
   cursor: pointer;
 }
-.tl-preset-dropdown-list {
+.tl-preset-dropdown-list {       /* modèle : menu */
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
   right: 0;
-  z-index: 30;
+  z-index: var(--z-inline-menu);
   max-height: 220px;
   overflow-y: auto;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: none;
   display: flex;
   flex-direction: column;
 }
-.tl-preset-dropdown-item {
+.tl-preset-dropdown-item {       /* modèle : ligne de menu */
   display: flex;
   align-items: center;
   justify-content: flex-start;
   gap: var(--space-4);
-  padding: var(--space-4) var(--space-5);
-  background: none;
-  border: none;
-  color: var(--text);
-  font-size: var(--fs-sm);
   text-align: left;
-  cursor: pointer;
 }
-.tl-preset-dropdown-item:hover { background: var(--menu-hover); }
 
 /* ── Archives & Corbeille : modaux fixes centrés (même base que .folders-panel pour le contenu
    interne, mais comportement de modal classique — pas de drawer déplaçable, overlay derrière). ── */
@@ -3889,11 +3720,11 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   position: fixed;
   inset: 0;
   background: var(--overlay);
-  z-index: 200;
+  z-index: var(--z-modal);
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.18s ease, visibility 0.18s ease;
+  transition: opacity var(--transition), visibility var(--transition);
 }
 .trash-panel-overlay.open {
   visibility: visible;
@@ -3915,11 +3746,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   gap: var(--space-4);
   width: 100%;
 }
-.trash-empty-confirm-inline-text {
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-  text-align: right;
-}
+.trash-empty-confirm-inline-text { text-align: right; }
 .trash-empty-confirm-inline-actions {
   display: flex;
   gap: var(--space-4);
@@ -3927,14 +3754,10 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 
 /* ── Arborescence Archives / Corbeille ── */
 
-.tree-node-row {
+.tree-node-row {                 /* modèle : ligne en carte */
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
-  border-radius: var(--radius);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
   cursor: default;
   margin-top: var(--space-3);
 }
@@ -3945,7 +3768,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   color: var(--text-muted);
   cursor: pointer;
   user-select: none;
-  transition: transform 0.15s;
+  transition: transform var(--dur);
   flex-shrink: 0;
   width: 16px;
   display: inline-block;
@@ -3955,8 +3778,6 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 
 .tree-node-label {
   flex: 1;
-  font-size: var(--fs-sm);
-  color: var(--text);
   cursor: pointer;
   user-select: none;
 }
@@ -3968,16 +3789,11 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 }
 .tree-children.tree-hidden { display: none; }
 
-.tree-leaf-row {
+.tree-leaf-row {                 /* modèle : ligne en carte */
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  padding: var(--space-3) var(--space-5);
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid transparent;
 }
-.tree-leaf-row:hover { border-color: var(--border); }
 
 .tree-leaf-icon {
   font-size: var(--fs-2xs);
@@ -3987,12 +3803,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   text-align: center;
 }
 
-.tree-leaf-label {
-  flex: 1;
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-  font-style: italic;
-}
+.tree-leaf-label { flex: 1; }
 
 .tree-leaf-actions {
   display: flex;

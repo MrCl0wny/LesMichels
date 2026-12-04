@@ -2,15 +2,13 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
   <title>LesMichels</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=2" />
   <link rel="icon" type="image/png" href="icons/icon-192.png?v=2" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png?v=2" />
   <meta name="theme-color" content="#0a0e16" />
-  <link rel="stylesheet" href="style.css?v=455" />
+  <link rel="stylesheet" href="style.css?v=458" />
   <link rel="preload" href="fonts/brygada-latin.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Firebase SDK (compat) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -54,7 +52,7 @@
         <!-- Panneau de contrôle : bouton "Rejoindre soirée en cours", centré (+ Bingo / + Template :
              seulement les petits boutons des cadres Dossiers). -->
         <div class="folders-page-hero">
-          <button class="btn btn--live btn--lg home-ce-btn" id="home-btn-current-event" style="visibility:hidden">
+          <button class="btn btn--accent btn--lg home-ce-btn" id="home-btn-current-event" style="visibility:hidden">
             <i data-lucide="party-popper"></i> <span id="home-ce-label"></span>
           </button>
         </div>
@@ -127,7 +125,7 @@
       <div class="bingo-hero" id="tl-hero">
         <button class="btn btn--lg bingo-hero-path" id="tl-btn-path-dropdown" title="Aller à un dossier"><i data-lucide="road"></i> <span id="tl-path-dropdown-label"></span></button>
         <button class="btn btn--lg bingo-hero-path hidden" id="tl-btn-tierlist-dropdown" title="Choisir ou créer une liste"><i data-lucide="scroll-text"></i> <span id="tl-tierlist-dropdown-label"></span></button>
-        <button class="btn btn--live btn--lg home-ce-btn" id="tl-hero-current-event" style="display:none" title="Aller à la soirée en cours"><i data-lucide="party-popper"></i> <span id="tl-hero-ce-label"></span></button>
+        <button class="btn btn--accent btn--lg home-ce-btn" id="tl-hero-current-event" style="display:none" title="Aller à la soirée en cours"><i data-lucide="party-popper"></i> <span id="tl-hero-ce-label"></span></button>
       </div>
 
       <!-- ── Panneau de contrôle tier list (cadre séparé, comme le Bingo) ── -->
@@ -151,7 +149,7 @@
                 </label>
                 <button type="button" id="tl-show-labels-toggle" class="btn tl-shrink-0" title="Afficher ou masquer les noms sous chaque image"><i data-lucide="eye"></i> Noms</button>
                 <button type="button" id="tl-single-row-toggle" class="btn tl-shrink-0" title="Afficher chaque tier sur une seule rangée (défilement horizontal)"><i data-lucide="square"></i> Rangée unique</button>
-                <button class="btn tl-shrink-0" id="tl-btn-reset" title="Remettre toutes les images dans la zone non placée"><i data-lucide="undo-dot"></i> Reset</button>
+                <button class="btn btn--danger tl-shrink-0" id="tl-btn-reset" title="Remettre toutes les images dans la zone non placée"><i data-lucide="undo-dot"></i> Reset</button>
               </div>
               <!-- Réglages du mode Comparaison (visibles seulement dans ce mode) -->
               <div class="tl-compare-only">
@@ -296,7 +294,7 @@
            (_updateBingoHeroCeBtn). Même présentation que les gros boutons de la page Dossiers. ── -->
       <div class="bingo-hero" id="bingo-hero">
         <button class="btn btn--lg bingo-hero-path" id="btn-path-dropdown" title="Aller à un dossier&#10;Clic droit : options du dossier affiché"><i data-lucide="road"></i> <span id="path-dropdown-label"></span></button>
-        <button class="btn btn--live btn--lg home-ce-btn" id="bingo-hero-current-event" style="display:none" title="Aller à la soirée en cours"><i data-lucide="party-popper"></i> <span id="bingo-hero-ce-label"></span></button>
+        <button class="btn btn--accent btn--lg home-ce-btn" id="bingo-hero-current-event" style="display:none" title="Aller à la soirée en cours"><i data-lucide="party-popper"></i> <span id="bingo-hero-ce-label"></span></button>
       </div>
 
       <!-- Menu déroulant Chemin (mode normal) : arborescence pliable/dépliable des dossiers,
@@ -330,7 +328,7 @@
                 <span id="grid-size-display" class="subgrid-size-display">4×4</span>
                 <button class="btn btn--sm btn--square" id="btn-size-plus" title="Agrandir les grilles"><i data-lucide="plus"></i></button>
               </div>
-              <button class="btn btn--live tl-shrink-0" id="btn-generate" title="Générer aléatoirement toutes les grilles affichées"><i data-lucide="dices"></i> Générer</button>
+              <button class="btn btn--accent tl-shrink-0" id="btn-generate" title="Générer aléatoirement toutes les grilles affichées"><i data-lucide="dices"></i> Générer</button>
             </div>
           </div>
         </div>
@@ -366,13 +364,13 @@
             <div class="add-element-form cases-bulk-row">
               <button id="btn-cases-activate" class="btn btn--sm cases-bulk-btn cases-bulk-activate" disabled><i data-lucide="square-activity"></i> Activer</button>
               <button id="btn-cases-archive" class="btn btn--sm cases-bulk-btn cases-bulk-archive" disabled><i data-lucide="book"></i> Archiver</button>
-              <button id="btn-cases-delete" class="btn btn--sm cases-bulk-btn cases-bulk-delete" disabled><i data-lucide="trash"></i> Supprimer</button>
+              <button id="btn-cases-delete" class="btn btn--danger btn--sm cases-bulk-btn cases-bulk-delete" disabled><i data-lucide="trash"></i> Supprimer</button>
             </div>
             </div>
             <div class="trash-empty-confirm-inline cases-bulk-confirm hidden" id="cases-bulk-confirm">
               <span class="trash-empty-confirm-inline-text" id="cases-bulk-confirm-text"></span>
               <div class="trash-empty-confirm-inline-actions">
-                <button class="btn" id="btn-cases-bulk-confirm-yes">Oui</button>
+                <button class="btn btn--danger" id="btn-cases-bulk-confirm-yes">Oui</button>
                 <button class="btn" id="btn-cases-bulk-confirm-no">Non</button>
               </div>
             </div>
@@ -386,7 +384,7 @@
               <label class="cases-select-all"><input type="checkbox" id="cases-select-all" class="cases-sel-check"> Tout</label>
               <div class="folders-panel-sort">
                 <label for="elements-filter-tag-select">Tag</label>
-                <select id="elements-filter-tag-select" class="field folders-sort-select">
+                <select id="elements-filter-tag-select" class="field field--sm folders-sort-select">
                   <option value="">Tous</option>
                 </select>
               </div>
@@ -604,7 +602,7 @@
           </div>
           <button class="btn tl-preset-target-only" id="tl-tiers-source-preset-apply-btn" title="Appliquer ce preset">Appliquer</button>
           <button class="btn btn--square" id="tl-tiers-source-preset-edit-btn" title="Modifier ce preset"><i data-lucide="pencil"></i></button>
-          <button class="btn btn--square" id="tl-tiers-source-preset-delete-btn" title="Supprimer ce preset"><i data-lucide="trash-2"></i></button>
+          <button class="btn btn--danger btn--square" id="tl-tiers-source-preset-delete-btn" title="Supprimer ce preset"><i data-lucide="trash-2"></i></button>
         </div>
 
         <div class="tl-preset-target-only">
@@ -662,11 +660,11 @@
     </div>
     <div class="folders-panel-tree">
       <div class="modal-trash-actions-top">
-        <button class="btn" id="tl-btn-trash-empty-all"><i data-lucide="trash-2"></i> Vider la corbeille</button>
+        <button class="btn btn--danger" id="tl-btn-trash-empty-all"><i data-lucide="trash-2"></i> Vider la corbeille</button>
         <div class="trash-empty-confirm-inline hidden" id="tl-trash-empty-confirm-inline">
           <span class="trash-empty-confirm-inline-text">Suppression définitive et irréversible.</span>
           <div class="trash-empty-confirm-inline-actions">
-            <button class="btn" id="tl-btn-confirm-trash-empty"><i data-lucide="trash-2"></i> Confirmer</button>
+            <button class="btn btn--danger" id="tl-btn-confirm-trash-empty"><i data-lucide="trash-2"></i> Confirmer</button>
             <button class="btn" id="tl-btn-cancel-trash-empty">Annuler</button>
           </div>
         </div>
@@ -747,11 +745,11 @@
     </div>
     <div class="folders-panel-tree">
       <div class="modal-trash-actions-top">
-        <button class="btn" id="btn-trash-empty-all"><i data-lucide="trash-2"></i> Vider la corbeille</button>
+        <button class="btn btn--danger" id="btn-trash-empty-all"><i data-lucide="trash-2"></i> Vider la corbeille</button>
         <div class="trash-empty-confirm-inline hidden" id="trash-empty-confirm-inline">
           <span class="trash-empty-confirm-inline-text">Suppression définitive et irréversible.</span>
           <div class="trash-empty-confirm-inline-actions">
-            <button class="btn" id="btn-confirm-trash-empty"><i data-lucide="trash-2"></i> Confirmer</button>
+            <button class="btn btn--danger" id="btn-confirm-trash-empty"><i data-lucide="trash-2"></i> Confirmer</button>
             <button class="btn" id="btn-cancel-trash-empty">Annuler</button>
           </div>
         </div>
@@ -931,7 +929,7 @@
       <div class="modal-body">
         <p class="modal-msg" id="modal-clear-msg">Vider les grilles affichées ?</p>
         <div class="modal-actions">
-          <button class="btn" id="btn-confirm-clear"><i data-lucide="eraser"></i> Vider</button>
+          <button class="btn btn--danger" id="btn-confirm-clear"><i data-lucide="eraser"></i> Vider</button>
         </div>
       </div>
     </div>
@@ -962,7 +960,7 @@
       <div class="modal-body">
         <p class="modal-msg" id="modal-delete-msg"></p>
         <div class="modal-actions">
-          <button class="btn" id="btn-confirm-delete"><i data-lucide="trash-2"></i> Supprimer</button>
+          <button class="btn btn--danger" id="btn-confirm-delete"><i data-lucide="trash-2"></i> Supprimer</button>
         </div>
       </div>
     </div>
@@ -977,7 +975,7 @@
       <div class="modal-body">
         <p class="modal-msg">Remettre toutes les images dans « Non placées » ?</p>
         <div class="modal-actions">
-          <button class="btn" id="tl-btn-confirm-reset"><i data-lucide="undo-dot"></i> Reset</button>
+          <button class="btn btn--danger" id="tl-btn-confirm-reset"><i data-lucide="undo-dot"></i> Reset</button>
         </div>
       </div>
     </div>
@@ -1038,6 +1036,6 @@
     firebase.initializeApp(firebaseConfig);
     window._db = firebase.database();
   </script>
-  <script src="app.js?v=594"></script>
+  <script src="app.js?v=596"></script>
 </body>
 </html>

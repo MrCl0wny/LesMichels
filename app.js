@@ -125,7 +125,7 @@ function launchConfetti(targetEl, gridId) {
   const canvas = document.createElement('canvas');
   canvas.width  = Math.round(rect.width);
   canvas.height = Math.round(rect.height);
-  canvas.style.cssText = `position:fixed;top:${rect.top}px;left:${rect.left}px;width:${rect.width}px;height:${rect.height}px;pointer-events:none;z-index:9999;`;
+  canvas.style.cssText = `position:fixed;top:${rect.top}px;left:${rect.left}px;width:${rect.width}px;height:${rect.height}px;pointer-events:none;z-index:var(--z-top);`;
   document.body.appendChild(canvas);
   const ctx = canvas.getContext('2d');
   const colors = ['#f94144','#f3722c','#f9c74f','#90be6d','#43aa8b','#577590','#e07be5','#ffffff','#ff85e1'];
@@ -4888,7 +4888,7 @@ function _buildElementPresetDeleteConfirm(message, onConfirm) {
   const actions = document.createElement('div');
   actions.className = 'element-preset-delete-confirm-actions';
   const yes = document.createElement('button');
-  yes.className = 'btn';
+  yes.className = 'btn btn--danger';
   yes.textContent = 'Supprimer';
   yes.addEventListener('click', () => { _elementPresetPendingDelete = null; onConfirm(); });
   const no = document.createElement('button');
@@ -6160,7 +6160,7 @@ function _renderGridsModalList() {
       const txt = document.createElement('span');
       txt.textContent = `Supprimer « ${g.name} » ?`;
       const yes = document.createElement('button');
-      yes.className = 'btn';
+      yes.className = 'btn btn--danger';
       yes.textContent = 'Oui';
       yes.addEventListener('click', ev => { ev.stopPropagation(); conf.remove(); deleteGrid(g.id); });
       const no = document.createElement('button');
@@ -6541,6 +6541,7 @@ function _uiDialogOpen(mode, message, { title, okLabel, danger = false, defaultV
   input.placeholder = placeholder;
   const okBtn = document.getElementById('btn-modal-dialog-ok');
   okBtn.textContent = okLabel;
+  okBtn.classList.toggle('btn--danger', !!danger);   // confirmation d'une suppression : bouton rouge
   document.getElementById('modal-dialog').classList.remove('hidden');
   setTimeout(() => { if (mode === 'prompt') { input.focus(); input.select(); } else okBtn.focus(); }, 50);
   return new Promise(resolve => { _uiDialogResolve = resolve; });
@@ -6665,7 +6666,7 @@ function buildColorPicker(initial = '#e85b47') {
     + row('l', 'Clarté', 0, 100, 0.1) + row('a', 'Opacité', 0, 100, 1)
     + '</div></div>'
     + '<div class="color-picker-code-row">'
-    + '<input type="text" class="field modal-text-input color-picker-code" spellcheck="false" />'
+    + '<input type="text" class="field field--sm modal-text-input color-picker-code" spellcheck="false" />'
     + '<div class="color-picker-modes"><button type="button" class="color-picker-mode active" data-mode="oklch">OKLCH</button><button type="button" class="color-picker-mode" data-mode="rgb">RVB</button></div>'
     + (window.EyeDropper ? '<button type="button" class="btn btn--sm btn--square color-picker-eyedropper" title="Pipette"><i data-lucide="pipette"></i></button>' : '')
     + '</div></div>';
@@ -11873,7 +11874,7 @@ function _tlSyncCustomPresetDropdown(customPresets, tl, id) {
     const box = document.createElement('div');
     box.className = 'element-preset-delete-confirm tl-preset-delete-confirm';
     box.innerHTML = '<div></div><div class="element-preset-delete-confirm-actions">'
-      + '<button class="btn">Supprimer</button><button class="btn">Annuler</button></div>';
+      + '<button class="btn btn--danger">Supprimer</button><button class="btn">Annuler</button></div>';
     box.firstChild.textContent = `Supprimer le preset "${preset.name}" ?`;
     const [yes, no] = box.querySelectorAll('button');
     yes.onclick = () => {
@@ -12140,7 +12141,7 @@ function _tlRenderPresetEditTiers() {
     row.appendChild(label);
 
     const del = document.createElement('button');
-    del.className = 'btn';
+    del.className = 'icon-btn icon-btn--del';   // croix de suppression (grise, rouge au survol)
     del.title = 'Supprimer ce tier';
     del.innerHTML = '<i data-lucide="x"></i>';
     del.addEventListener('click', () => {
