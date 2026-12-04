@@ -101,7 +101,7 @@
                      230 bleu ciel, 260 bleu, 290 violet
      Pour changer seulement l'intensité d'une couleur, on ne touche qu'au nombre du milieu. */
 
-  /* Fonds, du plus sombre au plus clair (bleutés, imposés à tous) */
+  /* Fonds et contours */
   --bg:           oklch(16.4% 0.018 264);   /* fond de la page */
   --surface:      oklch(21.7% 0.03 261);    /* cadres, panneaux, modals */
   --surface-2:    oklch(26% 0.037 262);     /* éléments posés dans un cadre (boutons neutres, cases, lignes) */
@@ -110,26 +110,25 @@
 
   /* Textes */
   --text:          oklch(93.3% 0.011 286);  /* texte normal */
-  --text-muted:    oklch(58.7% 0.033 285);  /* texte secondaire, indications, textes vides, textes grisés des champs */
+  --text-muted:    oklch(58.7% 0.033 285);  /* texte secondaire, indications, textes vides, texte d'exemple des champs */
   --white:         oklch(100% 0 0);         /* texte des boutons, contours de mise en évidence */
-  --text-on-light: oklch(17.8% 0 0);        /* texte sur fond clair (couleurs des tiers) */
+  --text-on-light: oklch(17.8% 0 0);        /* texte posé sur la couleur d'un tier */
 
-  /* Couleurs vives. Il y a aujourd'hui TROIS bleus (ceux du look actuel) : quand le bleu principal
-     sera choisi, --blue-deep et --sky pourront être calculés à partir de --blue. */
-  --blue:         oklch(71.4% 0.143 254.6);    /* bleu principal : coché, choisi, champ actif, élément sélectionné, étoile */
-  --blue-deep:    oklch(48.8% 0.217 264.4);    /* bleu foncé : « + Dossier », icônes dossier, pastille New */
-  --sky:          oklch(75.4% 0.139 232.7);    /* bleu vif : soirée en cours, Création, Générer */
-  --green:        oklch(52.7% 0.137 150);      /* boutons « + … » */
+  /* Couleurs de mise en évidence. --blue-deep et --sky pourront un jour être calculées à partir de --blue. */
+  --blue:         oklch(71.4% 0.143 254.6);    /* coché, choisi, champ actif, élément sélectionné, étoile favori */
+  --blue-deep:    oklch(48.8% 0.217 264.4);    /* « + Dossier », icônes dossier */
+  --sky:          oklch(75.4% 0.139 232.7);    /* boutons mis en valeur : soirée en cours, Création, Générer */
+  --green:        oklch(52.7% 0.137 150);      /* boutons « + … » (sauf « + Dossier ») */
   --red:          oklch(65.1% 0.179 30.6);     /* supprimer, erreurs */
   --orange:       oklch(70.49% 0.1867 47.6);   /* case cochée (Bingo) */
   --mint:         oklch(79.9% 0.166 154.6);    /* ligne de bingo */
-  --logo-orange:  oklch(72.9% 0.162 58.8);     /* "Michels" du logo (orange des cases de icons/icon.svg) */
+  --logo-orange:  oklch(72.9% 0.162 58.8);     /* "Michels" du logo (même couleur que les cases de icons/icon.svg) */
   --logo-text:    var(--white); /* "Les" du logo et nom de la page en dessous */
 
-  /* Noir et blanc transparents */
+  /* Voiles et contours transparents */
   --overlay:         rgba(0, 0, 0, 0.6);           /* fond assombri derrière les modals */
   --shade:           rgba(0, 0, 0, 0.72);          /* bandeau sombre posé sur une image (nom, zoom) */
-  --shade-soft:      rgba(0, 0, 0, 0.35);          /* ombre légère (bas des boutons d'envoi du Diaporama) */
+  --shade-soft:      rgba(0, 0, 0, 0.35);          /* bas des boutons d'envoi du Diaporama */
   --hover-veil:      rgba(255, 255, 255, 0.15);    /* survol d'une icône posée sur une couleur (roue d'un tier) */
   --dot-ring:        rgba(255, 255, 255, 0.15);    /* fin contour d'une pastille de couleur (presets de tiers) */
   --dot-ring-strong: rgba(255, 255, 255, 0.25);    /* … plus marqué (pastille du tier en Diaporama) */
@@ -147,13 +146,13 @@
   --accent-border-hover: color-mix(in oklab, var(--sky), white 60%);
 
   --danger-soft:   color-mix(in srgb, var(--red) 12%, transparent);
-  --danger-border: oklch(47.5% 0.173 29.7);                                    /* à part : rouge plus sombre (confirmation de suppression) */
+  --danger-border: oklch(47.5% 0.173 29.7);                                    /* contour d'une confirmation de suppression (valeur à part) */
 
   --checked-veil:  color-mix(in srgb, var(--orange) 38%, transparent);
-  --checked-text:  oklch(83.7% 0.117 66.3);                                    /* à part : orange clair */
+  --checked-text:  oklch(83.7% 0.117 66.3);                                    /* texte d'une case cochée (valeur à part) */
 
   --bingo-glow:    color-mix(in srgb, var(--mint) 35%, transparent);
-  --bingo-line:    oklch(72.3% 0.192 149.6 / 0.4);                    /* à part : voile vert un peu plus soutenu */
+  --bingo-line:    oklch(72.3% 0.192 149.6 / 0.4);                    /* fond d'une case de ligne de bingo (valeur à part) */
 
   /* ══════════ RÔLES : à quoi sert chaque couleur ══════════ */
   /* Boutons (cf composant .btn) */
@@ -168,8 +167,8 @@
   --plus-gap:             var(--space-7);             /* écart entre gros boutons */
 
   /* Petits boutons d'icône seule : ⋮, croix, étoile (cf modèle « petit bouton d'icône ») */
-  --icon-btn:          var(--text-muted);   /* au repos : gris discret */
-  --icon-btn-hover:    var(--text);         /* au survol (croix de suppression : rouge, cf --danger) */
+  --icon-btn:          var(--text-muted);   /* au repos */
+  --icon-btn-hover:    var(--text);         /* au survol (les croix de suppression prennent --danger) */
   --icon-btn-hover-bg: var(--surface-3);    /* fond au survol */
 
   /* Champs, menus et choix (cf composant .field) */
@@ -195,7 +194,7 @@
 
   /* Textes */
   --frame-title:   var(--text-muted);   /* petits titres en MAJUSCULES (cadres, fenêtres, Non placés) */
-  --label-text:    var(--text-muted);   /* petites étiquettes grises (Trier par, titres de champs, légendes) */
+  --label-text:    var(--text-muted);   /* petites étiquettes (Trier par, titres de champs, légendes) */
   --empty-text:    var(--text-muted);   /* textes « vide » (Aucun dossier ici, Vide.…) */
   --highlight:     var(--white);        /* contour de mise en évidence (dernière case cochée, élément encadré) */
 
@@ -206,9 +205,9 @@
   /* Bingo */
   --checked:       var(--orange);       /* case cochée : contour */
   --bingo-green:   var(--mint);         /* ligne de bingo : contour, texte */
-  --star:          var(--choice);       /* étoile « favori » : bleu clair comme tout ce qui est choisi */
+  --star:          var(--choice);       /* étoile « favori » (suit ce qui est choisi) */
   --grid-title:    var(--text);         /* titre au-dessus de chaque grille (et de chaque liste en Comparaison) */
-  --new-dot:       var(--plus-blue);    /* pastille des cases nouvelles (« New ») */
+  --new-dot:       oklch(48.8% 0.217 264.4);   /* pastille des cases nouvelles (« New ») */
 
   /* Tier List */
   --selected:      var(--choice);       /* élément sélectionné (cadre) */
