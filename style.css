@@ -232,6 +232,42 @@
   /* Aucune couleur écrite en dur plus bas : les lignes des curseurs du sélecteur de couleur
      (buildColorPicker) sont calculées en JS. */
 
+  /* ══════════ ICÔNES : taille, épaisseur du trait et couleur, par rôle ══════════
+     currentColor = la couleur du texte de l'élément (l'icône suit alors ses survols et ses états).
+     Exceptions réglées à part : flèches du Diaporama, étoile du titre des grilles, étoile des Préférences. */
+  /* Boutons avec texte (Stats, Noms, Générer, Chemin…) */
+  --icon-size-btn:    16px;           /* icônes des boutons : taille */
+  --icon-stroke-btn:  2;              /* icônes des boutons : épaisseur du trait */
+  --icon-color-btn:   currentColor;   /* icônes des boutons : couleur */
+
+  /* Petites icônes seules (⋮, croix, étoile) */
+  --icon-size-solo:   16px;           /* petites icônes seules : taille */
+  --icon-stroke-solo: 2;              /* petites icônes seules : épaisseur du trait */
+  --icon-color-solo:  currentColor;   /* petites icônes seules : couleur */
+
+  /* Lignes de dossiers, bingos et templates (cadre Dossiers, à venir, menus Chemin) */
+  --icon-size-row:    16px;           /* icônes des lignes : taille */
+  --icon-stroke-row:  2;              /* icônes des lignes : épaisseur du trait */
+  --icon-color-row:   currentColor;   /* icônes des lignes : couleur */
+
+  /* Lignes des menus (clic droit, Profil, Mode, tri) */
+  --icon-size-menu:   16px;           /* icônes des menus : taille */
+  --icon-stroke-menu: 2;              /* icônes des menus : épaisseur du trait */
+  --icon-color-menu:  currentColor;   /* icônes des menus : couleur */
+
+  /* Titres des panneaux (Création, Cases, Idées, Corbeille, colonnes Bingo et Liste) */
+  --icon-size-title:   16px;          /* icônes des titres : taille */
+  --icon-stroke-title: 2;             /* icônes des titres : épaisseur du trait */
+  --icon-color-title:  currentColor;  /* icônes des titres : couleur */
+
+  /* Toutes les autres icônes (Emplacement, flèches et poignées, roue d'un tier, loupe, alertes) */
+  --icon-size:        16px;           /* autres icônes : taille */
+  --icon-stroke:      2;              /* autres icônes : épaisseur du trait */
+  --icon-color:       currentColor;   /* autres icônes : couleur */
+
+  /* Icône dossier, partout (fermé et ouvert) */
+  --icon-folder:      var(--plus-blue);   /* icône dossier : trait et remplissage */
+
   /* ══════════ ANIMATIONS ══════════ */
   --dur:        0.15s;               /* durée unique de toutes les animations (survol, appui, glisser, fondus) */
   --transition: var(--dur) ease;     /* « tout ce qui change » */
@@ -258,18 +294,36 @@ button, input, select, textarea { font-family: inherit; }
 
 /* Icônes Lucide */
 [data-lucide] {
-  width: 16px;
-  height: 16px;
+  width: var(--i-size, var(--icon-size));
+  height: var(--i-size, var(--icon-size));
   vertical-align: -3px;
   margin-right: var(--space-2);
   fill: none;
-  stroke: currentColor;
+  stroke: var(--i-color, var(--icon-color));
+  stroke-width: var(--i-stroke, var(--icon-stroke));
 }
-/* Icônes dossier (fermé / ouvert) : même bleu que "+ Dossier". */
+/* Rôles des icônes (réglages dans :root, section ICÔNES) : chaque élément passe les réglages de
+   son rôle à ses icônes ; une icône hors de ces éléments prend ceux des « autres icônes ». */
+.btn { --i-size: var(--icon-size-btn); --i-stroke: var(--icon-stroke-btn); --i-color: var(--icon-color-btn); }
+.icon-btn,
+.fp-folder-ctx-btn,
+.grid-tab-ctx-btn,
+.grid-tab-main-btn,
+.grid-title-main-btn,
+.grid-tab-del-btn,
+.elem-menu-btn,
+.modal-close,
+.element-preset-fav-btn { --i-size: var(--icon-size-solo); --i-stroke: var(--icon-stroke-solo); --i-color: var(--icon-color-solo); }
+.fp-folder-icon,
+.fp-recent-icon,
+.tl-path-menu-icon { --i-size: var(--icon-size-row); --i-stroke: var(--icon-stroke-row); --i-color: var(--icon-color-row); }
+.ctx-menu-item { --i-size: var(--icon-size-menu); --i-stroke: var(--icon-stroke-menu); --i-color: var(--icon-color-menu); }
+.folders-panel-title { --i-size: var(--icon-size-title); --i-stroke: var(--icon-stroke-title); --i-color: var(--icon-color-title); }
+/* Icônes dossier (fermé / ouvert) : même bleu que "+ Dossier" (cf --icon-folder). */
 [data-lucide="folder"],
 [data-lucide="folder-closed"],
-[data-lucide="folder-open"] { stroke: var(--plus-blue); fill: var(--plus-blue); }
-/* Taille unique 16px pour toutes les icônes (seules exceptions : flèches du Diaporama, étoile du titre
+[data-lucide="folder-open"] { stroke: var(--icon-folder); fill: var(--icon-folder); }
+/* Tailles des icônes : cf section ICÔNES du :root (exceptions : flèches du Diaporama, étoile du titre
    des grilles). margin-right: 0 = icône seule dans son bouton (pas d'écart avec un texte). */
 .path-menu-sort-btn [data-lucide],
 .grid-tab-ctx-btn [data-lucide],
@@ -760,7 +814,7 @@ input[type="radio"] { accent-color: var(--choice); }
   color: var(--logo-text);
   letter-spacing: 0.04em;
 }
-.page-switcher-sub svg { width: 16px; height: 16px; }
+.page-switcher-sub svg { width: var(--icon-size); height: var(--icon-size); }
 /* Petit bouton Profil tout en haut à droite. */
 .btn-profile-header.page-profile-btn {
   position: absolute;
