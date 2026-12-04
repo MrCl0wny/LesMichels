@@ -60,7 +60,7 @@
         <div class="folders-page-columns">
 
         <!-- ── Colonne Bingo ── -->
-        <div class="folders-page-panel" id="folders-page-panel-bingo">
+        <div class="folders-page-panel">
           <div class="folders-panel-header">
             <span class="folders-panel-title"><i data-lucide="grid-3x3"></i> Dossiers Bingo</span>
             <button class="btn btn--plus btn-new-grid hidden" id="btn-new-grid" title="Nouvelle grille"><span>+ Grille</span></button>
@@ -86,7 +86,7 @@
         </div>
 
         <!-- ── Colonne Tier List ── -->
-        <div class="folders-page-panel" id="folders-page-panel-tierlist">
+        <div class="folders-page-panel">
           <div class="folders-panel-header">
             <span class="folders-panel-title"><i data-lucide="scroll"></i> Dossiers Tier List</span>
             <button class="btn folders-page-btn-presets" id="folders-page-btn-presets-tiers" title="Preset tiers"><i data-lucide="settings"></i> Preset tiers</button>
@@ -141,7 +141,7 @@
             <div class="ctrl-row-toolbar-left">
               <button class="btn tl-shrink-0" id="tl-btn-add-tier" title="Gérer les tiers : presets, import, ajout"><i data-lucide="settings"></i> Tiers</button>
               <div class="tl-list-options-frame" id="tl-list-options-frame">
-                <label class="tl-toggle-label tl-shrink-0" id="tl-img-size-label" title="Régler la taille des images (100–200 px)">
+                <label class="tl-toggle-label tl-shrink-0" title="Régler la taille des images (100–200 px)">
                   <span class="tl-toggle-label-head">Taille <input type="number" id="tl-img-size-value-input" min="100" max="200" value="100" class="field tl-split-value-input" /></span>
                   <div class="tl-toggle-label-slider-row">
                     <input type="range" id="tl-img-size-slider" min="100" max="200" value="100" class="tl-slider" />
@@ -447,9 +447,9 @@
         <div id="tl-modal-new-preset-wrap">
           <span class="modal-folder-select-label">Preset de tiers</span>
           <select id="tl-modal-new-preset-select" class="field modal-folder-select hidden"></select>
-          <div class="tl-preset-dropdown" id="tl-modal-new-preset-dropdown">
-            <button type="button" class="field field--menu tl-preset-dropdown-btn" id="tl-modal-new-preset-dropdown-btn"></button>
-            <div class="tl-preset-dropdown-list hidden" id="tl-modal-new-preset-dropdown-list"></div>
+          <div class="tl-preset-dropdown">
+            <button type="button" class="field field--menu tl-preset-dropdown-btn"></button>
+            <div class="tl-preset-dropdown-list hidden"></div>
           </div>
           <button type="button" class="btn" id="tl-modal-new-import-tiers-btn">Importer tiers</button>
         </div>
@@ -877,7 +877,7 @@
       </div>
       <div class="modal-body">
         <div class="prefs-section">
-          <div class="prefs-section-title"><i data-lucide="star"></i> Grille favorite par défaut</div>          <div class="prefs-chips" id="prefs-fav-title-chips">
+          <div class="prefs-section-title"><i data-lucide="star"></i> Grille favorite par défaut</div>          <div class="prefs-chips">
             <button type="button" class="prefs-chip" data-value="">Aucune</button>
             <button type="button" class="prefs-chip" data-value="Jérôme">Jérôme</button>
             <button type="button" class="prefs-chip" data-value="Adrien">Adrien</button>
@@ -943,7 +943,7 @@
         <h3>Définir comme soirée en cours</h3>
       </div>
       <div class="modal-body">
-        <p class="modal-msg" id="modal-current-event-msg">Définir ce dossier comme soirée en cours ?</p>
+        <p class="modal-msg">Définir ce dossier comme soirée en cours ?</p>
         <div class="modal-actions">
           <button class="btn" id="btn-confirm-current-event"><i data-lucide="party-popper"></i> Définir</button>
         </div>
@@ -1016,7 +1016,7 @@
         <form id="form-email-signin" class="auth-email-form">
           <input class="field" type="text" id="input-email-signin" placeholder="Pseudo" autocomplete="username" required />
           <input class="field" type="password" id="input-password-signin" placeholder="Mot de passe" autocomplete="current-password" required />
-          <button type="submit" class="btn" id="btn-email-signin">Se connecter</button>
+          <button type="submit" class="btn">Se connecter</button>
         </form>
       </div>
     </div>
@@ -1036,6 +1036,6 @@
     firebase.initializeApp(firebaseConfig);
     window._db = firebase.database();
   </script>
-  <script src="app.js?v=597"></script>
+  <script src="app.js?v=598"></script>
 </body>
 </html>

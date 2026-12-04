@@ -607,7 +607,7 @@ let _mainGridByFolder = {};
 
 // Préférences "grille favorite" (= grille principale) — modal Préférences :
 // _localFavGridTitle : titre de grille mis en favori par défaut dans chaque bingo ('' = aucun).
-// La favorite est toujours à gauche des autres grilles (imposé à tous, 2026-12-02 : plus de réglage).
+// La favorite est toujours à gauche des autres grilles (imposé à tous, sans réglage).
 // Un choix explicite (étoile) dans un dossier prime toujours sur le titre par défaut ; retirer l'étoile
 // stocke _MAIN_GRID_NONE (et non une suppression), sinon le titre par défaut la remettrait aussitôt.
 let _localFavGridTitle = '';
@@ -1125,7 +1125,7 @@ function setCurrentEventFolder(id) {
 
 let _pendingCurrentEventFolderId = null;
 
-// Définir / retirer la soirée en cours : immédiat, sans confirmation (demandé 2026-11-30).
+// Définir / retirer la soirée en cours : immédiat, sans confirmation (demandé).
 function confirmSetCurrentEventFolder(id) {
   setCurrentEventFolder(id);
 }
@@ -1150,7 +1150,7 @@ function confirmSetCurrentEventTierlist(id) {
   const tlRaw = (tlState.tierlists || []).find(t => t.id === id);
   const root = tlRaw && typeof _tlGroupRoot === 'function' ? _tlGroupRoot(tlRaw) : tlRaw;
   const targetId = root ? root.id : id;
-  // Définir / retirer : immédiat, sans confirmation (demandé 2026-11-30).
+  // Définir / retirer : immédiat, sans confirmation (demandé).
   setCurrentEventTierlist(targetId);
 }
 
@@ -1238,7 +1238,7 @@ function createFolder(name, parentId = null, numbering = null, type = 'folder', 
 }
 
 // async : activer un dossier-bingo doit charger son contenu lourd (et celui de ses frères-épisodes
-// pour NEW/Stats) AVANT de rendre l'UI qui en dépend — cf plan §2 "Déclenchement". Ne fait jamais
+// pour NEW/Stats) AVANT de rendre l'UI qui en dépend. Ne fait jamais
 // d'écriture (aucun saveState/_bingoSave* dans cette chaîne), uniquement lecture + fusion mémoire.
 async function switchFolder(id) {
   // Changer de bingo referme "Création" ; renderGrid() le rouvre s'il reste une grille à générer.
@@ -1275,7 +1275,7 @@ async function switchFolder(id) {
 
 // async : le snapshot poussé en corbeille (trashPush) doit contenir le contenu lourd complet du
 // dossier ET de tous ses descendants bingo — sans ça une restauration ultérieure perdrait
-// elements/grids si le dossier n'était pas déjà chargé en mémoire (plan §3, pattern 3d).
+// elements/grids si le dossier n'était pas déjà chargé en mémoire.
 async function deleteFolder(id) {
   const folder = findFolderById(state.folders, id);
   if (folder) await _bingoEnsureFoldersLoaded(_collectBingoFolderIds(folder));
@@ -1304,7 +1304,7 @@ async function deleteFolder(id) {
       _bingoUpdateActiveSeasonSubscription();
     }
   }
-  // Ordre important (cf plan §3d) : la corbeille D'ABORD, l'index ENSUITE — pour ne jamais perdre la
+  // Ordre important : la corbeille D'ABORD, l'index ENSUITE — pour ne jamais perdre la
   // trace du dossier supprimé si la 2e écriture échouait entre les deux. Les noeuds bingo/data/<id>
   // des dossiers-bingo supprimés ne sont pas explicitement effacés (coût faible, laissés en place).
   _bingoSaveTrash();
@@ -1336,7 +1336,7 @@ function archiveFolder(id) {
   _homeRenderHero();
 }
 
-// Archivage automatique PERMANENT (demandé 2026-11-30) : tout dossier conteneur (pas un bingo) dont aucun
+// Archivage automatique PERMANENT (demandé) : tout dossier conteneur (pas un bingo) dont aucun
 // sous-dossier/bingo n'est non archivé — vide compris — est archivé, en remontant l'arbre (un parent
 // dont c'est le dernier élément non archivé s'archive aussi). Appelé avant chaque écriture de l'index
 // (_bingoSaveIndex) et à la réception de l'index (réécrit si réparé). N'écrit rien. Renvoie true si changé.
@@ -1424,7 +1424,7 @@ async function duplicateFolder(id, name, explicitNumbering) {
   }
   remapIds(copy);
   // Grilles (non archivées) de la copie générées d'office quand le bingo a assez de cases actives pour
-  // leur taille (demandé 2026-11-30) — même tirage que Générer (generateOneGrid), cases décochées ;
+  // leur taille (demandé) — même tirage que Générer (generateOneGrid), cases décochées ;
   // sinon elles restent vides, à générer à la main comme avant.
   (function fillGrids(f) {
     const archivedIds = f.archivedElementIds || [];
@@ -1466,7 +1466,7 @@ async function duplicateFolder(id, name, explicitNumbering) {
   _selectedGridIds = (activeCopy?.grids || []).filter(g => !g.archived).map(g => g.id).slice(0, MAX_VISIBLE_GRIDS);
   saveLocalSelectedGrids(_selectedGridIds);
   // Chaque nouveau dossier-bingo de la copie a son propre noeud bingo/data/<id> à créer, en plus de
-  // l'index (structure + métadonnées légères) — cf plan §3, pattern 3c.
+  // l'index (structure + métadonnées légères).
   _collectBingoFolderIds(copy).forEach(_bingoSaveFolder);
   _bingoSaveIndex();
   renderAllFolders();
@@ -1508,7 +1508,7 @@ function moveFolder(id, targetParentId) {
     state.folders.push(folder);
   }
   // Seule la structure (parent/position) change — le contenu lourd du dossier déplacé ne bouge pas,
-  // même si c'est un dossier-bingo (son id ne change pas) : index seul (plan §3, pattern 3a).
+  // même si c'est un dossier-bingo (son id ne change pas) : index seul.
   _bingoSaveIndex();
   renderAllFolders();
   renderElements();
@@ -1702,7 +1702,7 @@ function _collectAllBingoFolderIds(foldersArray) {
 
 // Version allégée d'un dossier pour l'index : conserve la structure (folders/children récursifs)
 // mais retire les champs lourds (elements/archivedElementIds/persistentCheckedIds) sauf pour un
-// dossier non-bingo qui les garde (vieux thème racine avec elements mais grids:[], cf plan §1) —
+// dossier non-bingo qui les garde (vieux thème racine avec elements mais grids:[]) —
 // et allège chaque grille (retire g.grid, le tableau de cellules).
 function _bingoIndexFolder(f) {
   const bingo = _isFolderBingo(f);
@@ -1734,7 +1734,7 @@ function _bingoBuildIndexPayload() {
 }
 
 // Contenu lourd d'UN dossier-bingo précis (autonome : grids[] complet avec cellules, redondant avec
-// l'index sur id/archived/hidden/title/locked — voulu, cf plan §1). activeGridId n'a jamais été un
+// l'index sur id/archived/hidden/title/locked — voulu). activeGridId n'a jamais été un
 // champ d'UI affiché (la vraie sélection visible est _selectedGridIds, local uniquement) mais était
 // inclus dans l'ancien saveState() complet — conservé ici pour ne rien perdre silencieusement.
 function _bingoBuildFolderPayload(folderId) {
@@ -1775,7 +1775,7 @@ function _bingoSaveFolder(folderId) {
   // Marquer le dossier "chargé" AVANT le .set() : sur le shim de test (et potentiellement en conditions
   // réelles avec écho local Firebase), .set() peut redéclencher SYNCHRONEMENT le listener d'index (le
   // .set() sur bingo/data ne le déclenche pas lui-même, mais un _bingoSaveIndex() qui suit immédiatement
-  // dans le même appelant, si — cf plan §3, presque tous les patterns 1 enchaînent _bingoSaveFolder PUIS
+  // dans le même appelant, si — presque tous les appelants enchaînent _bingoSaveFolder PUIS
   // _bingoSaveIndex). Sans ce marquage, _mergeLight verrait ce dossier comme "jamais chargé" et
   // écraserait son contenu lourd tout juste écrit avec les grilles allégées de l'index (perte du
   // tableau grid[] de cellules en pleine écriture).
@@ -1816,7 +1816,7 @@ function _bingoSaveTrash() {
 // Fusionne le contenu lourd reçu de bingo/data/<folderId> dans le dossier correspondant en mémoire.
 // Écrase grids[].archived avec la valeur de l'index (source de vérité pour ce flag, cf archiveFolder
 // qui ne réécrit que l'index) — sinon rouvrir un dossier archivé-puis-désarchivé pourrait réafficher
-// un état obsolète si son noeud data n'a pas été resauvegardé depuis l'archivage (plan §3, pattern 3b).
+// un état obsolète si son noeud data n'a pas été resauvegardé depuis l'archivage.
 function _bingoMergeDataIntoState(folderId, rawData) {
   const f = findFolderById(state.folders, folderId);
   if (!f) return;
@@ -1882,8 +1882,8 @@ function _bingoEnsureFoldersLoaded(folderIds) {
 // parent le plus proche, ou lui-même s'il est déjà à la racine) et tous les épisodes de cette saison.
 // Réutilise _findStatsScopeFolder/_collectEpisodeFolders telles quelles (déjà lisibles depuis l'index
 // seul, aucune des deux ne touche folder.grids[].grid) — ne fait AUCUNE écriture, uniquement des
-// .once('value') en lecture + fusion mémoire, jamais _bingoSaveFolder/_bingoSaveIndex (cf plan §2,
-// point central validé : lecture et écriture restent strictement découplées).
+// .once('value') en lecture + fusion mémoire, jamais _bingoSaveFolder/_bingoSaveIndex
+// (lecture et écriture restent strictement découplées).
 async function _bingoEnsureSeasonLoaded(folderId) {
   const folder = findFolderById(state.folders, folderId);
   if (!folder) return;
@@ -1971,7 +1971,7 @@ async function trashRestore(idx) {
     }
   }
 
-  // DATA avant INDEX (même règle que Tier List, cf plan §3 pattern 3e) : si la 2e écriture échouait,
+  // DATA avant INDEX (même règle que Tier List) : si la 2e écriture échouait,
   // le contenu restauré resterait au moins présent dans son propre noeud data.
   restoredBingoFolderIds.forEach(_bingoSaveFolder);
   _bingoSaveTrash();
@@ -2469,8 +2469,7 @@ function renderGridsBreadcrumb() {
   pathLabel.textContent = path.map(f => f.name).join(' \\ '); // Racine : icône seule, sans texte
 }
 
-// Dossiers et bingos archivés (cf archiveFolder) : toujours affichés, en grisé (classe is-archived) —
-// plus de réglage Afficher/Masquer archives (supprimé 2026-11-30).
+// Dossiers et bingos archivés (cf archiveFolder) : toujours affichés, en grisé (classe is-archived).
 
 // Fil d'Ariane en haut des menus de choix de dossier (Chemin Bingo / Tier List, Dossier cible des
 // presets, Emplacement des fenêtres) : même rendu que le cadre Dossiers ("Racine \ A \ B", le dernier
@@ -2498,7 +2497,7 @@ function _menuBreadcrumbEl(path, onNavigate, allowCurrent = false) {
   return el;
 }
 
-// ── Bouton Chemin (mode normal) : même navigation que le cadre Dossiers (demandé 2026-11-30) — fil
+// ── Bouton Chemin (mode normal) : même navigation que le cadre Dossiers (demandé) — fil
 // d'Ariane "Racine \ …" en haut, seul le contenu du dossier ouvert (_pathMenuNavId) est listé. Clic sur
 // un dossier : l'ouvre dans le menu ET l'affiche sur la page ; clic sur un bingo : l'affiche (le menu
 // reste ouvert). Les dossiers bingo sont imbriqués (folder.folders), pas une liste plate avec parentId.
@@ -2990,8 +2989,8 @@ function openFoldersPage(tab) {
 // Stub de compat : ancien nom encore appelé depuis un call site historique.
 function openTlSidebar() { openFoldersPage('tierlist'); }
 
-// "+ Bingo" (petit bouton du cadre Dossiers Bingo) : même mécanisme que "Nouveau Bingo" sur l'ancienne
-// page d'accueil (_homeNewGridAfterFolder) — la modal "Nouveau dossier" affiche en plus sa section
+// "+ Bingo" (petit bouton du cadre Dossiers Bingo) : via _homeNewGridAfterFolder —
+// la modal "Nouveau dossier" affiche en plus sa section
 // grille, dossier + première grille créés en une seule action. Emplacement prérempli = chemin affiché
 // dans la colonne Dossiers Bingo ; après création, on part sur la page Bingo, sur le nouveau bingo
 // (cf confirmNewTheme). Le "+ Template" du cadre Dossiers Tier List est câblé plus bas (tlOpenNewTemplateModal).
@@ -3482,7 +3481,7 @@ function buildSingleGrid(t, g, isActive, totalGrids = 1, isSecondary = false) {
       if (cell.checked && cell.elementId === lastCheckedId) div.classList.add('last-checked');
       if (prevEpisodeTexts && el && !prevEpisodeTexts.has((el.text || '').trim().toLowerCase())) {
         const newBadge = document.createElement('span');
-        newBadge.className = 'bingo-cell-new-badge';   // petite pastille sans texte (2026-12-03)
+        newBadge.className = 'bingo-cell-new-badge';   // petite pastille sans texte
         div.appendChild(newBadge);
       }
 
@@ -3514,7 +3513,7 @@ function buildSingleGrid(t, g, isActive, totalGrids = 1, isSecondary = false) {
         // chaque input). touchFolderChain ci-dessus met à jour updatedAt seulement en mémoire ; "Récents"
         // se resynchronise dès la prochaine action qui écrit réellement l'index (créer/renommer/etc).
         // AUCUN autre dossier-bingo (ex. un épisode frère chargé pour NEW/Stats) n'est jamais transmis
-        // à un .set(), même si plusieurs sont en mémoire en même temps (cf plan §2, point central).
+        // à un .set(), même si plusieurs sont en mémoire en même temps.
         if (!sNow) return;
         _bingoSaveFolder(sNow.id);
         // Toujours une mise à jour ciblée des seules cellules affectées (cf _patchCellsAfterCheck),
@@ -4217,7 +4216,7 @@ function _setupFolderTreeDropdown(selectEl, btnEl, rootFolders, rootLabel, stora
     selectEl.dispatchEvent(new Event('change'));
   }
 
-  // Navigation comme le cadre Dossiers (2026-11-30) : fil d'Ariane "Racine \ …" en haut, seuls les
+  // Navigation comme le cadre Dossiers : fil d'Ariane "Racine \ …" en haut, seuls les
   // sous-dossiers du dossier ouvert (navId) sont listés ; clic = l'ouvrir ; "Choisir ce dossier" (en
   // bas) valide le dossier ouvert. Les dossiers exclus (excludeFn : bingos, dossier déplacé…) ne sont
   // jamais listés ni ouvrables ; les archivés restent proposés (choix utilisateur).
@@ -4540,7 +4539,7 @@ function confirmNewTheme() {
     // Nouveau bingo : cadre Cases toujours sur l'onglet "Actives".
     document.querySelector('.tab-btn[data-tab="active"]')?.click();
     // Rejoindre directement le Bingo qu'on vient de créer (comme "Rejoindre Bingo"), y compris depuis
-    // la page Dossiers (demandé 2026-11-05 ; avant, on y restait).
+    // la page Dossiers (demandé).
     if (typeof _homeGoToBingoFolder === 'function') _homeGoToBingoFolder(folder.id);
   }
 }
@@ -4656,7 +4655,7 @@ function _setFavElementPreset(id, fav) {
 
 // Arbre du menu "Dossier cible" : seuls les dossiers-bingo ont des cases, on ne garde donc que les
 // branches qui en contiennent (les dossiers conteneurs restent affichés pour la hiérarchie).
-// Archivés compris (affichés en grisé, demandé 2026-11-30).
+// Archivés compris (affichés en grisé, demandé).
 function _buildElementPresetTargetTree(folders) {
   return (folders || []).map(f => {
     const children = _buildElementPresetTargetTree(f.folders);
@@ -4684,7 +4683,7 @@ function _setElementPresetsTarget(id) {
 const _elementPresetTargetMenu = document.getElementById('element-preset-target-menu');
 const _elementPresetTargetBtn = document.getElementById('element-preset-target-btn');
 
-// Navigation comme le cadre Dossiers (2026-11-30) : fil d'Ariane "Racine \ …" en haut, seul le contenu
+// Navigation comme le cadre Dossiers : fil d'Ariane "Racine \ …" en haut, seul le contenu
 // du dossier ouvert (_presetTargetNavId) est listé ; clic dossier = l'ouvrir, clic bingo = le choisir.
 let _presetTargetNavId = null;
 function _renderElementPresetTargetMenuRows(menu, resetPathExpansion) {
@@ -5747,22 +5746,21 @@ function renderSuggestions() {
   if (window.lucide) lucide.createIcons({ root: list });
 }
 
-// Ouvrir/fermer change la largeur laissée aux grilles (transition 0.22s de .cases-sidebar) :
-// recalcul de leur taille une fois la transition finie (nécessaire en plein écran, où les grilles
-// ont une taille fixée en px).
+// Ouvrir/fermer change la largeur laissée aux grilles (taille fixée en px) : recalcul avant
+// l'affichage suivant (panneaux sans animation, cf .cases-sidebar).
 function openSuggestionsPanel() {
   closeCasesPanel();
   const panel = document.getElementById('suggestions-panel');
   panel.classList.add('open');
   renderSuggestions();
   _adjustSidebarMaxHeight(panel);
-  setTimeout(_adjustBingoGridSizes, 240);
+  requestAnimationFrame(_adjustBingoGridSizes);
 }
 function closeSuggestionsPanel() {
   const panel = document.getElementById('suggestions-panel');
   if (!panel || !panel.classList.contains('open')) return;
   panel.classList.remove('open');
-  setTimeout(_adjustBingoGridSizes, 240);
+  requestAnimationFrame(_adjustBingoGridSizes);
 }
 document.getElementById('btn-bingo-suggestions').addEventListener('click', () => {
   // Mode Création : onglet Suggestions du panneau Cases plutôt que le panneau Suggestions séparé.
@@ -6474,9 +6472,9 @@ function _setBingoCreationOpen(open, render = true) {
   // Le panneau Cases s'ouvre et se ferme avec Création.
   if (open) openCasesPanel();
   else closeCasesPanel();
-  // Les deux panneaux changent la largeur laissée aux grilles (transition 0.22s de .cases-sidebar) :
-  // recalcul une fois la transition finie (aussi quand l'appelant re-rend lui-même, render=false).
-  setTimeout(_adjustBingoGridSizes, 240);
+  // Les deux panneaux changent la largeur laissée aux grilles : recalcul avant l'affichage suivant
+  // (aussi quand l'appelant re-rend lui-même, render=false).
+  requestAnimationFrame(_adjustBingoGridSizes);
   if (!render) return;
   renderGrid();
   renderElements();
@@ -7691,7 +7689,7 @@ function _tlNormalizeGroupData(groupRootId, rawGroupData) {
     });
   });
 
-  // toPlaceImgId = élément encadré en blanc pour tout le groupe (refonte 2026-11-19, ex-zone "à
+  // toPlaceImgId = élément encadré en blanc pour tout le groupe (ex-zone "à
   // placer") : il reste encadré même une fois placé par tout le monde — plus de nettoyage "tous
   // résolus" ici. Les anciennes données où il avait été retiré des non-placés sont réparées par la
   // passe "images non référencées" ci-dessus (il y revient).
@@ -8097,7 +8095,7 @@ function _tlDuplicateTierlistDeep(src, folderId, templateIdOverride) {
 // récursifs qui gardent leur propre auto-incrément.
 // async : résout TOUS les groupes source touchés (récursif, dossier + sous-dossiers — même règle
 // multi-groupes que tlDeleteFolder) et les charge une seule fois en tête de fonction, avant
-// cloneRecursive — pas à chaque récursion (cf. plan §5 point 3).
+// cloneRecursive — pas à chaque récursion.
 async function tlDuplicateFolder(id, newParentId, explicitNumbering) {
   if (!(tlState.folders || []).some(f => f.id === id)) return;
   if (!tlState.folders) tlState.folders = [];
@@ -8184,7 +8182,7 @@ async function tlTrashPush(entry) {
 // suppression), mais le(s) groupRootId restauré(s) (un dossier en corbeille peut cascader sur
 // plusieurs groupes) doivent être chargés avant d'écrire — pour fusionner proprement si le groupe
 // existe déjà partiellement en mémoire (ex. un template restauré séparément avant ses tierlists
-// générées) plutôt que d'écraser silencieusement (cf. plan §5 point 2).
+// générées) plutôt que d'écraser silencieusement.
 async function tlTrashRestore(idx) {
   await _tlEnsureTrashLoaded();
   if (!tlState.trash) return;
@@ -8230,7 +8228,7 @@ function tlTrashEmpty() {
 // async : un dossier peut contenir plusieurs groupes distincts (confirmé) — tous les groupRootId
 // concernés (templates + tierlists libres du dossier et sous-dossiers) sont résolus depuis l'index
 // seul (déjà en mémoire), puis chargés d'un coup avant la construction de cascaded/directTierlists,
-// pour que les entrées de corbeille capturent les vraies données (cf. plan §5 point 1).
+// pour que les entrées de corbeille capturent les vraies données.
 async function tlDeleteFolder(id) {
   const allIds = [id, ..._tlGetDescendantIds(id)];
   const concernedTierlists = tlState.tierlists.filter(tl => allIds.includes(tl.folderId) || (tl.templateId && allIds.includes(_tlEffectiveFolderId(tl))));
@@ -8267,7 +8265,7 @@ async function tlDeleteFolder(id) {
   (tlState.tierlists || []).forEach(tl => { if (allIds.includes(tl.folderId)) tl.folderId = null; });
   tlState.folders = (tlState.folders || []).filter(f => !allIds.includes(f.id));
   // Ne PAS toucher à tierlist/data/<groupRootId> des groupes supprimés — la corbeille porte déjà tout
-  // le contenu nécessaire en snapshot JS (cf. tlDelete, même principe, plan §6).
+  // le contenu nécessaire en snapshot JS (cf. tlDelete, même principe).
   tlSave();
   tlSaveTrash();
   tlRender();
@@ -8294,7 +8292,7 @@ function tlMoveTierlistToFolder(tlId, folderId) {
   tlRender();
 }
 
-// ── Archives Tier List (templates et dossiers, 2026-11-30) : même fonctionnement que les archives Bingo
+// ── Archives Tier List (templates et dossiers) : même fonctionnement que les archives Bingo
 // (cf archiveFolder). Champ SÉPARÉ `softArchived` (index) : le champ historique `archived` veut dire
 // « caché et inaccessible » (anciens tiroirs Archives) et reste filtré partout — ne jamais les confondre.
 // Un élément softArchived reste affiché (en grisé), ouvrable, et n'apparaît plus dans "Templates à venir".
@@ -8597,9 +8595,8 @@ function tlRender(skipHeightRecalc = false) {
   tlRenderList();
   renderCurrentEventButton();
   const tl = tlActiveTierlist();
-  // Le panneau de contrôle (Dossiers + Chemin/Template/Listes du dernier groupe ouvert) reste
-  // affiché même sans tierlist/template actif dans le dossier courant — seule la zone éditeur
-  // (titre, tiers, cadre Options Liste…) dépend d'une tierlist active.
+  // Panneau de contrôle (rangée Tiers / Mode / Annuler…) : jamais caché ici — sans liste affichée,
+  // c'est .tl-empty-mode (ci-dessous) qui le masque en CSS.
   tlControlPanel.classList.remove('hidden');
   // Aucune liste affichée (dossier vide ou racine) : ni panneau de contrôle ni cadre, boutons
   // Dossiers / + Dossier / + Template centrés, sous le bouton Chemin (cf .tl-empty-mode en CSS).
@@ -8795,7 +8792,7 @@ function _tlEnsureGroupsLoaded(groupRootIds) {
   return Promise.all([...new Set(groupRootIds.filter(Boolean))].map(_tlEnsureGroupLoaded));
 }
 
-// ── Élément encadré (ex-zone "À placer", refonte 2026-11-19) ──
+// ── Élément encadré (ex-zone "À placer", d'où le nom toPlaceImgId) ──
 // Un seul élément par groupe, stocké sur le root (root.toPlaceImgId, nom gardé pour la compat des
 // données) : double-clic dans les non-placés d'une liste = cadre blanc autour de cet élément sur
 // toutes les listes du groupe (tiers compris), et en tête des non-placés tant qu'il n'y est pas
@@ -8926,7 +8923,7 @@ function _tlResetSlideshowState() {
   if (stage) { stage.innerHTML = ''; stage._tlShown = null; }
   const btns = document.getElementById('tl-slideshow-tier-btns');
   if (btns) btns.innerHTML = '';
-  _tlSlideshowMarkCard(null); // retire le cadre jaune
+  _tlSlideshowMarkCard(null); // retire le cadre de sélection
 }
 
 // Retire de l'historique les éléments supprimés entre-temps (et, avec "Non placés uniquement", ceux
@@ -9051,7 +9048,7 @@ function _tlRenderSlideshow(tl) {
   _tlSlideshowMarkCard(img && loc && loc.zone !== '__unplaced__' ? img.id : null);
 }
 
-// Élément affiché déjà placé : cadre jaune sur sa carte dans les tiers (comme la surbrillance du mode
+// Élément affiché déjà placé : cadre de sélection sur sa carte dans les tiers (comme la surbrillance du mode
 // Comparaison) et, quand l'élément affiché ou son tier change, défilement pour la rendre visible
 // (vertical dans le cadre Tiers, horizontal dans le tier en rangée unique). Jamais de défilement à un
 // simple re-rendu : le défilement manuel de l'utilisateur est respecté.
@@ -9066,8 +9063,8 @@ function _tlSlideshowMarkCard(imgId) {
   const scrollToCard = !!card && key !== _tlSlideshowScrolledFor;
   _tlSlideshowScrolledFor = key;
   // Élément qui vient d'arriver dans un tier (cf _tlSlideshowRevealId) : rendu entièrement visible lui
-  // aussi, mais priorité au cadre jaune (choix utilisateur) : s'il y en a un, défilement vertical et
-  // rangée du cadre jaune lui sont réservés.
+  // aussi, mais priorité au cadre de sélection (choix utilisateur) : s'il y en a un, défilement vertical et
+  // rangée du cadre de sélection lui sont réservés.
   const revealId = _tlSlideshowRevealId;
   _tlSlideshowRevealId = null;
   const revealCard = revealId && revealId !== imgId
@@ -10195,7 +10192,7 @@ function _tlOpenImgZoom(img, tl) {
     label.classList.toggle('hidden', !showLabels);
     label.textContent = img.name || '';
   }
-  // Zoomer = sélectionner l'élément (cadre jaune) : en Comparaison, surbrillance dans toutes les
+  // Zoomer = sélectionner l'élément (cadre de sélection) : en Comparaison, surbrillance dans toutes les
   // listes (comme un clic sur la carte) ; sinon sélection de la carte (Suppr), diaporama compris.
   // Reste sélectionné après la fermeture du zoom (cf _tlZoomCloseGuard).
   if (_tlCurrentMode() === 'compare') {
@@ -10703,7 +10700,7 @@ function tlBuildImgCard(tl, img, size, readOnly = false, isUnplacedZone = false)
   card.dataset.imgId = img.id;
   card.dataset.searchName = _searchNorm(img.name); // recherche dans les tiers (cf _tlApplyTierSearch)
   if (!isUnplacedZone && _tlTierSearchText && !card.dataset.searchName.includes(_tlTierSearchText)) card.classList.add('tl-search-hidden');
-  // Diaporama : élément affiché à droite, déjà placé → cadre jaune dans son tier (cf _tlSlideshowMarkCard)
+  // Diaporama : élément affiché à droite, déjà placé → cadre de sélection dans son tier (cf _tlSlideshowMarkCard)
   if (!isUnplacedZone && _tlSlideshowTlId === tl.id && img.id === _tlSlideshowIds[_tlSlideshowIdx]) card.classList.add('tl-compare-highlight');
   card.title = readOnly ? img.name : img.name + '\nClic gauche : sélectionner (Suppr pour supprimer) · Glisser pour déplacer · Clic droit : renommer / supprimer';
 
@@ -10906,7 +10903,7 @@ async function tlSwitch(id, allowDeselect = true) {
 
 // async : un seul groupe concerné (_tlGroupRoot(tl).id) — le charger d'abord garantit que le snapshot
 // envoyé à la corbeille (entry.data) contient les vraies données (tiers/unplaced), pas des tableaux
-// vides, même si la tierlist n'a jamais été ouverte cette session (cf. plan §5 point 4).
+// vides, même si la tierlist n'a jamais été ouverte cette session.
 async function tlDelete(id) {
   let tl = tlState.tierlists.find(t => t.id === id);
   if (!tl) return;
@@ -10939,7 +10936,7 @@ async function tlDelete(id) {
   }
   // Ne PAS toucher à tierlist/data/<groupRootId> : la corbeille porte déjà tout le contenu nécessaire
   // en snapshot JS (entry.data) — le noeud data devient orphelin/inutilisé jusqu'à restauration ou
-  // vidage définitif de la corbeille (cf. plan §6). Sauf si la tierlist supprimée était sa propre root
+  // vidage définitif de la corbeille. Sauf si la tierlist supprimée était sa propre root
   // (groupe entier supprimé) : dans ce cas seul l'index change, le groupe restant est orphelin exprès.
   tlSave();
   tlSaveTrash();
@@ -10951,7 +10948,7 @@ async function tlDelete(id) {
 // donc toute image déjà placée est renvoyée en zone non placée.
 // async : `tl` est presque toujours déjà son propre root (garde !tl.templateId côté menu), mais pas
 // garanti déjà chargé si jamais ouverte dans l'éditeur (ex. action lancée depuis un menu contextuel
-// sur une tierlist jamais visitée cette session) — cf. plan §5 point 6.
+// sur une tierlist jamais visitée cette session).
 async function tlConvertToTemplate(id) {
   let tl = tlState.tierlists.find(t => t.id === id);
   if (!tl) return;
@@ -11150,7 +11147,7 @@ function tlDeletePreset(id) {
 }
 
 // async : lit source.tiers (dans data de la source) et écrit dans tl.tiers/unplaced (dans data de la
-// cible) — potentiellement deux groupes différents (cf. plan §5 point 7). _tlReplaceTiers reste
+// cible) — potentiellement deux groupes différents. _tlReplaceTiers reste
 // synchrone (données déjà chargées à ce stade).
 async function tlImportTiersFrom(tl, sourceTlId) {
   let source = tlState.tierlists.find(t => t.id === sourceTlId);
@@ -11204,7 +11201,7 @@ function tlSetMaxImages(tl, value) {
   if (isNaN(n) || n < 1) n = TL_MAX_IMAGES;
   n = Math.min(n, TL_MAX_IMAGES_CAP);
   _tlGroupRoot(tl).maxImagesOverride = n;
-  tlSave(); // maxImagesOverride est une méta légère stockée dans l'index (cf. plan §1)
+  tlSave(); // maxImagesOverride est une méta légère stockée dans l'index
   return n;
 }
 
@@ -12359,8 +12356,7 @@ function tlOpenRenameModal(id) {
 async function tlConfirmNewModal() {
   const val = tlModalNewInput.value.trim();
   if (!val) return;
-  // "Nouveau Template" depuis l'accueil : lire la section génération fusionnée AVANT de fermer
-  // le modal (mêmes champs que l'ex-modal "Générer depuis ce template").
+  // "Nouveau Template" : lire la section génération (première liste) AVANT de fermer le modal.
   const generateAfter = tlModalNewMode === 'create-template' && _homeGenerateAfterTemplate;
   let generateNames = [];
   if (generateAfter) {
@@ -12851,7 +12847,7 @@ async function _tlGoToFolder(folderId, openTemplate = true) {
   tlRender();
 }
 
-// ── Dropdown Chemin : même navigation que le cadre Dossiers (demandé 2026-11-30) ─────────────────
+// ── Dropdown Chemin : même navigation que le cadre Dossiers ─────────────────
 // Fil d'Ariane "Racine \ …" en haut, seul le contenu du dossier ouvert (_tlPathMenuNavId) est listé :
 // ses sous-dossiers puis ses templates. Clic sur un dossier : l'ouvre dans le menu ET l'affiche sur la
 // page (sans ouvrir d'office un template) ; clic sur un template : sous-menu de choix (template, liste,
@@ -13079,8 +13075,7 @@ document.addEventListener('keydown', e => {
 });
 
 // ── Listeners ─────────────────────────────────────────────────────────────────
-// "+ Template" du panneau de contrôle (page d'accueil) : même mécanisme que "+ Bingo"
-// (_homeNewGridAfterFolder) — template + sa première liste générée en une seule action.
+// "+ Template" : même mécanisme que "+ Bingo" (_homeNewGridAfterFolder) — template + sa première liste générée en une seule action.
 // Racine par défaut (null) ; l'utilisateur choisit l'emplacement réel dans la modal.
 // Page Dossiers (gros "+ Template" et petit du cadre) : emplacement prérempli = chemin affiché.
 document.getElementById('tl-btn-new-template-small').addEventListener('click', () => tlOpenNewTemplateModal(_tlFoldersNavFolderId || null, true));
@@ -13825,7 +13820,7 @@ function _bingoSetActiveSeasonSubscription(folderIds) {
       // ci-dessus, plutôt une lecture qui arrive par un second chemin — ex. au chargement initial de
       // la page, _bingoEnsureSeasonLoaded() fait un .once() sur ce même dossier EN PLUS de ce .on()
       // permanent ici, les deux pouvant recevoir le même contenu et redéclencher chacun un rendu
-      // complet coup sur coup : le badge "BINGO !" se recréait deux fois au chargement). Comparée à
+      // complet coup sur coup au chargement). Comparée à
       // l'empreinte du dernier état local connu (_bingoLastKnownPayloadJSON, tenue à jour par
       // _bingoSaveFolder et par cette fusion elle-même) plutôt que recalculée à chaque snapshot.
       if (_bingoLoadedFolders.has(id) && rawValJSON === _bingoLastKnownPayloadJSON.get(id)) {
@@ -13908,9 +13903,9 @@ function _bingoSetActiveSeasonSubscription(folderIds) {
       // NEW/Stats, cf _bingoUpdateActiveSeasonSubscription), pas seulement le dossier affiché : au
       // chargement d'une saison de 9 épisodes, les 9 premiers snapshots Firebase (un par dossier,
       // parfaitement normaux) déclenchaient chacun un renderGrid() complet de la grille AFFICHÉE,
-      // même pour les 8 épisodes qui ne sont pas celui à l'écran — le badge "BINGO !" du dossier
-      // affiché était donc recréé (et son animation rejouée) jusqu'à 9 fois sans aucun rapport avec
-      // une action de l'utilisateur. Ne re-rendre que si ce snapshot concerne le dossier actif :
+      // même pour les 8 épisodes qui ne sont pas celui à l'écran — la grille
+      // affichée était donc reconstruite jusqu'à 9 fois sans aucun rapport avec une action de
+      // l'utilisateur. Ne re-rendre que si ce snapshot concerne le dossier actif :
       // les autres dossiers restent fusionnés en mémoire (ligne _bingoMergeDataIntoState ci-dessus,
       // toujours faite) pour que NEW/Stats reste à jour, sans jamais toucher l'affichage courant.
       // Seulement sur la page Bingo : ailleurs rien d'affiché ne dépend de ce contenu (_switchPage
@@ -13933,7 +13928,7 @@ function _bingoSetActiveSeasonSubscription(folderIds) {
 }
 
 // Calcule et applique le périmètre de souscription active : la "saison" du dossier bingo actuellement
-// actif (même périmètre que _bingoEnsureSeasonLoaded, cf plan §4).
+// actif (même périmètre que _bingoEnsureSeasonLoaded).
 function _bingoUpdateActiveSeasonSubscription() {
   _bingoUpdateSuggestionsSubscription(); // même déclencheur : changement de bingo actif / d'arbre
   const folder = activeFolder();
@@ -13955,8 +13950,7 @@ function _bingoUpdateActiveSeasonSubscription() {
 // scinder en index/data/<id>/trash et écrire les trois → puis EFFACER les anciennes clés racine
 // (folders/themes/elements/grids/elementPresets/trash au niveau de `bingo` lui-même) pour qu'un
 // rechargement ultérieur ne les revoie plus jamais → puis basculer sur les listeners définitifs.
-// Jamais de .on() permanent sur la racine elle-même après cette séquence (cf plan §5, point de
-// vigilance : plus personne ne doit lire _dbBingo ensuite, sauf ce cas de migration ponctuel).
+// Jamais de .on() permanent sur la racine elle-même après cette séquence (plus personne ne doit lire _dbBingo ensuite, sauf ce cas de migration ponctuel).
 // ATTENTION : ne PAS gater l'appel de migration derrière `raw.folders` — un vrai vieux format
 // v1/v2/v3 n'a jamais cette clé (v1 = elements+grids, v2/v3 = themes) ; un tel gate laisserait ces
 // utilisateurs bloqués sans migration (bug corrigé : la condition ne testait par erreur que le cas
@@ -13981,7 +13975,7 @@ _dbBingoIndex.once('value').then(indexSnapshot => {
       });
       const writes = [
         ...Object.keys(data).map(folderId => _dbBingoData.child(folderId).set(sanitizeForFirebase(data[folderId]))),
-        _dbBingoIndex.set(sanitizeForFirebase(index)),   // DATA AVANT INDEX (cf plan §5)
+        _dbBingoIndex.set(sanitizeForFirebase(index)),   // DATA AVANT INDEX
         _dbBingoTrash.set(sanitizeForFirebase(oldState.trash || [])),
         // Effacer les anciennes clés racine (jamais data/index/trash, déjà réécrits ci-dessus avec le
         // bon contenu) : sinon elles polluent `raw` indéfiniment et redéclenchent cette migration à
@@ -14060,7 +14054,7 @@ function _bingoStartListeners() {
     // action juste après (ex. createFolder() appelle _bingoSaveIndex() en fin de fonction — si ce
     // .set() ré-entre ce listener synchrone puis qu'une action suivante tente d'écrire pendant que
     // pending est encore en vol, l'écriture serait silencieusement avalée).
-    // _bingoEnsureSeasonLoaded reste néanmoins strictement en lecture seule (cf plan §2) : la fenêtre
+    // _bingoEnsureSeasonLoaded reste néanmoins strictement en lecture seule : la fenêtre
     // async restante n'autorise aucune écriture erronée de CE listener lui-même, seulement celles
     // d'appelants extérieurs, qui doivent rester possibles.
     _bingoRemoteUpdate = false;
