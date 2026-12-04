@@ -2447,6 +2447,8 @@ function addElement() {
   // manuellement) : renderGrid() complet inutile ici, contrairement à delete/archive/restore
   // qui peuvent vider des cellules déjà affichées. Perceptible en rafale (plusieurs cases
   // ajoutées à la suite) : évite un reflow + reconstruction DOM complète par case.
+  // Le bouton Générer dépend du nombre de cases actives (ex. 25e case d'une 5x5) : seul lui est remis à jour.
+  _bingoRefreshGenerateState();
 }
 
 function renderAllFolders() {
@@ -14184,6 +14186,16 @@ function _tlSetActiveGroupSubscription(groupRootId) {
       groupSnap.images = rawImages === null ? []
         : Array.isArray(rawImages) ? rawImages.map(img => (img && typeof img === 'object') ? { ...img } : img)
         : null;
+      // Idem pour les membres et l'élément encadré : sinon le cache contient déjà l'état réparé et
+      // tlSaveGroup() ne voit aucune différence → réparations jamais persistées. Seulement les membres
+      // connus localement (jamais d'effacement d'un membre dont l'index ne serait pas encore arrivé) ;
+      // même forme que _tlBuildGroupPayload — au pire une réécriture en trop.
+      const rawMembers = snapshot.child('members').val() || {};
+      Object.keys(groupSnap.members).forEach(id => {
+        const r = rawMembers[id];
+        groupSnap.members[id] = r ? JSON.stringify({ tiers: r.tiers || [], unplaced: r.unplaced || [], resolvedToPlaceIds: r.resolvedToPlaceIds || [] }) : null;
+      });
+      groupSnap.toPlaceImgId = snapshot.child('toPlaceImgId').val();
     }
     _tlLastGroupSnapshot.set(groupRootId, groupSnap);
     if (_tlEditingInline()) {

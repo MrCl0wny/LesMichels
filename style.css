@@ -1469,7 +1469,6 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
   margin-right: var(--space-4);
   overflow: hidden;
   visibility: hidden;
-  animation: none;
 }
 
 /* ── Tabs ── */
@@ -1502,7 +1501,6 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
   grid-template-columns: 1fr auto;
   align-items: start;
   gap: var(--space-3);
-  animation: slide-in 0.2s ease;
   cursor: pointer;
 }
 
@@ -1511,11 +1509,6 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
-}
-
-@keyframes slide-in {
-  from { opacity: 0; transform: translateY(-6px); }
-  to   { opacity: 1; transform: translateY(0); }
 }
 
 .element-text {
@@ -1911,7 +1904,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   cursor: pointer;
   padding: var(--space-3);
   line-height: 1.2;
-  transition: background var(--dur), border-color var(--dur), color var(--dur), transform var(--dur);
+  transition: background var(--dur), border-color var(--dur), color var(--dur);
   word-break: break-word;
   overflow-wrap: break-word;
   overflow: hidden;
@@ -1983,17 +1976,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   margin: 0;
 }
 
-/* ── Message bingo ── */
-@keyframes pop-in {
-  from { opacity: 0; transform: scale(0.6); }
-  to   { opacity: 1; transform: scale(1); }
-}
-/* Pop-in qui garde le translateY(-50%) du centrage (transform ne porte qu'une valeur à la fois). */
-@keyframes pop-in-centered {
-  from { opacity: 0; transform: translateY(-50%) scale(0.6); }
-  to   { opacity: 1; transform: translateY(-50%) scale(1); }
-}
-
 /* ── Scrollbar globale ── */
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-track { background: var(--bg); }
@@ -2005,16 +1987,11 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   z-index: var(--z-top);
   min-width: 160px;
   overflow: visible;
-  animation: ctx-appear 0.1s ease;
 }
 .ctx-menu:not(.hidden) { position: fixed; }
 /* Menu "Chemin" (Bingo + Tier List) : hauteur bornée par JS (cf _positionPathMenu, le haut ne
    bouge jamais) — le débordement se gère par scroll interne, jamais en repoussant le haut. */
 .path-menu { overflow-y: auto; }
-@keyframes ctx-appear {
-  from { opacity: 0; transform: scale(0.95); }
-  to   { opacity: 1; transform: scale(1); }
-}
 .ctx-menu-item {                 /* modèle : ligne de menu */
   display: block;
   width: 100%;
@@ -2029,8 +2006,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
 }
 .tl-dropdown-item .grid-tab-name { flex: 1; cursor: pointer; }
 
-/* ── Menu déroulant Chemin : arborescence pliable/dépliable (même look que .tl-folder-header
-   dans le drawer Dossiers). Pas de chevron : icône folder / folder-open selon l'état déplié. ── */
+/* ── Menu déroulant Chemin : lignes de dossiers (navigation par fil d'Ariane). ── */
 .tl-path-menu-row {              /* modèle : ligne de menu */
   display: flex;
   align-items: center;
@@ -2714,11 +2690,11 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   word-break: break-word;
   overflow: hidden;
   cursor: pointer;
-  transition: transform var(--dur), filter var(--dur);
+  transition: filter var(--dur);
 }
 .tl-slideshow-tier-btn + .tl-slideshow-tier-btn { margin-top: min(var(--space-4), calc(var(--tl-tb-slot) * 0.12)); }
 .tl-slideshow-tier-btn:hover:not(:disabled) { filter: brightness(1.15); }
-.tl-slideshow-tier-btn:active:not(:disabled) { filter: brightness(0.95); transform: translateY(1px); }
+.tl-slideshow-tier-btn:active:not(:disabled) { filter: brightness(0.95); }
 .tl-slideshow-tier-btn:disabled { cursor: default; }
 .tl-slideshow-tier-btn.tl-slideshow-tier-btn--unplaced {
   margin-top: min(var(--space-6), calc(var(--tl-tb-slot) * 0.12 + var(--space-4))); /* séparé des tiers */
@@ -3354,11 +3330,11 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   border-radius: 50%;
   border: 2px solid transparent;
   cursor: pointer;
-  transition: transform var(--dur), border-color var(--dur);
+  transition: border-color var(--dur);
   flex-shrink: 0;
 }
 /* .tl-swatch : jamais d’agrandissement au survol */
-.tl-swatch.selected { border-color: var(--text); transform: scale(1.1); }
+.tl-swatch.selected { border-color: var(--text); }
 
 /* Sélecteur de couleur maison (buildColorPicker) — remplace <input type="color"> et sa fenêtre Windows */
 .color-picker-field {
@@ -3511,11 +3487,6 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 .tl-drop-placeholder {
   border-radius: var(--radius-sm);
   flex-shrink: 0;
-  animation: tl-drop-placeholder-pulse 0.9s ease-in-out infinite;
-}
-@keyframes tl-drop-placeholder-pulse {
-  0%, 100% { opacity: 0.55; }
-  50% { opacity: 0.95; }
 }
 .tl-img-card.drag-source-hidden {
   display: none;
@@ -3732,7 +3703,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   pointer-events: auto;
 }
 .modal-trash-actions-top {
-  margin-bottom: var(--space-6);
+  margin: var(--space-6) 0;
   display: flex;
   justify-content: flex-end;
 }
