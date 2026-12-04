@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=2" />
   <link rel="icon" type="image/png" href="icons/icon-192.png?v=2" />
   <meta name="theme-color" content="#0a0e16" />
-  <link rel="stylesheet" href="style.css?v=465" />
+  <link rel="stylesheet" href="style.css?v=471" />
   <link rel="preload" href="fonts/Brygada%201918/brygada-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/Figtree/figtree-latin.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Firebase SDK (compat) -->
@@ -29,13 +29,18 @@
     <button class="ctx-menu-item ctx-danger" id="btn-signout"><i data-lucide="log-out"></i> Se déconnecter</button>
   </div>
 
-  <!-- Sélecteur de page : "LesMichels" + nom de la page affichée ; clic = menu des autres pages. Même place en haut à gauche sur toutes les pages
-       (position absolue, cf .page-switcher). -->
-  <button class="page-switcher" id="page-switcher">
-    <img class="page-switcher-icon" src="icons/icon.svg?v=2" alt="" />
-    <span class="logo"><span class="logo-les">Les</span><span class="logo-michels">Michels</span></span>
-    <span class="page-switcher-sub"><span id="page-switcher-label">Dossiers</span><i data-lucide="chevron-down"></i></span>
-  </button>
+  <!-- En haut à gauche sur toutes les pages (position absolue, cf .app-header-left) : sélecteur de page
+       ("LesMichels" + nom de la page affichée ; clic = menu des autres pages), puis gros bouton
+       soirée en cours (chemin complet, à la largeur fixe de "Soirée en cours" ; caché s'il n'y en a pas
+       ou si elle est déjà affichée, cf _updateBingoHeroCeBtn). -->
+  <div class="app-header-left">
+    <button class="page-switcher" id="page-switcher">
+      <img class="page-switcher-icon" src="icons/icon.svg?v=2" alt="" />
+      <span class="logo"><span class="logo-les">Les</span><span class="logo-michels">Michels</span></span>
+      <span class="page-switcher-sub"><span id="page-switcher-label">Dossiers</span><i data-lucide="chevron-down"></i></span>
+    </button>
+    <button class="btn btn--accent btn--lg home-ce-btn" id="header-current-event" style="display:none" title="Aller à la soirée en cours"><i data-lucide="party-popper"></i> <span class="header-ce-label-box"><span class="header-ce-label-sizer" aria-hidden="true">Soirée en cours</span><span class="header-ce-label"><span id="header-ce-label"></span></span></span></button>
+  </div>
   <div id="page-switcher-menu" class="ctx-menu hidden">
     <button class="ctx-menu-item" data-page="folders">Dossiers</button>
     <button class="ctx-menu-item" data-page="bingo">Bingo</button>
@@ -50,11 +55,11 @@
     <section id="page-folders" class="page active">
       <div class="folders-page">
 
-        <!-- Panneau de contrôle : bouton "Rejoindre soirée en cours", centré (+ Bingo / + Template :
-             seulement les petits boutons des cadres Dossiers). -->
-        <div class="folders-page-hero">
-          <button class="btn btn--accent btn--lg home-ce-btn" id="home-btn-current-event" style="visibility:hidden">
-            <i data-lucide="party-popper"></i> <span id="home-ce-label"></span>
+        <!-- Espace réservé en haut (sous "LesMichels" et le bouton Soirée en cours) : bouton invisible
+             de même taille, pour que les cadres Dossiers ne remontent pas sous eux. -->
+        <div class="folders-page-hero" aria-hidden="true">
+          <button class="btn btn--accent btn--lg home-ce-btn" tabindex="-1" style="visibility:hidden">
+            <i data-lucide="party-popper"></i> Soirée en cours
           </button>
         </div>
 
@@ -121,12 +126,10 @@
       <div id="tl-compare-lists-menu" class="ctx-menu hidden"></div>
 
       <!-- ── Rangée du haut, comme la page Bingo : gros boutons Chemin et Liste centrés (sans titre,
-           même couleur que le gros Chemin Bingo) et, si la soirée en cours n'est pas le groupe affiché,
-           gros bouton soirée en cours à leur droite (_updateBingoHeroCeBtn). ── -->
+           même couleur que le gros Chemin Bingo). ── -->
       <div class="bingo-hero" id="tl-hero">
         <button class="btn btn--lg bingo-hero-path" id="tl-btn-path-dropdown" title="Aller à un dossier"><i data-lucide="road"></i> <span id="tl-path-dropdown-label"></span></button>
         <button class="btn btn--lg bingo-hero-path hidden" id="tl-btn-tierlist-dropdown" title="Choisir ou créer une liste"><i data-lucide="scroll-text"></i> <span id="tl-tierlist-dropdown-label"></span></button>
-        <button class="btn btn--accent btn--lg home-ce-btn" id="tl-hero-current-event" style="display:none" title="Aller à la soirée en cours"><i data-lucide="party-popper"></i> <span id="tl-hero-ce-label"></span></button>
       </div>
 
       <!-- ── Panneau de contrôle tier list (cadre séparé, comme le Bingo) ── -->
@@ -290,12 +293,9 @@
     <!-- ═══════════════════ BINGO PAGE ═══════════════════ -->
     <section id="page-bingo" class="page">
 
-      <!-- ── Rangée du haut : gros bouton Chemin (clic droit = options du dossier affiché) et, si la
-           soirée en cours n'est pas celle affichée, gros bouton soirée en cours à sa droite
-           (_updateBingoHeroCeBtn). Même présentation que les gros boutons de la page Dossiers. ── -->
+      <!-- ── Rangée du haut : gros bouton Chemin (clic droit = options du dossier affiché). ── -->
       <div class="bingo-hero" id="bingo-hero">
         <button class="btn btn--lg bingo-hero-path" id="btn-path-dropdown" title="Aller à un dossier&#10;Clic droit : options du dossier affiché"><i data-lucide="road"></i> <span id="path-dropdown-label"></span></button>
-        <button class="btn btn--accent btn--lg home-ce-btn" id="bingo-hero-current-event" style="display:none" title="Aller à la soirée en cours"><i data-lucide="party-popper"></i> <span id="bingo-hero-ce-label"></span></button>
       </div>
 
       <!-- Menu déroulant Chemin (mode normal) : arborescence pliable/dépliable des dossiers,
@@ -1038,6 +1038,6 @@
     firebase.initializeApp(firebaseConfig);
     window._db = firebase.database();
   </script>
-  <script src="app.js?v=598"></script>
+  <script src="app.js?v=602"></script>
 </body>
 </html>

@@ -768,12 +768,42 @@ input[type="radio"] { accent-color: var(--choice); }
 /* ── Sélecteur de page "LesMichels" : même place en haut à gauche sur
    toutes les pages, centré verticalement sur la rangée des gros boutons (Dossiers, Bingo). Sur Tier
    List (pas de gros boutons), la page descend pour lui laisser sa rangée. ── */
-.page-switcher {
+/* En haut à gauche sur toutes les pages : sélecteur de page puis gros bouton Soirée en cours. */
+.app-header-left {
   position: absolute;
   top: 46px;
   left: 12px;
   transform: translateY(-50%);
   z-index: var(--z-header);
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+/* Bouton Soirée en cours : taille fixe = celle du texte "Soirée en cours" (sizer invisible). Le
+   chemin est posé par-dessus, hors du flux (n'agrandit jamais le bouton), sur 2 lignes maximum en
+   débordant un peu dans le padding vertical ; trop long, sa police est réduite par _fitHeaderCeLabel. */
+.header-ce-label-box {
+  position: relative;
+  display: inline-block;
+}
+.header-ce-label-sizer { visibility: hidden; white-space: nowrap; }
+.header-ce-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(-1 * var(--space-5));
+  bottom: calc(-1 * var(--space-5));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+#header-ce-label {
+  line-height: 1.1;
+  text-align: center;
+  white-space: normal;
+}
+.page-switcher {
   flex-shrink: 0;
   padding: var(--space-3) var(--space-5);
   background: none;
@@ -813,7 +843,7 @@ input[type="radio"] { accent-color: var(--choice); }
 /* Au démarrage, rien n'est affiché tant que les données ne sont pas chargées (cf _revealApp).
    visibility (pas display:none) : la mise en page reste calculée, les tailles des grilles sont justes. */
 body.app-loading .main,
-body.app-loading .page-switcher,
+body.app-loading .app-header-left,
 body.app-loading .page-profile-btn { visibility: hidden; }
 
 /* ── Layout principal ── */
@@ -884,11 +914,8 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 .bingo-hero-path [data-lucide], .bingo-hero-path svg { flex-shrink: 0; }
 .bingo-hero-path span { overflow: hidden; text-overflow: ellipsis; }
 .bingo-hero-path span:empty { display: none; } /* Racine : icône seule, sans espace vide */
-.bingo-hero .home-ce-btn { max-width: 40vw; }
-.bingo-hero .home-ce-btn span { overflow: hidden; text-overflow: ellipsis; }
-/* Page Tier List : même rangée, mais 3 gros boutons (Chemin, Liste, soirée en cours) à se partager. */
+/* Page Tier List : même rangée, mais 2 gros boutons (Chemin, Liste) à se partager. */
 #tl-hero .bingo-hero-path { max-width: 32vw; }
-#tl-hero .home-ce-btn { max-width: 30vw; }
 /* Barre de texte "Nouvelle liste" du menu soirée en cours (_tlOpenCeChoiceMenu). */
 .tl-ce-new-input {
   display: block;
@@ -1089,7 +1116,7 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 }
 
 /* ── Page d'accueil unique (fusion Accueil + Dossiers) : pleine largeur, Bingo à gauche / Tier List
-   à droite, panneau de contrôle (soirée en cours) en haut. ── */
+   à droite, espace réservé en haut (sous LesMichels / Soirée en cours). ── */
 .folders-page {
   display: flex;
   flex-direction: column;
@@ -1416,10 +1443,15 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
   overflow: hidden;
 }
 
+/* Zone des grilles : plus de cadre commun autour de toutes les grilles (demandé), ni son padding :
+   les grilles récupèrent cette place (_adjustBingoGridSizes lit le padding réel). */
 .panel-grid {
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  background: none;
+  border: none;
+  padding: 0;
 }
 
 .element-count {
@@ -1561,12 +1593,12 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
   cursor: text;   /* clic = renommer */
 }
 
-/* Case cochée dans une grille du sous-thème : même orange que dans la grille. */
-.element-item.elem-checked {
-  background: linear-gradient(var(--checked-veil), var(--checked-veil)), var(--surface-2);
-  border-color: var(--checked);
+/* Ligne sélectionnée (case à cocher de sélection cochée) : mise en évidence. Une case cochée dans
+   une grille ne change plus la couleur de sa ligne. */
+#cases-panel .element-item:has(> .cases-sel-check:checked) {
+  background: var(--selected-soft);
+  border-color: var(--selected);
 }
-.element-item.elem-checked .element-text { color: var(--checked-text); }
 
 .element-edit-input {           /* modèle : renommage sur place */
   flex: 1;
@@ -1996,13 +2028,13 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
 /* Survol d'une case : fond plus clair seulement. */
 .bingo-cell:hover:not(.checked):not(.empty) { background: var(--row-hover); }
 
-/* Case nouvelle (absente de l'épisode précédent) : toute petite pastille sans texte, en haut à droite. */
+/* Case nouvelle (absente de l'épisode précédent) : pastille sans texte, en haut à droite. */
 .bingo-cell-new-badge {
   position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 7px;
-  height: 7px;
+  top: 6px;
+  right: 6px;
+  width: 12px;
+  height: 12px;
   border-radius: var(--radius-full);
   pointer-events: none;
   background: var(--new-dot);

@@ -857,7 +857,7 @@ let _bingoRemoteUpdate = false;
 let _firebaseReady = false;
 // true dès que le premier snapshot de tierlist/index est arrivé — avant ça, tlState.tierlists est
 // encore vide par absence de données (pas par absence réelle), donc un id introuvable ne veut pas
-// dire "supprimé" (cf renderCurrentEventButton/_homeRenderHero, qui ne doivent pas nettoyer
+// dire "supprimé" (cf renderCurrentEventButton, qui ne doit pas nettoyer
 // currentEventTierlistId sur un faux négatif dû à cette course entre les deux index Firebase).
 let _tlIndexReady = false;
 let _prefsReady    = false;
@@ -962,9 +962,9 @@ function activeSubtheme() {
   return activeFolder();
 }
 
-// État de la soirée en cours, recalculé par renderCurrentEventButton() et lu par les boutons qui
-// l'affichent (_updateBingoHeroCeBtn) : une soirée valide existe (_ceShown),
-// son chemin complet (_ceLabel), et si c'est déjà elle qui est affichée (_ceHere).
+// État de la soirée en cours, recalculé par renderCurrentEventButton() et lu par le bouton qui
+// l'affiche (_updateBingoHeroCeBtn) : une soirée valide existe (_ceShown), son chemin complet
+// (_ceLabel), et si c'est déjà elle qui est affichée (_ceHere).
 let _ceShown = false;
 let _ceLabel = '';
 let _ceHere = false;
@@ -974,7 +974,8 @@ function renderCurrentEventButton() {
   const ceTl = state.currentEventTierlistId;
   if (ceTl) {
     const tl = (typeof tlState !== 'undefined' ? tlState.tierlists || [] : []).find(t => t.id === ceTl && !t.archived);
-    if (tl) {
+    // Groupe archivé : ne peut pas être soirée en cours → nettoyé plus bas (index forcément chargé).
+    if (tl && !_tlGroupRoot(tl).softArchived) {
       _ceShown = true;
       // Remonter le chemin du dossier si la TL est dans un dossier
       const parts = ['Tier list'];
@@ -1004,14 +1005,19 @@ function renderCurrentEventButton() {
       _updateBingoHeroCeBtn();
       return;
     }
-    // TL introuvable ou archivée (index tierlist bien chargé) — nettoyer
+    // TL introuvable ou archivée, elle ou son template (index tierlist bien chargé) — nettoyer
     state.currentEventTierlistId = null;
     _bingoSaveIndex();
   }
 
   const cef = state.currentEventFolderId;
   const folder = cef ? findFolderById(state.folders, cef) : null;
-  if (!folder) { _ceShown = false; _updateBingoHeroCeBtn(); return; }
+  // Bingo archivé : ne peut pas être soirée en cours — nettoyer.
+  if (folder && folder.archived) {
+    state.currentEventFolderId = null;
+    _bingoSaveIndex();
+  }
+  if (!folder || folder.archived) { _ceShown = false; _updateBingoHeroCeBtn(); return; }
   _ceShown = true;
   _ceLabel = 'Bingo \\ ' + getFolderPath(state.folders, cef).map(f => f.name).join(' \\ ');
   const onBingoPage = document.getElementById('page-bingo')?.classList.contains('active');
@@ -1019,7 +1025,7 @@ function renderCurrentEventButton() {
   _updateBingoHeroCeBtn();
 }
 
-// Va sur la soirée en cours (gros boutons des pages Dossiers, Bingo et Tier List). Soirée = template :
+// Va sur la soirée en cours (gros bouton en haut à gauche). Soirée = template :
 // menu sous le bouton cliqué pour choisir le template, une de ses listes ou en créer une nouvelle.
 function _goToCurrentEvent(e) {
   if (state.currentEventTierlistId) {
@@ -1043,21 +1049,40 @@ function _goToCurrentEvent(e) {
   }
 }
 
-// Gros bouton soirée en cours des pages Bingo et Tier List, à droite de Chemin (et Liste) : visible
-// seulement si une soirée est en cours ET que ce n'est pas celle affichée (état calculé juste avant par
-// renderCurrentEventButton ; _ceHere ne vaut true que sur la page affichée, l'autre bouton est caché avec elle).
+// Gros bouton "Soirée en cours" en haut à gauche, juste après "LesMichels", sur toutes les pages :
+// visible seulement si une soirée est en cours ET que ce n'est pas celle affichée (état calculé juste
+// avant par renderCurrentEventButton, refait à chaque changement de page par _switchPage).
+// Affiche le chemin complet ; taille fixe (celle de "Soirée en cours", cf .header-ce-label-box) :
+// le chemin passe sur 2 lignes, et s'il ne tient toujours pas sa police rapetisse (_fitHeaderCeLabel).
 function _updateBingoHeroCeBtn() {
+  const btn = document.getElementById('header-current-event');
+  if (!btn) return;
   const show = _ceShown && !_ceHere;
-  [['bingo-hero-current-event', 'bingo-hero-ce-label'], ['tl-hero-current-event', 'tl-hero-ce-label']].forEach(([btnId, lblId]) => {
-    const heroBtn = document.getElementById(btnId);
-    if (!heroBtn) return;
-    heroBtn.style.display = show ? 'inline-flex' : 'none';
-    const lbl = document.getElementById(lblId);
-    if (show && lbl) lbl.textContent = _ceLabel;
-  });
+  btn.style.display = show ? 'inline-flex' : 'none';
+  const lbl = document.getElementById('header-ce-label');
+  if (!show || !lbl) return;
+  if (lbl.textContent !== _ceLabel) lbl.textContent = _ceLabel;
+  _fitHeaderCeLabel();
 }
-document.getElementById('bingo-hero-current-event')?.addEventListener('click', _goToCurrentEvent);
-document.getElementById('tl-hero-current-event')?.addEventListener('click', _goToCurrentEvent);
+function _fitHeaderCeLabel() {
+  const txt = document.getElementById('header-ce-label');
+  const area = txt?.parentElement;
+  if (!txt || !area || !area.clientWidth) return;   // bouton caché : rien à mesurer
+  txt.style.fontSize = '';
+  let size = parseFloat(getComputedStyle(txt).fontSize);
+  // Tient = pas plus large que la zone, pas plus haut qu'elle ni que 2 lignes.
+  const fits = () => {
+    const twoLines = parseFloat(getComputedStyle(txt).lineHeight) * 2 + 1;
+    return txt.offsetWidth <= area.clientWidth && txt.offsetHeight <= Math.min(area.clientHeight, twoLines);
+  };
+  while (!fits() && size > 8) {   // plancher 8px
+    size = Math.max(8, size - 0.5);
+    txt.style.fontSize = size + 'px';
+  }
+}
+// Police du titre chargée après coup : les mesures faites avant étaient fausses.
+document.fonts?.ready.then(_fitHeaderCeLabel);
+document.getElementById('header-current-event')?.addEventListener('click', _goToCurrentEvent);
 
 // Ouvre une liste (ou un template) Tier List depuis n'importe quelle page : liste active posée AVANT le
 // changement de page, pour que _switchPage charge son groupe puis fasse le rendu (_tlLoadActivePageContent).
@@ -1111,10 +1136,12 @@ function _tlOpenCeChoiceMenu(anchorBtn, root) {
   setTimeout(() => input.focus(), 0);
 }
 
+// Un bingo / template archivé ne peut pas devenir soirée en cours (seulement être retiré).
 function setCurrentEventFolder(id) {
   if (state.currentEventFolderId === id) {
     state.currentEventFolderId = null;
   } else {
+    if (findFolderById(state.folders, id)?.archived) return;
     state.currentEventFolderId = id;
     state.currentEventTierlistId = null; // exclusif
   }
@@ -1134,6 +1161,8 @@ function setCurrentEventTierlist(id) {
   if (state.currentEventTierlistId === id) {
     state.currentEventTierlistId = null;
   } else {
+    const tl = (tlState.tierlists || []).find(t => t.id === id);
+    if (!tl || tl.archived || _tlGroupRoot(tl).softArchived) return;
     state.currentEventTierlistId = id;
     state.currentEventFolderId = null; // exclusif
   }
@@ -1333,7 +1362,7 @@ function archiveFolder(id) {
   }
   _bingoSaveIndex();
   renderAllFolders();
-  _homeRenderHero();
+  renderCurrentEventButton();
 }
 
 // Archivage automatique PERMANENT (demandé) : tout dossier conteneur (pas un bingo) dont aucun
@@ -2831,9 +2860,12 @@ function _openBingoFolderCtxMenu(f, e, anchor, openThisFolder, browseThisFolder)
     addItem('copy-plus', 'Dupliquer',            false, () => openDuplicateFolderModal(f.id));
     addItem(f.archived ? 'archive-restore' : 'archive', f.archived ? 'Désarchiver' : 'Archiver', false, () => archiveFolder(f.id));
     if (!f.archived) addItem('copy-plus', 'Dupliquer et archiver', false, () => openDuplicateFolderModalFull(f.id, true));
-    const ceIsActive = state.currentEventFolderId === f.id;
-    const ceLabel = ceIsActive ? 'Retirer soirée en cours' : 'Définir comme soirée en cours';
-    addItem('party-popper', ceLabel,                  false, () => confirmSetCurrentEventFolder(f.id));
+    // Archivé : jamais soirée en cours (archiver la retire), donc pas de choix "soirée en cours".
+    if (!f.archived) {
+      const ceIsActive = state.currentEventFolderId === f.id;
+      const ceLabel = ceIsActive ? 'Retirer soirée en cours' : 'Définir comme soirée en cours';
+      addItem('party-popper', ceLabel,                  false, () => confirmSetCurrentEventFolder(f.id));
+    }
     addSep();
     addItem('pencil', 'Renommer',             false, () => openRenameFolderModal(f.id));
     addItem('move', 'Déplacer',            false, () => openMoveFolderModal(f.id));
@@ -2974,7 +3006,7 @@ function renderFoldersPanelTree() {
 function _renderFoldersPage() {
   renderFoldersPanelTree();
   tlRenderList();
-  _homeRenderHero();
+  renderCurrentEventButton();
   const pageFolders = document.getElementById('page-folders');
   if (window.lucide) lucide.createIcons(pageFolders ? { root: pageFolders } : undefined);
 }
@@ -8345,7 +8377,6 @@ function _tlClearCurrentEventIfArchived() {
   state.currentEventTierlistId = null;
   _bingoSaveIndex(); // currentEventTierlistId vit dans state (bingo)
   renderCurrentEventButton();
-  _homeRenderHero();
 }
 
 // Archivage automatique PERMANENT (comme _bingoAutoArchiveFolders) : tout dossier dont aucun élément
@@ -12773,10 +12804,13 @@ function tlOpenManageModal(id, anchorEl, context) {
   if (tl.isTemplate) {
     addItem('copy-plus', 'Dupliquer', false, () => tlCopy(id));
     addItem(tl.softArchived ? 'archive-restore' : 'archive', tl.softArchived ? 'Désarchiver' : 'Archiver', false, () => tlToggleArchiveTemplate(id));
-    const ceRoot = typeof _tlGroupRoot === 'function' ? _tlGroupRoot(tl) : tl;
-    const ceIsActive = state.currentEventTierlistId === (ceRoot ? ceRoot.id : id);
-    const ceLabel = ceIsActive ? 'Retirer soirée en cours' : 'Définir comme soirée en cours';
-    addItem('party-popper', ceLabel, false, () => confirmSetCurrentEventTierlist(id));
+    // Archivé : jamais soirée en cours (archiver la retire), donc pas de choix "soirée en cours".
+    if (!tl.softArchived) {
+      const ceRoot = typeof _tlGroupRoot === 'function' ? _tlGroupRoot(tl) : tl;
+      const ceIsActive = state.currentEventTierlistId === (ceRoot ? ceRoot.id : id);
+      const ceLabel = ceIsActive ? 'Retirer soirée en cours' : 'Définir comme soirée en cours';
+      addItem('party-popper', ceLabel, false, () => confirmSetCurrentEventTierlist(id));
+    }
     addSep();
   }
   addItem('pencil', 'Renommer', false, () => tlOpenRenameModal(id));
@@ -14385,7 +14419,7 @@ function _openCurrentEventAtStartupIfNeeded() {
   if (_userNavigated || _compareTierlistIds.length >= 2) { _revealApp(); return; }
   const tl = state.currentEventTierlistId
     ? tlState.tierlists.find(t => t.id === state.currentEventTierlistId && !t.archived) : null;
-  if (tl) {
+  if (tl && !_tlGroupRoot(tl).softArchived) {   // archivée : pas une soirée en cours
     // Liste active posée AVANT le changement de page, pour que son contenu soit chargé par _switchPage.
     const rootId = _tlGroupRoot(tl).id;
     _tlLocalActiveTierlistId = rootId;
@@ -14396,7 +14430,7 @@ function _openCurrentEventAtStartupIfNeeded() {
   }
   const folderId = state.currentEventFolderId;
   const folder = folderId ? findFolderById(state.folders, folderId) : null;
-  if (!folder) { _revealApp(); return; }
+  if (!folder || folder.archived) { _revealApp(); return; }   // archivé : pas une soirée en cours
   _homeGoToBingoFolder(folderId)
     .then(() => _bingoEnsureSeasonLoaded(folderId))
     .catch(() => {}).then(_revealApp);
@@ -14415,55 +14449,4 @@ setTimeout(function _revealAppFallback() {
   if (authOpen) { setTimeout(_revealAppFallback, 10000); return; }
   document.body.classList.remove('app-loading');
 }, 10000);
-
-function _homeRenderHero() {
-  const btn = document.getElementById('home-btn-current-event');
-  const lbl = document.getElementById('home-ce-label');
-  if (!btn) return;
-
-  const ceTl = state.currentEventTierlistId;
-  if (ceTl) {
-    const tl = (tlState.tierlists || []).find(t => t.id === ceTl && !t.archived);
-    if (tl) {
-      btn.style.display = 'inline-flex'; btn.style.visibility = '';
-      if (lbl) {
-        // Même construction de chemin que renderCurrentEventButton() : Tier List | dossiers | nom
-        const parts = ['Tier list'];
-        if (tl.folderId) {
-          const folderParts = [];
-          let current = (tlState.folders || []).find(f => f.id === tl.folderId);
-          while (current) {
-            folderParts.unshift(current.name);
-            current = (tlState.folders || []).find(f => f.id === current.parentId);
-          }
-          parts.push(...folderParts);
-        }
-        parts.push(tl.name);
-        lbl.textContent = parts.join(' \\ ');
-      }
-      return;
-    }
-    if (!_tlIndexReady) {
-      // Index tierlist pas encore arrivé (course avec l'index bingo, qui déclenche aussi ce rendu) :
-      // ne pas retomber sur le fallback bingo prématurément — réessayer au rendu suivant.
-      btn.style.display = 'inline-flex'; btn.style.visibility = 'hidden'; // invisible mais garde sa place (espace du haut maintenu)
-      return;
-    }
-  }
-  const ceFolder = state.currentEventFolderId;
-  if (ceFolder) {
-    const folder = findFolderById(state.folders, ceFolder);
-    if (folder) {
-      btn.style.display = 'inline-flex'; btn.style.visibility = '';
-      if (lbl) {
-        const path = getFolderPath(state.folders, ceFolder);
-        lbl.textContent = 'Bingo \\ ' + path.map(f => f.name).join(' \\ ');
-      }
-      return;
-    }
-  }
-  btn.style.display = 'inline-flex'; btn.style.visibility = 'hidden'; // invisible mais garde sa place (espace du haut maintenu)
-}
-
-document.getElementById('home-btn-current-event')?.addEventListener('click', _goToCurrentEvent);
 
