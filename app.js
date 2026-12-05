@@ -123,70 +123,115 @@ function playBingoSound() {
 function launchConfetti(targetEl, gridId) {
   const rect = targetEl ? targetEl.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
   const canvas = document.createElement('canvas');
-  canvas.width  = Math.round(rect.width);
-  canvas.height = Math.round(rect.height);
-  canvas.style.cssText = `position:fixed;top:${rect.top}px;left:${rect.left}px;width:${rect.width}px;height:${rect.height}px;pointer-events:none;z-index:var(--z-top);`;
+  // Canvas à DEMI-résolution, agrandi ×2 par le CSS (width/height ci-dessous) : 4 fois moins de
+  // pixels à effacer et peindre à chaque image. Tout le calcul reste en pixels réels (W, H, vitesses,
+  // tailles) grâce au ctx.scale(0.5) plus bas : seul le rendu est un peu plus doux.
+  const W = Math.round(rect.width), H = Math.round(rect.height);
+  canvas.width  = Math.ceil(W / 2);
+  canvas.height = Math.ceil(H / 2);
+  // will-change : canvas sur son propre calque. Sans ça (notamment sans accélération matérielle),
+  // chaque image de l'animation forçait à repeindre aussi la grille dessous (dégradés, halo flou des
+  // cases de la ligne de bingo) ; là, seul le canvas est redessiné.
+  canvas.style.cssText = `position:fixed;top:${rect.top}px;left:${rect.left}px;width:${rect.width}px;height:${rect.height}px;pointer-events:none;z-index:var(--z-top);will-change:transform;`;
   document.body.appendChild(canvas);
   const ctx = canvas.getContext('2d');
+  ctx.scale(0.5, 0.5);
   const colors = ['#f94144','#f3722c','#f9c74f','#90be6d','#43aa8b','#577590','#e07be5','#ffffff','#ff85e1'];
 
   // Chaque fusée explose en étoile de particules
   function makeFirework() {
-    const x = canvas.width  * (0.10 + Math.random() * 0.80);
-    const y = canvas.height * (0.05 + Math.random() * 0.60);
-    const color  = colors[Math.floor(Math.random() * colors.length)];
-    const color2 = colors[Math.floor(Math.random() * colors.length)];
-    const count  = 20 + Math.floor(Math.random() * 15);
+    const x = W * (0.10 + Math.random() * 0.80);
+    const y = H * (0.05 + Math.random() * 0.60);
+    // Couleurs stockées par indice dans `colors` (ci) : sert au dessin groupé par couleur
+    const c1 = Math.floor(Math.random() * colors.length);
+    const c2 = Math.floor(Math.random() * colors.length);
+    const count  = 14 + Math.floor(Math.random() * 7); // 14 à 20 étincelles (avant : 20 à 34)
     return Array.from({ length: count }, (_, i) => {
       const angle = (i / count) * Math.PI * 2 + Math.random() * 0.2;
       const speed = 2.5 + Math.random() * 5;
       // Alterner deux couleurs pour un effet bicolore
-      const col = i % 2 === 0 ? color : color2;
-      return { x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, color: col, life: 1, decay: 0.008 + Math.random() * 0.007, size: 2 + Math.random() * 2.5 };
+      const ci = i % 2 === 0 ? c1 : c2;
+      return { x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, ci, life: 1, decay: 0.008 + Math.random() * 0.007, size: 2 + Math.random() * 2.5 };
     });
   }
 
   let particles = [];
-  // 3 explosions immédiates au départ
-  for (let i = 0; i < 3; i++) particles.push(...makeFirework());
+  // 2 explosions immédiates au départ
+  for (let i = 0; i < 2; i++) particles.push(...makeFirework());
 
-  const totalDuration = 3000;
   const burstInterval = 600;
   let lastBurst = performance.now();
   const startTime = performance.now();
+  // Dessin limité à ~30-45 images/s selon l'écran (au moins 22 ms entre deux dessins), alors que la
+  // physique avance toujours à chaque frame (vitesse et durée de l'animation inchangées) : redessiner
+  // à chaque frame coûtait 2 à 6 fois plus. 22 ms : 60 Hz → 1 frame sur 2 (30 i/s), 120 Hz → 1 sur 3
+  // (40 i/s), 144 Hz → 1 sur 4 (36 i/s), 180 Hz → 1 sur 4 (45 i/s).
+  const DRAW_MIN_MS = 22;
+  let lastDraw = -Infinity;
+  // Dessin groupé : les particules de même couleur et de même opacité (arrondie au 1/16e, écart
+  // invisible à l'œil) sont peintes en UN seul remplissage, au lieu d'un par particule.
+  // buckets[ci * (ALPHA_LEVELS + 1) + niveau] = particules à peindre à cette image, tableaux réutilisés.
+  const ALPHA_LEVELS = 16;
+  const buckets = Array.from({ length: colors.length * (ALPHA_LEVELS + 1) }, () => []);
 
   function step(now) {
     const elapsed = now - startTime;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const draw = now - lastDraw >= DRAW_MIN_MS;
+    if (draw) {
+      lastDraw = now;
+      ctx.clearRect(0, 0, W, H);
+    }
 
-    // Nouvelles salves jusqu'à 2.4s pour laisser les dernières particules finir dans les 3s
+    // Nouvelles salves jusqu'à 2.4s (une seule explosion par salve : 5 au total)
     if (now - lastBurst > burstInterval && elapsed < 2400) {
-      const count = 1 + Math.floor(Math.random() * 2);
-      for (let i = 0; i < count; i++) particles.push(...makeFirework());
+      particles.push(...makeFirework());
       lastBurst = now;
     }
 
-    particles.forEach(p => {
+    // Une seule boucle qui calcule, range pour le dessin et retire les particules mortes sur place
+    // (pas de nouveau tableau à chaque frame).
+    let kept = 0;
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
       p.x  += p.vx;
       p.y  += p.vy;
       p.vy += 0.06;
       p.vx *= 0.96;
       p.vy *= 0.96;
       p.life -= p.decay;
-      const a = Math.max(0, p.life * p.life);
-      ctx.globalAlpha = a;
-      ctx.shadowBlur = 2;
-      ctx.shadowColor = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fillStyle = p.color;
-      ctx.fill();
-    });
-    ctx.shadowBlur = 0;
+      if (p.life <= 0) continue;
+      // Sortie par le bas ou les côtés : la gravité et le freinage l'empêchent d'y revenir → retirée.
+      // (Pas par le haut : elle peut y retomber.)
+      if (p.y - p.size > H || p.x + p.size < 0 || p.x - p.size > W) continue;
+      particles[kept++] = p;
+      if (!draw) continue;
+      const level = Math.round(p.life * p.life * ALPHA_LEVELS);
+      if (level === 0) continue; // quasi transparente : invisible à l'œil, pas la peine de la dessiner
+      buckets[p.ci * (ALPHA_LEVELS + 1) + level].push(p);
+    }
+    particles.length = kept;
 
-    particles = particles.filter(p => p.life > 0);
+    if (draw) {
+      // Pas de shadowBlur : un flou par particule et par frame saturait le PC
+      for (let b = 0; b < buckets.length; b++) {
+        const list = buckets[b];
+        if (list.length === 0) continue;
+        ctx.globalAlpha = (b % (ALPHA_LEVELS + 1)) / ALPHA_LEVELS;
+        ctx.fillStyle = colors[Math.floor(b / (ALPHA_LEVELS + 1))];
+        ctx.beginPath();
+        for (let j = 0; j < list.length; j++) {
+          const p = list[j];
+          ctx.moveTo(p.x + p.size, p.y); // nouveau rond séparé, sans trait le reliant au précédent
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        }
+        ctx.fill();
+        list.length = 0;
+      }
+    }
 
-    if (elapsed < totalDuration || particles.length > 0) {
+    // Fin dès que les salves sont finies (2.4s) et que la dernière particule a disparu : plus
+    // d'images vides calculées pour rien jusqu'à un délai fixe.
+    if (elapsed < 2400 || particles.length > 0) {
       requestAnimationFrame(step);
     } else {
       canvas.remove();
@@ -201,13 +246,18 @@ function launchConfetti(targetEl, gridId) {
 const _prevBingoLines = {};
 let _bingoReadyForEffect = false; // évite le déclenchement au premier rendu (chargement)
 const _fireworksActiveByGrid = {};
+// Feu d'artifice à la complétion d'une ligne : DÉSACTIVÉ (trop gourmand). Code gardé tel quel dans
+// launchConfetti() : passer à true pour le remettre. Le son de ligne, lui, joue toujours.
+const BINGO_FIREWORKS_ENABLED = false;
 
 function triggerBingoEffectIfNew(gridId, lineCount) {
   const prev = _prevBingoLines[gridId] !== undefined ? _prevBingoLines[gridId] : lineCount;
   _prevBingoLines[gridId] = lineCount;
   if (_bingoReadyForEffect && lineCount > prev && lineCount > 0) {
     playBingoSound();
-    if (!_fireworksActiveByGrid[gridId]) {
+    // Un seul feu d'artifice à la fois dans toute l'appli (même si plusieurs grilles complètent une
+    // ligne au même moment) : jamais deux animations qui se cumulent.
+    if (BINGO_FIREWORKS_ENABLED && !Object.values(_fireworksActiveByGrid).some(Boolean)) {
       const wrapperEl = document.querySelector(`.grid-view-wrapper[data-grid-id="${gridId}"]`);
       launchConfetti(wrapperEl, gridId);
     }
