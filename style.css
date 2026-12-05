@@ -103,18 +103,18 @@
      Pour changer seulement l'intensité d'une couleur, on ne touche qu'au nombre du milieu. */
 
   /* Fonds et contours : tous découlent de la couleur des cadres */
-  --surface:    oklch(21.7% 0.087 261);   /* cadres, panneaux, modals (le fond de page, les éléments, le survol et les contours en sont calculés) */
+  --surface:    oklch(21% 0.06 261);       /* cadres, panneaux, modals (le fond de page, les éléments, le survol et les contours en sont calculés) */
   --step:       0.043;                    /* écart de clarté entre deux niveaux de fond (0.04 = 4 points de clarté) */
 
   /* Textes */
   --text:       oklch(93.3% 0.011 286);   /* tous les textes, textes des boutons, "Les" du logo, contour de mise en évidence (dernière case cochée, élément encadré) */
 
   /* Couleurs vives */
-  --blue:       oklch(71.4% 0.143 261);   /* coché, choisi, champ actif, élément sélectionné, zones de dépôt, étoiles, pastille New, « + Dossier », icônes dossier */
-  --vivid:      oklch(70.5% 0.187 47.6);  /* boutons vifs : soirée en cours, Création, Générer */
-  --green:      oklch(74.7% 0.166 152);   /* boutons « + … », élément encadré placé dans toutes les listes (Tier List) */
-  --red:        oklch(41.4% 0.179 31);    /* supprimer, erreurs */
-  --orange:     oklch(54.1% 0.139 150);   /* cases cochées et cases d'une ligne de bingo (voile plus dense) */
+  --blue:       oklch(70% 0.14 261);       /* coché, choisi, champ actif, élément sélectionné, zones de dépôt, étoiles, pastille New, « + Dossier », icônes dossier */
+  --vivid:      oklch(75% 0.18 55);        /* boutons vifs : soirée en cours, Création, Générer */
+  --green:      oklch(70% 0.14 152);       /* boutons « + … », élément encadré placé dans toutes les listes (Tier List) */
+  --red:        oklch(43% 0.18 31);        /* supprimer, erreurs */
+  --orange:     oklch(60% 0.14 150);       /* cases cochées et cases d'une ligne de bingo (voile plus dense) */
   --logo:       oklch(72.9% 0.162 58.8);  /* "Michels" du logo (même couleur que les cases de icons/icon.svg) */
 
   /* Dosages, communs à toutes les couleurs vives */
