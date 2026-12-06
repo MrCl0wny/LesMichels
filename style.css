@@ -52,16 +52,16 @@
   /* ══════════ TAILLES ══════════ */
   /* Texte */
   --fs-body: 15px;      /* texte de base de la page (les tailles en rem ci-dessous partent de 16px, pas de celle-ci) */
-  --fs-2xs:  0.7rem;    /* toutes petites étiquettes (titres de cadres en majuscules, compteurs) */
+  --fs-2xs:  0.7rem;    /* toutes petites étiquettes (titres de cadres en majuscules, compteurs), noms sous les images (Tier List), tout petits boutons */
   --fs-xs:   0.78rem;   /* petits boutons, tris, textes secondaires */
   --fs-sm:   0.85rem;   /* lignes de listes et de menus, champs, textes « vide » */
-  --fs-md:   0.95rem;   /* textes de modals */
-  --fs-lg:   1.1rem;    /* gros boutons du haut, noms des tiers */
-  --fs-xl:   1.35rem;   /* très gros textes (logo, renommage) */
+  --fs-md:   0.95rem;   /* textes et titres des modals, titres des panneaux, cases de bingo */
+  --fs-lg:   1.1rem;    /* gros boutons du haut, nom de la page, "Les" du logo, noms des tiers */
+  --fs-xl:   1.35rem;   /* très gros textes ("Michels" du logo, champ Renommer des modals) */
   --fs-2xl:  2rem;      /* nom de l'élément affiché en Diaporama */
   --field-fs:      var(--fs-sm);   /* texte écrit dans un champ */
   --caps-tracking: 0.06em;         /* espacement des lettres des petits titres en MAJUSCULES */
-  --checkbox-size: 15px;           /* cases à cocher (modal Grilles, options des listes) */
+  --checkbox-size: 15px;           /* cases à cocher des noms proposés à la création (bingo, grille, template) */
 
   /* Hauteur des boutons (cf composant .btn) et des champs (cf composant .field) */
   --btn-h:     32px;    /* bouton normal */
@@ -71,9 +71,9 @@
   --field-h-sm: var(--btn-h-sm);   /* petit champ (.field--sm : code couleur, filtre Tag) */
 
   /* Transparences et contours de mise en évidence */
-  --dim-opacity:      0.4;   /* bouton non cliquable, élément qu'on glisse, choix impossible */
+  --dim-opacity:      0.4;   /* bouton non cliquable, Générer quand tout est généré, élément qu'on glisse, choix impossible */
   --archived-opacity: 0.5;   /* ligne archivée (dossier, bingo, template, case) */
-  --highlight-w:      3px;   /* contour de mise en évidence : dernière case cochée, élément encadré */
+  --highlight-w:      3px;   /* contour de mise en évidence : dernière case cochée, élément encadré, élément choisi et tier actuel du Diaporama */
 
   /* Espacements (marges, écarts entre éléments) : n'utiliser QUE ces crans */
   --space-1:  2px;    /* réglages fins (lignes de listes collées, petits champs de renommage) */
@@ -107,23 +107,23 @@
   --step:       0.043;                    /* écart de clarté entre deux niveaux de fond (0.04 = 4 points de clarté) */
 
   /* Textes */
-  --text:       oklch(93.3% 0.011 265);   /* tous les textes, textes des boutons, "Les" du logo, contour de mise en évidence (dernière case cochée, élément encadré) */
+  --text:       oklch(93.3% 0.011 265);   /* tous les textes, textes des boutons, "Les" du logo, contour de mise en évidence (dernière case cochée, élément encadré, tier actuel du Diaporama) */
 
   /* Couleurs vives */
-  --blue:       oklch(70% 0.14 265);       /* coché, choisi, champ actif, élément sélectionné, zones de dépôt, étoiles, pastille New, « + Dossier », icônes dossier */
+  --blue:       oklch(70% 0.14 265);       /* coché, choisi, champ actif, élément sélectionné, zones de dépôt, étoiles, curseurs, pastille New, « + Dossier », icônes dossier */
   --vivid:      oklch(75% 0.18 55);        /* boutons vifs : soirée en cours, Création, Générer */
-  --green:      oklch(70% 0.14 150);       /* boutons « + … », élément encadré placé dans toutes les listes (Tier List) */
+  --green:      oklch(70% 0.14 150);       /* boutons et lignes de menu « + … », élément encadré placé dans toutes les listes (Tier List) */
   --red:        oklch(43% 0.18 30);        /* supprimer, erreurs */
   --orange:     oklch(60% 0.14 150);       /* cases cochées et cases d'une ligne de bingo (voile plus dense) */
   --logo:       oklch(75% 0.18 55);  /* "Michels" du logo */
 
   /* Dosages, communs à toutes les couleurs vives */
-  --soft:       0.3;                      /* force des fonds colorés transparents (élément choisi, bouton vif, case cochée, ligne de bingo, erreur) : 0 = invisible, 1 = couleur pleine */
+  --soft:       0.3;                      /* force des fonds colorés transparents (élément choisi, case cochée, ligne de bingo, erreur) : 0 = invisible, 1 = couleur pleine */
   --line-step:  0.6;                     /* écart de densité du voile entre une case cochée et une case d'une ligne de bingo complète */
-  --deep:       0.22;                     /* assombrissement des boutons pleins (« + … », danger) et des icônes dossier, pour que le texte blanc reste lisible */
+  --deep:       0.22;                     /* assombrissement des boutons pleins (« + … », danger, boutons vifs) et des icônes dossier, pour que le texte blanc reste lisible */
 
   /* Voiles */
-  --shade:      oklch(0% 0 0 / 0.65);     /* voile noir : fond assombri derrière les modals, bandeaux sur une image, bas des boutons d'envoi du Diaporama */
+  --shade:      oklch(0% 0 0 / 0.65);     /* voile noir : fond assombri derrière les modals et les drawers, bandeaux et loupe posés sur une image, choix de couleur (zones impossibles, contour des curseurs) */
   --veil:       oklch(100% 0 0 / 0.15);   /* voile blanc : survol d'une icône posée sur une couleur, contour des pastilles de couleur */
 
   /* ══════════ CALCULÉES : ne pas régler, elles suivent les couleurs ci-dessus ══════════ */
@@ -136,7 +136,6 @@
 
   /* Fonds transparents (dosage --soft) */
   --blue-soft:   color-mix(in srgb, var(--blue) calc(var(--soft) * 100%), transparent);     /* fond d'un élément choisi, zone de dépôt */
-  --vivid-soft:  color-mix(in srgb, var(--vivid) calc(var(--soft) * 100%), transparent);    /* fond des boutons vifs */
   --red-soft:    color-mix(in srgb, var(--red) calc(var(--soft) * 100%), transparent);      /* fond d'un message d'erreur */
   --orange-soft: color-mix(in srgb, var(--orange) calc(var(--soft) * 100%), transparent);   /* voile d'une case cochée */
   --orange-dense: color-mix(in srgb, var(--orange) calc(min(1, var(--soft) + var(--line-step)) * 100%), transparent);  /* voile d'une case de ligne de bingo (--soft + --line-step) */
@@ -145,6 +144,7 @@
   --blue-deep:   oklch(from var(--blue) calc(l - var(--deep)) c h);    /* « + Dossier », icônes dossier */
   --green-deep:  oklch(from var(--green) calc(l - var(--deep)) c h);   /* boutons « + … » */
   --red-deep:    oklch(from var(--red) calc(l - var(--deep)) c h);     /* boutons danger, contour d'une confirmation de suppression */
+  --vivid-deep:  oklch(from var(--vivid) calc(l - var(--deep)) c h);   /* fond des boutons vifs */
 
   /* Aucune couleur écrite en dur plus bas : les lignes des curseurs du sélecteur de couleur
      (buildColorPicker) sont calculées en JS. */
@@ -371,14 +371,15 @@ body {
   --b-bg: var(--red-deep);  --b-border: var(--red-deep);
   --b-bg-hover: var(--red-deep);  --b-border-hover: var(--red-deep);
 }
-/* Bouton vif (fond transparent et contour de --vivid, sans halo). Création le prend selon son état (classes
+/* Bouton vif (fond plein --vivid-deep et contour --vivid, sans halo : plus voyant que les autres boutons
+   pleins, texte blanc lisible). Création le prend selon son état (classes
    posées par app.js, cf updateCreationButton / _setBingoCreationOpen) : à ouvrir (grille à générer) ou
    ouvert — jamais quand on ne peut pas le quitter (désactivé, il reste alors neutre et transparent). */
 .btn--accent,
 #btn-bingo-creation.btn-creation-needed:not(:disabled),
 #btn-bingo-creation[aria-expanded="true"]:not(:disabled) {
-  --b-bg: var(--vivid-soft);  --b-border: var(--vivid);
-  --b-bg-hover: var(--vivid-soft);  --b-border-hover: var(--vivid);
+  --b-bg: var(--vivid-deep);  --b-border: var(--vivid);
+  --b-bg-hover: var(--vivid-deep);  --b-border-hover: var(--vivid);
 }
 /* Survol de tous les boutons colorés : même léger éclaircissement. */
 .btn--plus:hover:not(:disabled),
