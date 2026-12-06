@@ -103,23 +103,23 @@
      Pour changer seulement l'intensité d'une couleur, on ne touche qu'au nombre du milieu. */
 
   /* Fonds et contours : tous découlent de la couleur des cadres */
-  --surface:    oklch(21% 0.06 261);       /* cadres, panneaux, modals (le fond de page, les éléments, le survol et les contours en sont calculés) */
+  --surface:    oklch(21% 0.06 265);       /* cadres, panneaux, modals, cases de bingo non cochées (le fond de page, les éléments, le survol et les contours en sont calculés) */
   --step:       0.043;                    /* écart de clarté entre deux niveaux de fond (0.04 = 4 points de clarté) */
 
   /* Textes */
-  --text:       oklch(93.3% 0.011 286);   /* tous les textes, textes des boutons, "Les" du logo, contour de mise en évidence (dernière case cochée, élément encadré) */
+  --text:       oklch(93.3% 0.011 265);   /* tous les textes, textes des boutons, "Les" du logo, contour de mise en évidence (dernière case cochée, élément encadré) */
 
   /* Couleurs vives */
-  --blue:       oklch(70% 0.14 261);       /* coché, choisi, champ actif, élément sélectionné, zones de dépôt, étoiles, pastille New, « + Dossier », icônes dossier */
+  --blue:       oklch(70% 0.14 265);       /* coché, choisi, champ actif, élément sélectionné, zones de dépôt, étoiles, pastille New, « + Dossier », icônes dossier */
   --vivid:      oklch(75% 0.18 55);        /* boutons vifs : soirée en cours, Création, Générer */
-  --green:      oklch(70% 0.14 152);       /* boutons « + … », élément encadré placé dans toutes les listes (Tier List) */
-  --red:        oklch(43% 0.18 31);        /* supprimer, erreurs */
+  --green:      oklch(70% 0.14 150);       /* boutons « + … », élément encadré placé dans toutes les listes (Tier List) */
+  --red:        oklch(43% 0.18 30);        /* supprimer, erreurs */
   --orange:     oklch(60% 0.14 150);       /* cases cochées et cases d'une ligne de bingo (voile plus dense) */
-  --logo:       oklch(72.9% 0.162 58.8);  /* "Michels" du logo (même couleur que les cases de icons/icon.svg) */
+  --logo:       oklch(75% 0.18 55);  /* "Michels" du logo (même couleur que les cases de icons/icon.svg) */
 
   /* Dosages, communs à toutes les couleurs vives */
   --soft:       0.3;                      /* force des fonds colorés transparents (élément choisi, bouton vif, case cochée, ligne de bingo, erreur) : 0 = invisible, 1 = couleur pleine */
-  --line-step:  0.4;                      /* écart de densité du voile entre une case cochée et une case d'une ligne de bingo complète */
+  --line-step:  0.6;                     /* écart de densité du voile entre une case cochée et une case d'une ligne de bingo complète */
   --deep:       0.22;                     /* assombrissement des boutons pleins (« + … », danger) et des icônes dossier, pour que le texte blanc reste lisible */
 
   /* Voiles */
@@ -129,7 +129,7 @@
   /* ══════════ CALCULÉES : ne pas régler, elles suivent les couleurs ci-dessus ══════════ */
   /* Niveaux de fond : un cran (--step) entre chacun */
   --bg:          oklch(from var(--surface) calc(l - var(--step)) c h);       /* fond de la page, texte posé sur la couleur d'un tier */
-  --surface-2:   oklch(from var(--surface) calc(l + var(--step)) c h);       /* éléments posés dans un cadre : boutons neutres, champs, menus, lignes, cases, cadres intérieurs */
+  --surface-2:   oklch(from var(--surface) calc(l + var(--step)) c h);       /* éléments posés dans un cadre : boutons neutres, champs, menus, lignes, cadres intérieurs (dont le cadre d'une grille de bingo) */
   --surface-3:   oklch(from var(--surface) calc(l + 2 * var(--step)) c h);   /* survol, élément actif, champ de renommage */
   --border:      oklch(from var(--surface) calc(l + 3 * var(--step)) c h);   /* tous les contours fins */
   --text-muted:  color-mix(in oklab, var(--text), var(--surface));            /* le seul gris discret : textes secondaires, petits titres, fil d'Ariane, icônes seules, textes vides */
@@ -553,8 +553,10 @@ input[type="radio"] { accent-color: var(--blue); }
    Tiers, Non placés, colonnes de la Comparaison, options de la liste). Les marges intérieures restent
    propres à chaque cadre (elles dépendent de son contenu). ── */
 .panel,
-.tl-main,
 .tl-control-panel,
+.tl-tiers-zone,
+.tl-unplaced-section,
+.tl-compare-column,
 .folders-panel,
 .folders-page-panel,
 .bingo-tools-frame,
@@ -567,9 +569,6 @@ input[type="radio"] { accent-color: var(--blue); }
 .fp-tree-frame,
 .fp-recent,
 .grid-view-wrapper,
-.tl-tiers-zone,
-.tl-unplaced-section,
-.tl-compare-column,
 .tl-list-options-frame {
   background: var(--surface-2);
   border: 1px solid var(--border);
@@ -801,11 +800,6 @@ body.app-loading .page-profile-btn { visibility: hidden; }
    Dossiers / + Dossier / + Template centrés juste sous le bouton Chemin. */
 #page-tierlist.tl-empty-mode #tl-control-panel {
   display: none;
-}
-#page-tierlist.tl-empty-mode .tl-main {
-  background: none;
-  border: none;
-  padding: 0;
 }
 #page-tierlist.tl-empty-mode .tl-empty-state {
   flex: 1;
@@ -1334,7 +1328,7 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
   top: -4px;
   /* Doit rester au-dessus de .tl-img-zoom-btn (--z-raise, sur chaque carte) — sinon son bouton
      zoom en position:absolute continue d'apparaître par-dessus le titre pendant le scroll. */
-  background: var(--surface-2);   /* masque les cartes qui défilent dessous : fond du cadre */
+  background: var(--surface);   /* masque les cartes qui défilent dessous : fond du cadre */
   z-index: var(--z-sticky);
   flex-shrink: 0;
   color: var(--text);
@@ -1893,7 +1887,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
 
 .bingo-cell {
   aspect-ratio: 1;
-  background: var(--surface-2);
+  background: var(--surface); /* un cran plus sombre que le cadre de la grille (--surface-2) */
   border: 1px solid var(--border);
   border-radius: var(--radius);
   display: flex;
@@ -1939,7 +1933,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
 /* Dernière case validée (cf _bingoLastCheckedElementId) : contour de mise en évidence (états communs),
    en outline : sans décaler le contenu. */
 .bingo-cell.empty { cursor: default; }
-.bingo-cell.empty:hover { border-color: var(--border); background: var(--surface-2); }
+.bingo-cell.empty:hover { border-color: var(--border); background: var(--surface); }
 /* Survol d'une case : fond plus clair seulement. */
 .bingo-cell:hover:not(.checked):not(.empty) { background: var(--surface-3); }
 
@@ -2478,11 +2472,11 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
 /* « Vide. » : liste sans élément. */
 .tl-list-empty { padding: var(--space-4) var(--space-2); }
 
-/* ── Zone principale éditeur ── */
+/* ── Zone principale éditeur : sans cadre (demandé), les cadres Tiers / Non placés / Diaporama sont
+   posés directement sur le fond de la page. ── */
 .tl-main {
   display: flex;
   flex-direction: column;
-  padding: var(--space-6);
   min-height: 300px;
   flex: 1;
   min-width: 0;
@@ -2650,7 +2644,9 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   min-height: 0;
 }
 /* Boutons d'envoi : un par tier (couleur + nom) puis "Non placé" (neutre), en colonne juste avant la
-   flèche ←. Aspect "touche" (bord bas plus foncé). Contour blanc = zone actuelle de l'élément. */
+   flèche ←. Aspect des vrais boutons (demandé, plus d'effet de relief) : tiers = comme les boutons
+   colorés (fond plein, survol plus clair), « Non placé » = comme le bouton neutre. Contour blanc = zone
+   actuelle de l'élément. */
 /* Trop de boutons pour la hauteur : ils rétrécissent (hauteur, écarts, texte), jamais de défilement.
    --tl-tb-n = nombre de boutons (posé par _tlFillTierBtns) ; --tl-tb-slot = hauteur disponible par
    bouton, en cqh de cette colonne (container-type:size, hauteur imposée : stretch ici, 90vh au zoom). */
@@ -2672,8 +2668,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   flex: 0 1 auto;
   min-height: min(46px, calc(var(--tl-tb-slot) * 0.88));
   padding: min(var(--space-4), calc(var(--tl-tb-slot) * 0.08)) var(--space-5);
-  border: none;
-  border-bottom: 4px solid var(--shade);
+  border: 1px solid transparent; /* même taille que les autres boutons ; dessous, la couleur du tier */
   border-radius: var(--radius);
   color: var(--bg);
   font-size: min(1rem, calc(var(--tl-tb-slot) * 0.4));
@@ -2682,17 +2677,21 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   word-break: break-word;
   overflow: hidden;
   cursor: pointer;
-  transition: filter var(--dur);
+  transition: var(--transition);
 }
 .tl-slideshow-tier-btn + .tl-slideshow-tier-btn { margin-top: min(var(--space-4), calc(var(--tl-tb-slot) * 0.12)); }
-.tl-slideshow-tier-btn:hover:not(:disabled) { filter: brightness(1.15); }
-.tl-slideshow-tier-btn:active:not(:disabled) { filter: brightness(0.95); }
+.tl-slideshow-tier-btn:hover:not(:disabled) { filter: brightness(1.1); }
 .tl-slideshow-tier-btn:disabled { cursor: default; }
 .tl-slideshow-tier-btn.tl-slideshow-tier-btn--unplaced {
   margin-top: min(var(--space-6), calc(var(--tl-tb-slot) * 0.12 + var(--space-4))); /* séparé des tiers */
-  background: var(--surface-3);
+  background: var(--surface-2);
+  border-color: var(--border);
   color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--border);
+}
+.tl-slideshow-tier-btn.tl-slideshow-tier-btn--unplaced:hover:not(:disabled) {
+  filter: none;
+  background: var(--surface-3);
+  border-color: var(--text-muted);
 }
 .tl-slideshow-tier-btn--current { outline-offset: 2px; }   /* contour de mise en évidence, autour du bouton */
 /* Cadre de l'élément : à la taille de l'élément (pas de toute la largeur), pour que les flèches
