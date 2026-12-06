@@ -103,7 +103,7 @@
      Pour changer seulement l'intensité d'une couleur, on ne touche qu'au nombre du milieu. */
 
   /* Fonds et contours : tous découlent de la couleur des cadres */
-  --surface:    oklch(21% 0.06 265);       /* cadres, panneaux, modals, cases de bingo non cochées (le fond de page, les éléments, le survol et les contours en sont calculés) */
+  --surface:    oklch(25% 0.06 265);       /* cadres, panneaux, modals, cases de bingo non cochées (le fond de page, les éléments, le survol et les contours en sont calculés) */
   --step:       0.043;                    /* écart de clarté entre deux niveaux de fond (0.04 = 4 points de clarté) */
 
   /* Textes */
