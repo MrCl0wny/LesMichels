@@ -107,7 +107,7 @@
   --step:       0.043;                    /* écart de clarté entre deux niveaux de fond (0.04 = 4 points de clarté) */
 
   /* Textes */
-  --text:       oklch(93.3% 0.011 265);   /* tous les textes, textes des boutons, "Les" du logo, contour de mise en évidence (dernière case cochée, élément encadré, tier actuel du Diaporama) */
+  --text:       oklch(90% 0.015 265);   /* tous les textes, textes des boutons, "Les" du logo, contour de mise en évidence (dernière case cochée, élément encadré, tier actuel du Diaporama) */
 
   /* Couleurs vives */
   --blue:       oklch(70% 0.14 265);       /* coché, choisi, champ actif, élément sélectionné, zones de dépôt, étoiles, curseurs, pastille New, « + Dossier », icônes dossier */
