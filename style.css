@@ -115,7 +115,7 @@
   --green:      oklch(70% 0.14 150);       /* boutons « + … », élément encadré placé dans toutes les listes (Tier List) */
   --red:        oklch(43% 0.18 30);        /* supprimer, erreurs */
   --orange:     oklch(60% 0.14 150);       /* cases cochées et cases d'une ligne de bingo (voile plus dense) */
-  --logo:       oklch(75% 0.18 55);  /* "Michels" du logo (même couleur que les cases de icons/icon.svg) */
+  --logo:       oklch(75% 0.18 55);  /* "Michels" du logo */
 
   /* Dosages, communs à toutes les couleurs vives */
   --soft:       0.3;                      /* force des fonds colorés transparents (élément choisi, bouton vif, case cochée, ligne de bingo, erreur) : 0 = invisible, 1 = couleur pleine */
@@ -297,7 +297,7 @@ body {
 .logo-michels {
   font-weight: 800; /* seul texte en gras par défaut */
   font-size: var(--fs-xl);
-  color: var(--logo); /* orange des cases du logo (icons/icon.svg) */
+  color: var(--logo);
   letter-spacing: -0.02em;
 }
 
