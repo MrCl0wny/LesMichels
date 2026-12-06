@@ -177,7 +177,7 @@
   --icon-stroke:      2;              /* autres icônes : épaisseur du trait */
 
   /* ══════════ ANIMATIONS ══════════ */
-  --dur:        0.15s;               /* durée unique de toutes les animations (survol, appui, glisser, fondus) */
+  --dur:        0s;                  /* durée unique de toutes les animations : 0 = tout instantané (choix de l'utilisateur, 0.15s ressenti comme de la latence) */
   --transition: var(--dur) ease;     /* « tout ce qui change » */
 
   /* ══════════ COUCHES (qui passe devant qui, du plus bas au plus haut) ══════════
