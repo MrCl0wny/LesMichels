@@ -84,6 +84,7 @@ const MODAL_CLOSE_FNS = {
   'tl-modal-confirm-reset': () => _tlModalConfirmReset.classList.add('hidden'),
   'modal-new-folder': () => closeNewThemeModal(),
   'modal-move-folder': () => closeMoveFolderModal(),
+  'modal-cases': () => _setBingoCreationOpen(false),
   'modal-element-presets': () => closeElementPresetsModal(),
   'modal-bingo-stats': () => closeBingoStatsModal(),
   'modal-grids': () => closeNewGridModal(),
@@ -345,7 +346,6 @@ function setupAuth() {
       _localFavGridTitle = '';
       _favElementPresetIds = {};
       _selectedGridIds = [];
-      _localShowNewBadge = true;
       _tlLocalShowLabels       = null;
       _tlLocalImgSize          = null;
       _tlLocalUnplacedImgSize  = null;
@@ -402,7 +402,6 @@ function loadUserPrefs() {
   _prefsReady = false;
   ref.once('value').then(snap => {
     const prefs = snap.val() || {};
-    if (prefs.showNewBadge     != null) _localShowNewBadge     = !!prefs.showNewBadge;
     // Prefs dossiers (nouvelle structure)
     if (prefs.activeFolderId   != null) _localActiveFolderId   = prefs.activeFolderId;
     if (prefs.selectedGrids    != null) {
@@ -611,16 +610,7 @@ async function _tlLoadActivePageContent() {
 // État global Bingo
 // ──────────────────────────────────────────────
 
-// Préférences visuelles — stockées dans Firebase /users/{uid}/prefs
-let _localShowNewBadge = true;
-
 function _saveLocalActiveFolderId(id) { saveUserPrefs({ activeFolderId: id || null }); }
-
-
-function saveLocalShowNewBadge(shown) {
-  _localShowNewBadge = !!shown;
-  saveUserPrefs({ showNewBadge: _localShowNewBadge });
-}
 
 // IDs des grilles sélectionnées (affichées simultanément, nombre illimité)
 // Stocké par dossier : { [folderId]: [gridId, ...] }
@@ -2087,23 +2077,6 @@ const btnGenerate      = document.getElementById('btn-generate');
 const gridError        = document.getElementById('grid-error');
 const btnNewGrid       = document.getElementById('btn-new-grid');
 const gridWrapper        = document.getElementById('grid-wrapper');
-// Bouton "New" (visible seulement quand le dossier actif est un épisode ayant un épisode
-// précédent parmi ses frères) : bascule l'affichage du badge NEW sur les cases nouvelles.
-const btnToggleNewBadge = document.getElementById('btn-toggle-new-badge');
-function _updateNewBadgeButton() {
-  if (!btnToggleNewBadge) return;
-  const s = activeSubtheme();
-  const applicable = !!(s && _previousEpisodeFolder(s));
-  btnToggleNewBadge.classList.toggle('hidden', !applicable);
-  btnToggleNewBadge.setAttribute('aria-pressed', _localShowNewBadge ? 'true' : 'false');
-  btnToggleNewBadge.innerHTML = `<i data-lucide="${_localShowNewBadge ? 'eye' : 'eye-off'}"></i> New`;
-  if (window.lucide) lucide.createIcons({ root: btnToggleNewBadge });
-}
-btnToggleNewBadge?.addEventListener('click', () => {
-  saveLocalShowNewBadge(!_localShowNewBadge);
-  _updateNewBadgeButton();
-  renderGrid();
-});
 const bingoLayout              = document.getElementById('bingo-layout');
 
 // ──────────────────────────────────────────────
@@ -2272,23 +2245,6 @@ function _casesBulkDelete() {
   if (!_bingoRebuildGridCells(affectedGridIds)) renderGrid();
 }
 
-// Met dans la ligne invisible .cases-width-sizer le texte le plus large (mesuré au canvas, même police
-// que les cases) : elle donne sa largeur au panneau Cases (cf CSS #cases-panel).
-let _casesWidthCtx = null;
-function _updateCasesWidthSizer(texts) {
-  const el = document.getElementById('cases-width-sizer-text');
-  if (!el) return;
-  if (!_casesWidthCtx) _casesWidthCtx = document.createElement('canvas').getContext('2d');
-  const cs = getComputedStyle(el);
-  _casesWidthCtx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-  let best = '', bestW = -1;
-  texts.forEach(txt => {
-    const w = _casesWidthCtx.measureText(txt).width;
-    if (w > bestW) { bestW = w; best = txt; }
-  });
-  if (el.textContent !== best) el.textContent = best;
-}
-
 function renderElements() {
   const panelEl = document.getElementById('cases-panel');
   if (panelEl && !panelEl.classList.contains('open')) {
@@ -2296,14 +2252,13 @@ function renderElements() {
     return;
   }
   _casesPanelDirty = false;
-  // La largeur du panneau suit la case la plus longue (cf CSS #cases-panel) : si elle change, les
-  // grilles doivent être redimensionnées (voir fin de fonction).
-  const prevPanelW = panelEl ? panelEl.offsetWidth : 0;
   const t = activeTheme();
   const s = activeSubtheme();
   const folderNameEl = document.getElementById('cases-panel-folder-name');
   if (folderNameEl) {
-    folderNameEl.textContent = s ? `(${s.name})` : (t ? `(${t.name})` : '');
+    // Titre du modal Création : chemin complet du bingo (« Création (ADP \ S21 \ Ep18) »).
+    const titleFolder = s || t;
+    folderNameEl.textContent = titleFolder ? `(${getFolderPath(state.folders, titleFolder.id).map(f => f.name).join(' \\ ')})` : '';
   }
   if (!t || !s) {
     listActive.innerHTML = '';
@@ -2313,7 +2268,6 @@ function renderElements() {
     _casesSel.clear();
     _hideCasesBulkConfirm();
     _updateCasesBulkUI();
-    _updateCasesWidthSizer([]);
     return;
   }
   // Retirer de la sélection ce qui n'est plus dans l'onglet affiché.
@@ -2386,11 +2340,9 @@ function renderElements() {
   }
   if (window.lucide) lucide.createIcons({ root: document.getElementById('cases-panel') });
   _updateCasesBulkUI();
-  _updateCasesWidthSizer(sElems.map(e => e.text).concat(_bingoSuggestions.map(sg => sg.text)));
-  if (panelEl && panelEl.offsetWidth !== prevPanelW) _adjustBingoGridSizes();
 }
 
-// Équivalent de _patchCellsAfterCheck() (cf buildSingleGrid) mais pour le panneau latéral "Cases" :
+// Équivalent de _patchCellsAfterCheck() (cf buildSingleGrid) mais pour le modal "Cases" :
 // cocher/décocher une case depuis la grille ne change JAMAIS son texte, son statut archivé, ni ses
 // poignées de drag&drop (l'élément était déjà présent dans la grille avant le clic) — seule sa classe
 // 'elem-checked' peut changer. Pas de reconstruction de <li> nécessaire, juste un toggle de classe.
@@ -2546,6 +2498,17 @@ function renderGridsBreadcrumb() {
   if (!pathLabel) return;
   const path = _localActiveFolderId ? getFolderPath(state.folders, _localActiveFolderId) : [];
   pathLabel.textContent = path.map(f => f.name).join(' \\ '); // Racine : icône seule, sans texte
+  const shown = path.length ? path[path.length - 1] : null;
+  _setPathBtnIcon(document.getElementById('btn-path-dropdown'), !shown ? 'house' : _isFolderBingo(shown) ? 'grid-3x3' : 'road');
+}
+
+// Icône d'un gros bouton Chemin (Bingo / Tier List), selon ce qu'il affiche (demandé) : maison =
+// Racine, grille = bingo, parchemin = template, route = dossier.
+function _setPathBtnIcon(btn, name) {
+  const icon = btn && btn.querySelector('[data-lucide]');
+  if (!icon || icon.getAttribute('data-lucide') === name) return;
+  icon.setAttribute('data-lucide', name);
+  if (window.lucide) lucide.createIcons({ root: btn });
 }
 
 // Dossiers et bingos archivés (cf archiveFolder) : toujours affichés, en grisé (classe is-archived).
@@ -2555,17 +2518,23 @@ function renderGridsBreadcrumb() {
 // = dossier ouvert dans le menu). Clic sur un élément précédent : onNavigate(id), null = Racine.
 // stopPropagation : le menu est redessiné, le clic ne doit pas atteindre le document (fermeture).
 // allowCurrent (menus Chemin) : le dernier élément est cliquable aussi (l'afficher sur la page).
+// Racine, partout dans l'appli : icône maison seule, jamais le mot « Racine » (demandé).
+function _setRootCrumb(span) {
+  span.classList.add('fp-icons-crumb-root');
+  span.innerHTML = '<i data-lucide="house"></i>';
+  if (window.lucide) lucide.createIcons({ root: span });
+}
 function _menuBreadcrumbEl(path, onNavigate, allowCurrent = false) {
   const el = document.createElement('div');
   el.className = 'fp-icons-breadcrumb menu-breadcrumb';
   const addCrumb = (label, id, isLast) => {
     const c = document.createElement('span');
     c.className = 'fp-icons-crumb' + (isLast ? ' current' : '') + (isLast && allowCurrent ? ' clickable' : '');
-    c.textContent = label;
+    if (id === null) _setRootCrumb(c); else c.textContent = label;
     c.addEventListener('click', ev => { ev.stopPropagation(); if (!isLast || allowCurrent) onNavigate(id); });
     el.appendChild(c);
   };
-  addCrumb('Racine', null, path.length === 0);
+  addCrumb('', null, path.length === 0);
   path.forEach((f, i) => {
     const sep = document.createElement('span');
     sep.className = 'fp-icons-crumb-sep';
@@ -2943,7 +2912,7 @@ function _renderFoldersBreadcrumb(onNavigate) {
   crumbContainer.innerHTML = '';
   const rootCrumb = document.createElement('span');
   rootCrumb.className = 'fp-icons-crumb' + (path.length === 0 ? ' current' : '');
-  rootCrumb.textContent = 'Racine';
+  _setRootCrumb(rootCrumb);
   rootCrumb.addEventListener('click', () => { if (path.length) { _foldersNavFolderId = null; onNavigate(); } });
   crumbContainer.appendChild(rootCrumb);
   path.forEach((f, i) => {
@@ -3445,7 +3414,7 @@ function buildSingleGrid(t, g, isActive, totalGrids = 1, isSecondary = false) {
   const n = g.gridSize;
   const s = activeSubtheme();
   const { indices: bingoIndices, lines: bingoLines } = getBingoResult(n, g.grid.slice(0, n * n));
-  const prevEpisodeTexts = _localShowNewBadge ? _previousEpisodeActiveTextSet(s) : null;
+  const prevEpisodeTexts = _previousEpisodeActiveTextSet(s);
   const lastCheckedId = _bingoLastCheckedElementId(s);
 
   const wrapper = document.createElement('div');
@@ -3694,14 +3663,14 @@ function _hideSecondaryCellPreview() {
 // (qui nettoie _selectedGridIds), comme renderGrid() le fait.
 function _bingoGridRenderKey() {
   const s = activeSubtheme();
-  const prevNew = (s && _localShowNewBadge) ? _previousEpisodeActiveTextSet(s) : null;
+  const prevNew = s ? _previousEpisodeActiveTextSet(s) : null;
   return JSON.stringify([
     _currentPage, _localActiveFolderId, activeTheme()?.id || null, s ? s.id : null,
     s ? [s.name, s.type || null, !!s.locked, !!s.archived, _isFolderBingo(s), _bingoLoadedFolders.has(s.id)] : null,
     s ? _bingoStructureKey(s) : null,
     s ? getFolderPath(state.folders, s.id).map(f => [f.id, f.name, !!f.locked, !!f.archived]) : null,
     _selectedGridIds, _bingoCreationOpen, _bingoCreationAutoCheckedId,
-    s ? getMainGridId(s.id) : null, _localShowNewBadge,
+    s ? getMainGridId(s.id) : null,
     prevNew ? [...prevNew].sort() : null,
   ]);
 }
@@ -3716,8 +3685,7 @@ function renderGrid(skipSizeRecalc = false) {
   // grilles/cases — seul Chemin reste affiché (Stats via le menu du dossier, cf .folder-mode en CSS).
   // Racine (aucun dossier affiché, !s) : même affichage qu'un dossier conteneur.
   document.getElementById('page-bingo')?.classList.toggle('folder-mode', !s || !_isFolderBingo(s));
-  // Le panneau Création reste dans la page en mode dossier (pour mesurer la largeur des boutons, cf
-  // _fitBingoLeftColButtons) : il doit donc y être fermé (ex. bingo supprimé → dossier conteneur affiché).
+  // Pas de mode Création hors d'un bingo (ex. bingo supprimé → dossier conteneur affiché).
   if ((!s || !_isFolderBingo(s)) && _bingoCreationOpen) _setBingoCreationOpen(false, false);
   // Bleu (comme Création) seulement si les grilles affichées sont à générer ET générables — reposé plus bas.
   btnGenerate.classList.remove('btn-generate-needed');
@@ -3734,7 +3702,6 @@ function renderGrid(skipSizeRecalc = false) {
   }
 
   updateCreationButton();
-  _updateNewBadgeButton();
   _hideSecondaryCellPreview();
   gridWrapper.innerHTML = '';
   gridWrapper.classList.remove('grid-wrapper-centered', 'grid-wrapper-spaced', 'grid-wrapper-low');
@@ -3983,14 +3950,13 @@ function _bingoRefreshGenerateState() {
 // pendant que la hauteur est bridée, les cellules deviennent plus hautes que l'espace
 // alloué et se chevauchent. Il faut donc calculer le côté du carré (min de la largeur
 // et de la hauteur réellement disponibles) et fixer explicitement width ET height.
-// Colonne de gauche Bingo : tous ses boutons (cadre du haut, Création, panneau Création, même fermé)
-// prennent la largeur naturelle du plus long (--bingo-btn-w, cf CSS) — le cadre du haut garde ainsi
-// toujours la même taille. Les boutons masqués (display:none) mesurent 0 et sont ignorés. Rien à faire
-// page Bingo masquée (tout mesurerait 0) : refait au prochain rendu.
+// Colonne de gauche Bingo : les boutons du cadre (Stats, Idées, Création) prennent la largeur naturelle
+// du plus long (--bingo-btn-w, cf CSS). Les boutons masqués (display:none) mesurent 0 et sont ignorés.
+// Rien à faire page Bingo masquée (tout mesurerait 0) : refait au prochain rendu.
 function _fitBingoLeftColButtons() {
   const col = document.getElementById('bingo-left-col');
   if (!col || !col.offsetParent) return;
-  const els = col.querySelectorAll('.bingo-tools-frame > .btn, #btn-bingo-creation, #bingo-creation-group > .btn, #bingo-creation-group .lock-group > .btn, #global-size-control');
+  const els = col.querySelectorAll('.bingo-tools-frame > .btn');
   els.forEach(el => { el.style.width = 'max-content'; });
   let w = 0;
   els.forEach(el => { w = Math.max(w, el.getBoundingClientRect().width); });
@@ -4267,7 +4233,7 @@ function _closeFolderTreeDropdown() {
 }
 
 // rootFolders : tableau de dossiers racine (chacun avec sa propriété `.folders` pour les enfants)
-// rootLabel : texte affiché pour l'option racine (aucun parent)
+// rootLabel : plus affiché (Racine = icône maison seule, demandé), gardé pour les appelants
 // showFullPath : le bouton affiche le chemin complet ("Saison \ Sous-dossier") au lieu du seul nom.
 function _setupFolderTreeDropdown(selectEl, btnEl, rootFolders, rootLabel, storageKey, excludeFn = null, showFullPath = false) {
   const labelSpan = btnEl.querySelector('span');
@@ -4284,7 +4250,7 @@ function _setupFolderTreeDropdown(selectEl, btnEl, rootFolders, rootLabel, stora
   function refreshBtn() {
     const val = selectEl.value;
     const name = val ? findFolderLabel(rootFolders, val) : null;
-    labelSpan.textContent = name || rootLabel;
+    labelSpan.textContent = name || ''; // Racine : icône maison seule (cf _setRootCrumb)
     // Relu à chaque fois : lucide remplace l'icône par un nouvel élément à chaque createIcons.
     const iconEl = btnEl.querySelector('[data-lucide]');
     if (iconEl) iconEl.setAttribute('data-lucide', name ? 'folder-closed' : 'house');
@@ -5238,6 +5204,7 @@ function closeElementPresetsModal() {
   _elementPresetPendingDelete = null;
   // Les tags du panneau Cases sont les noms des presets : à rafraîchir après toute modification.
   renderElements();
+  _resumeCreationModal();
 }
 
 document.getElementById('element-presets-sort-btn').addEventListener('click', e => {
@@ -5604,10 +5571,11 @@ btnAdd.addEventListener('click', addElement);
 inputEl.addEventListener('keydown', e => { if (e.key === 'Enter') addElement(); });
 inputEl.addEventListener('input', renderElements);
 
-// Panneau Cases : dossier cible pré-sélectionné = bingo actif.
+// Modal Création : dossier cible pré-sélectionné = bingo actif.
 document.getElementById('btn-presets-elements-panel').addEventListener('click', () => {
   const s = activeSubtheme();
   if (!s) return;
+  _suspendCreationModal();
   openElementPresetsModal(s.id);
 });
 
@@ -5637,16 +5605,33 @@ window.addEventListener('resize', () => {
   document.querySelectorAll('.cases-sidebar.open').forEach(_adjustSidebarMaxHeight);
 });
 
+// Modal Création (#modal-cases, autour de #cases-panel) : ouvert = mode Création (cf
+// _setBingoCreationOpen) ; clic sur son fond = quitte le mode Création (MODAL_CLOSE_FNS). La classe
+// .open de #cases-panel est gardée : renderElements la lit.
+// Seulement page Bingo : le modal est hors de la page et la recouvrirait ailleurs.
 function openCasesPanel() {
+  if (_currentPage !== 'bingo') return;
   closeSuggestionsPanel(); // Cases et Suggestions ne sont jamais ouverts ensemble
-  const panel = document.getElementById('cases-panel');
-  panel.classList.add('open');
+  document.getElementById('cases-panel').classList.add('open');
+  document.getElementById('modal-cases').classList.remove('hidden');
   if (_casesPanelDirty) renderElements();
-  _adjustSidebarMaxHeight(panel);
 }
-// Ouvert/fermé uniquement par le bouton Création (cf _setBingoCreationOpen), plus de bouton ni de croix dédiés.
 function closeCasesPanel() {
   document.getElementById('cases-panel').classList.remove('open');
+  document.getElementById('modal-cases').classList.add('hidden');
+}
+// Jamais deux modals l'un sur l'autre : un modal ouvert depuis Création (Preset cases, Grilles, choix
+// Générer) masque Création, qui revient à sa fermeture si le mode Création est toujours actif.
+let _creationModalSuspended = false;
+function _suspendCreationModal() {
+  if (!_bingoCreationOpen) return;
+  _creationModalSuspended = true;
+  closeCasesPanel();
+}
+function _resumeCreationModal() {
+  if (!_creationModalSuspended) return;
+  _creationModalSuspended = false;
+  if (_bingoCreationOpen) openCasesPanel();
 }
 
 // ── Suggestions de cases ──
@@ -5991,7 +5976,8 @@ function closeBingoStatsModal() {
 
 // ── Menu "Emplacement" de la modale Stats : même navigation que le menu Chemin (tri, fil d'Ariane
 // "Racine \ …", contenu du dossier ouvert), dossiers conteneurs seulement (pas les bingos), archivés
-// compris (grisés). Clic sur un dossier = l'ouvrir dans le menu ET afficher ses stats (menu ouvert).
+// compris (grisés). Clic sur un dossier = l'ouvrir dans le menu seulement ; « Choisir ce dossier » (en
+// bas, demandé) affiche les stats du dossier ouvert et ferme le menu. Racine : pas de stats, non cliquable.
 const _bingoStatsFolderMenu = document.getElementById('bingo-stats-folder-menu');
 const _btnBingoStatsFolder = document.getElementById('btn-bingo-stats-folder');
 let _bingoStatsFolderNavId = null;
@@ -6006,7 +5992,7 @@ async function _bingoStatsSelectFolder(id) {
 }
 
 function _renderBingoStatsFolderMenuRows(menu, resetNav) {
-  menu.querySelectorAll('.tl-path-menu-row, .menu-breadcrumb').forEach(el => el.remove());
+  menu.querySelectorAll('.tl-path-menu-row, .menu-breadcrumb, .folder-tree-dropdown-choose').forEach(el => el.remove());
   const sortMode = _ensurePathMenuSortBtn(menu, 'bingoStatsFolderSortMode', () => _renderBingoStatsFolderMenuRows(menu));
   const scopeId = _bingoStatsScope ? _bingoStatsScope.id : null;
   // À l'ouverture : le menu s'ouvre sur le dossier dont les stats sont affichées.
@@ -6017,10 +6003,9 @@ function _renderBingoStatsFolderMenuRows(menu, resetNav) {
   const navFolder = _bingoStatsFolderNavId ? findFolderById(state.folders, _bingoStatsFolderNavId) : null;
   if (!navFolder) _bingoStatsFolderNavId = null;
 
-  // Ouvrir un dossier : dans le menu ET dans la modale. Racine (null) : seulement dans le menu.
+  // Ouvrir un dossier : dans le menu seulement (la modale change avec « Choisir ce dossier »).
   const openFolder = id => {
     _bingoStatsFolderNavId = id;
-    if (id && id !== scopeId) _bingoStatsSelectFolder(id);
     _renderBingoStatsFolderMenuRows(menu);
   };
   menu.querySelector('.path-menu-sort').after(_menuBreadcrumbEl(navFolder ? getFolderPath(state.folders, navFolder.id) : [], openFolder));
@@ -6047,6 +6032,18 @@ function _renderBingoStatsFolderMenuRows(menu, resetNav) {
     empty.textContent = 'Aucun dossier ici';
     menu.appendChild(empty);
   }
+
+  const choose = document.createElement('button');
+  choose.type = 'button';
+  choose.className = 'btn folder-tree-dropdown-choose' + (navFolder ? '' : ' btn-disabled');
+  choose.textContent = 'Choisir ce dossier';
+  choose.addEventListener('click', () => {
+    const id = _bingoStatsFolderNavId;
+    if (!id) return;
+    menu.classList.add('hidden');
+    if (id !== scopeId) _bingoStatsSelectFolder(id);
+  });
+  menu.appendChild(choose);
   if (window.lucide) lucide.createIcons({ root: menu });
 }
 
@@ -6117,7 +6114,7 @@ function _renderBingoStatsEpisodesMenu() {
   if (window.lucide) lucide.createIcons({ root: menu });
 }
 
-// ── Modal "Grilles" (bouton Grilles du panneau Création) : liste des grilles du bingo — cocher/
+// ── Modal "Grilles" (bouton Grilles du modal Création) : liste des grilles du bingo — cocher/
 // décocher pour afficher, étoile favorite, clic sur le nom = renommer, croix rouge = supprimer (avec
 // confirmation inline) — et, en dessous, le formulaire de nouvelle grille (cf openNewGridModal). ──
 document.getElementById('btn-grids-dropdown')?.addEventListener('click', () => openNewGridModal());
@@ -6409,10 +6406,12 @@ const modalGenerateChoice = document.getElementById('modal-generate-choice');
 let _generateChoiceTargetGridId = null; // null = grilles affichées (global), sinon id d'une grille précise
 function openGenerateChoiceModal(gridId) {
   _generateChoiceTargetGridId = gridId || null;
+  _suspendCreationModal();
   modalGenerateChoice.classList.remove('hidden');
 }
 function closeGenerateChoiceModal() {
   modalGenerateChoice.classList.add('hidden');
+  _resumeCreationModal();
 }
 btnGenerate.addEventListener('click', () => openGenerateChoiceModal(null));
 document.getElementById('btn-generate-choice-all').addEventListener('click', () => {
@@ -6516,55 +6515,33 @@ prefsFavTitleInput.addEventListener('keydown', e => {
   if (e.key === 'Enter') { _commitFavTitleInput(); prefsFavTitleInput.blur(); }
   if (e.key === 'Escape') closePrefsModal();
 });
-// Bouton "Création" : ouvre/ferme le panneau Création à gauche (#creation-panel : Grilles, Taille,
-// Générer) et le panneau Cases à droite. Grisé par défaut, bleu clair tant qu'au moins une grille
-// affichée a encore une case vide (génération à faire ou incomplète).
-// Impossible de quitter Création tant qu'une grille affichée a une case vide : bouton grisé et désactivé.
+// Bouton "Création" (toujours libellé « Création ») : ouvre le mode Création = le modal Création
+// (Grilles, Taille, Générer, cases) ; clic sur le fond du modal = quitte le mode. Neutre par défaut,
+// bouton vif tant qu'au moins une grille affichée a encore une case vide (génération à faire ou incomplète).
 function _bingoVisibleGridsNeedGenerate() {
   return getVisibleGrids().some(gx => gx.grid.slice(0, gx.gridSize * gx.gridSize).some(c => !c || !c.elementId));
 }
 function updateCreationButton() {
   const btn = document.getElementById('btn-bingo-creation');
   if (!btn) return;
-  const needsGenerate = _bingoVisibleGridsNeedGenerate();
-  btn.classList.toggle('btn-creation-needed', needsGenerate);
-  const blocked = _bingoCreationOpen && needsGenerate;
-  btn.disabled = blocked;
-  btn.title = blocked
-    ? 'Génère toutes les grilles affichées pour pouvoir quitter le mode création'
-    : 'Afficher/masquer les outils de création des grilles et le panneau Cases';
+  btn.classList.toggle('btn-creation-needed', _bingoVisibleGridsNeedGenerate());
 }
 // Ouvre/ferme "Création" — rend aussi les grilles modifiables ou non (cf _bingoEditLocked), d'où le
 // re-rendu des grilles et des cases (drag & drop, titre, clic droit dépendent de cet état).
 // render=false : l'appelant re-rend lui-même juste après (ex. switchFolder).
 function _setBingoCreationOpen(open, render = true) {
   if (_bingoCreationOpen === open) return;
-  const creationPanel = document.getElementById('creation-panel');
-  if (!creationPanel) return;
   _bingoCreationOpen = open;
-  creationPanel.classList.toggle('open', open);
-  const btnCreation = document.getElementById('btn-bingo-creation');
-  if (btnCreation) {
-    // aria-expanded="true" = mise en évidence bleu clair (cf CSS, même style que .btn-creation-needed)
-    btnCreation.setAttribute('aria-expanded', open ? 'true' : 'false');
-    btnCreation.innerHTML = `<i data-lucide="pickaxe"></i> ${open ? 'Quitter' : 'Création'}`;
-    if (window.lucide) lucide.createIcons({ root: btnCreation });
-    _fitBingoLeftColButtons();
-  }
-  // Le panneau Cases s'ouvre et se ferme avec Création.
+  _creationModalSuspended = false;
+  document.getElementById('btn-bingo-creation')?.setAttribute('aria-expanded', open ? 'true' : 'false');
+  // Le modal Création s'ouvre et se ferme avec le mode.
   if (open) openCasesPanel();
   else closeCasesPanel();
-  // Les deux panneaux changent la largeur laissée aux grilles : recalcul avant l'affichage suivant
-  // (aussi quand l'appelant re-rend lui-même, render=false).
-  requestAnimationFrame(_adjustBingoGridSizes);
   if (!render) return;
   renderGrid();
   renderElements();
 }
-document.getElementById('btn-bingo-creation')?.addEventListener('click', () => {
-  if (_bingoCreationOpen && _bingoVisibleGridsNeedGenerate()) return; // cf updateCreationButton
-  _setBingoCreationOpen(!_bingoCreationOpen);
-});
+document.getElementById('btn-bingo-creation')?.addEventListener('click', () => _setBingoCreationOpen(true));
 
 // Confirmation "Vider la case" (clic droit sur une case, cf openClearCellConfirm).
 document.getElementById('btn-confirm-clear').addEventListener('click', () => {
@@ -6844,12 +6821,14 @@ function openNewGridModal() {
   if (!activeSubtheme()) return;
   _resetNewGridForm();
   _renderGridsModalList();
+  _suspendCreationModal();
   modalNewGrid.classList.remove('hidden');
   setTimeout(() => { newGridNameInput.focus(); newGridNameInput.select(); }, 50);
 }
 
 function closeNewGridModal() {
   modalNewGrid.classList.add('hidden');
+  _resumeCreationModal();
 }
 
 function confirmNewGrid() {
@@ -7113,6 +7092,7 @@ document.getElementById('btn-confirm-trash-empty').addEventListener('click', () 
     if (!document.getElementById(`page-${target}`)) return;
     pages.forEach(p => p.classList.toggle('active', p.id === `page-${target}`));
     _currentPage = target;
+    if (target !== 'bingo') closeCasesPanel(); // modal hors de la page Bingo (cf openCasesPanel)
     _placePageSwitcher(target);
     // Contenu lourd (grilles/images) chargé "à la demande" (cf _applyPrefsAndRender/listener d'index
     // tierlist, qui ne préchargent plus qu'en arrivant directement sur ces pages) : rattraper le
@@ -8782,6 +8762,7 @@ function tlRenderGroupPanel(tl) {
   // ("Racine" si aucun dossier). Texte trop long : coupé avec "…" (CSS .bingo-hero-path).
   const tlPathDropdownLabel = document.getElementById('tl-path-dropdown-label');
   if (tlPathDropdownLabel) tlPathDropdownLabel.textContent = folderPath;
+  _setPathBtnIcon(document.getElementById('tl-btn-path-dropdown'), root ? 'scroll' : folderPath ? 'road' : 'house');
 
   // Gros bouton Liste : seulement s'il y a un template dans ce dossier (sinon il n'aurait rien à lister).
   const tlTierlistBtn = document.getElementById('tl-btn-tierlist-dropdown');
@@ -9736,7 +9717,7 @@ function _tlRenderFoldersBreadcrumb(onNavigate) {
   crumbContainer.innerHTML = '';
   const rootCrumb = document.createElement('span');
   rootCrumb.className = 'fp-icons-crumb' + (path.length === 0 ? ' current' : '');
-  rootCrumb.textContent = 'Racine';
+  _setRootCrumb(rootCrumb);
   rootCrumb.addEventListener('click', () => { if (path.length) { _tlFoldersNavFolderId = null; onNavigate(); } });
   crumbContainer.appendChild(rootCrumb);
   path.forEach((f, i) => {
@@ -10155,10 +10136,11 @@ function _tlMakeCtxMenu(anchorEl, e) {
     } else if (parentMenu._rerender) parentMenu._rerender();
   };
 
-  // iconName: nom d'icône Lucide (ou '' pour aucune icône), text: libellé affiché
-  const addItem = (iconName, text, danger, fn) => {
+  // iconName: nom d'icône Lucide (ou '' pour aucune icône), text: libellé affiché,
+  // variant: 'add' (ligne « + … »), true (ligne danger) ou false (ligne normale)
+  const addItem = (iconName, text, variant, fn) => {
     const btn = document.createElement('button');
-    btn.className = 'ctx-menu-item' + (danger === 'green' ? ' ctx-green' : danger ? ' ctx-danger' : '');
+    btn.className = 'ctx-menu-item' + (variant === 'add' ? ' ctx-add' : variant ? ' ctx-danger' : '');
     if (iconName) {
       const i = document.createElement('i');
       i.setAttribute('data-lucide', iconName);
@@ -13107,7 +13089,7 @@ if (_tlBtnTierlistDropdown) {
     addSep();
     members.forEach(member => _tlAddDropdownSwitchItem(menu, member, !!tl && member.id === tl.id, close));
     if (members.length) addSep();
-    addItem('', '+ Tier list', 'green', () => tlOpenGenerateFromTemplateModal(root.id));
+    addItem('', '+ Tier list', 'add', () => tlOpenGenerateFromTemplateModal(root.id));
     if (window.lucide) lucide.createIcons({ root: menu });
     _positionMenuBelow(menu, _tlBtnTierlistDropdown);
   });
@@ -13926,6 +13908,9 @@ function _bingoSetActiveSeasonSubscription(folderIds) {
       const prevGrids = fPrev ? fPrev.grids : null;
       const prevElements = fPrev ? fPrev.elements : null;
       const prevFoldersRowKey = _bingoFoldersRowKey(fPrev);
+      // Création ouvert parce que des grilles affichées restaient à générer (ex. pas assez de cases) :
+      // si ce changement distant les a générées, Création se ferme et les grilles sont redessinées.
+      const creationWasNeeded = canPatch && _bingoCreationOpen && _bingoVisibleGridsNeedGenerate();
       _bingoMergeDataIntoState(id, rawVal);
       const f = findFolderById(state.folders, id);
       _bingoLoadedFolders.add(id);
@@ -13981,6 +13966,11 @@ function _bingoSetActiveSeasonSubscription(folderIds) {
         }
       }
       _bingoRemoteUpdate = false;
+      if (creationWasNeeded && _localActiveFolderId === id && !_bingoVisibleGridsNeedGenerate()) {
+        _setBingoCreationOpen(false, false);
+        rebuiltGridIds = null;   // rendu complet ci-dessous (_applyPrefsAndRender), pas de patch
+        patchedIds = null;
+      }
       // _applyPrefsAndRender() se termine par un renderGrid() COMPLET inconditionnel (cf sa propre
       // définition) dès qu'on est sur la page Bingo — peu importe quel dossier a déclenché l'appel.
       // Cette souscription couvre TOUS les dossiers-épisodes d'une saison (pour la fonctionnalité

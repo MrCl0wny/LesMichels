@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=3" />
   <link rel="icon" type="image/png" href="icons/icon-192.png?v=3" />
   <meta name="theme-color" content="#0a0e16" />
-  <link rel="stylesheet" href="style.css?v=491" />
+  <link rel="stylesheet" href="style.css?v=493" />
   <link rel="preload" href="fonts/Brygada%201918/brygada-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/Figtree/figtree-latin.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Firebase SDK (compat) -->
@@ -47,7 +47,7 @@
     <button class="ctx-menu-item" data-page="tierlist">Tier List</button>
   </div>
   <!-- Petit bouton Profil tout en haut à droite : ouvre #profile-menu. -->
-  <button class="btn btn--sm btn-profile-header page-profile-btn" id="page-switcher-profile"><i data-lucide="user"></i> Profil</button>
+  <button class="btn btn-profile-header page-profile-btn" id="page-switcher-profile"><i data-lucide="user"></i> Profil</button>
 
   <main class="main">
 
@@ -304,34 +304,13 @@
 
       <div class="bingo-layout" id="bingo-layout">
 
-        <!-- Colonne de gauche : cadre New / Stats / Idées, bouton Création en dessous, puis le panneau
-             Création (ouvert sous ce bouton). -->
+        <!-- Colonne de gauche : cadre Stats / Idées / Création. -->
         <div class="bingo-left-col" id="bingo-left-col">
         <div class="bingo-tools-frame" id="bingo-grids-options-row">
-          <button class="btn tl-shrink-0 hidden" id="btn-toggle-new-badge" title="Afficher/masquer le badge NEW des cases nouvelles"><i data-lucide="eye"></i> New</button>
           <button class="btn tl-shrink-0" id="btn-bingo-stats" title="Statistiques des cases sur la saison"><i data-lucide="bar-chart-2"></i> Stats</button>
           <button class="btn tl-shrink-0" id="btn-bingo-suggestions" title="Idées de cases (partagées entre les épisodes du dossier)"><i data-lucide="lightbulb"></i> <span>Idées<span id="bingo-suggestions-count"></span></span></button>
-        </div>
-        <!-- Création : ouvre/ferme ensemble le panneau Création (juste en dessous) et le panneau Cases (droite). -->
-        <button class="btn tl-shrink-0" id="btn-bingo-creation" title="Afficher/masquer les outils de création des grilles et le panneau Cases" aria-expanded="false"><i data-lucide="pickaxe"></i> Création</button>
-        <!-- Panneau Création : ouvert/fermé uniquement par #btn-bingo-creation
-             (_setBingoCreationOpen), en même temps que le panneau Cases. Définir soirée en cours,
-             Dupliquer et Supprimer sont dans le menu d'options du dossier (clic droit sur Chemin). -->
-        <div id="creation-panel" class="folders-panel cases-sidebar creation-sidebar">
-          <div class="folders-panel-header">
-            <span class="folders-panel-title"><i data-lucide="pickaxe"></i> Création</span>
-          </div>
-          <div class="panel-elements-body bingo-creation-group" id="bingo-creation-group">
-            <button class="btn tl-shrink-0" id="btn-grids-dropdown" title="Gérer les grilles : affichage, favorite, renommer, supprimer, ajouter"><i data-lucide="grid-3x3"></i> Grilles</button>
-            <div class="lock-group">
-              <div class="subgrid-size-control" id="global-size-control" title="Redimensionner toutes les grilles affichées">
-                <button class="btn btn--sm btn--square" id="btn-size-minus" title="Réduire les grilles"><i data-lucide="minus"></i></button>
-                <span id="grid-size-display" class="subgrid-size-display">4×4</span>
-                <button class="btn btn--sm btn--square" id="btn-size-plus" title="Agrandir les grilles"><i data-lucide="plus"></i></button>
-              </div>
-              <button class="btn btn--accent tl-shrink-0" id="btn-generate" title="Générer aléatoirement toutes les grilles affichées"><i data-lucide="dices"></i> Générer</button>
-            </div>
-          </div>
+          <!-- Création : ouvre le modal Création (mode Création = modal ouvert). -->
+          <button class="btn tl-shrink-0" id="btn-bingo-creation" title="Créer et modifier les grilles et les cases" aria-expanded="false"><i data-lucide="pickaxe"></i> Création</button>
         </div>
         </div>
 
@@ -345,60 +324,7 @@
           <div id="bingo-secondary-cell-preview" class="hidden"></div>
         </div>
 
-        <!-- Panneau cases (sidebar fixe, droite) -->
-        <div id="cases-panel" class="folders-panel cases-panel cases-sidebar">
-          <div class="folders-panel-header">
-            <span class="folders-panel-title"><i data-lucide="square-mouse-pointer"></i> Cases <span id="cases-panel-folder-name" class="cases-panel-folder-name"></span></span>
-            <span id="element-count" style="display:none">0</span>
-            <button id="btn-presets-elements-panel" class="btn btn--sm" title="Preset cases"><i data-lucide="list-plus"></i> Preset</button>
-          </div>
-          <div id="panel-elements-body" class="folders-panel-tree panel-elements-body">
-            <!-- Bloc centré, largeur = rangée Activer/Archiver/Supprimer : la barre de texte + le bouton +
-                 prennent exactement la même largeur. -->
-            <div class="cases-toolbar">
-            <div class="add-element-form">
-              <input class="field" type="text" id="new-element-input" placeholder="Ajouter ou rechercher une case..." maxlength="80" />
-              <button id="btn-add-element" class="btn btn--plus btn--square" title="Ajouter une case"><i data-lucide="plus"></i></button>
-            </div>
-            <!-- Activer / Archiver / Supprimer : agissent sur les cases cochées de l'onglet affiché
-                 (_casesSel). -->
-            <div class="add-element-form cases-bulk-row">
-              <button id="btn-cases-activate" class="btn btn--sm cases-bulk-btn cases-bulk-activate" disabled><i data-lucide="square-activity"></i> Activer</button>
-              <button id="btn-cases-archive" class="btn btn--sm cases-bulk-btn cases-bulk-archive" disabled><i data-lucide="book"></i> Archiver</button>
-              <button id="btn-cases-delete" class="btn btn--danger btn--sm cases-bulk-btn cases-bulk-delete" disabled><i data-lucide="trash"></i> Supprimer</button>
-            </div>
-            </div>
-            <div class="trash-empty-confirm-inline cases-bulk-confirm hidden" id="cases-bulk-confirm">
-              <span class="trash-empty-confirm-inline-text" id="cases-bulk-confirm-text"></span>
-              <div class="trash-empty-confirm-inline-actions">
-                <button class="btn btn--danger" id="btn-cases-bulk-confirm-yes">Oui</button>
-                <button class="btn" id="btn-cases-bulk-confirm-no">Non</button>
-              </div>
-            </div>
-            <div class="elements-tabs">
-              <button class="tab-btn active" data-tab="active" title="Clic gauche : afficher les cases actives">Actives</button>
-              <button class="tab-btn" data-tab="archived" title="Clic gauche : afficher les cases archivées">Archivées</button>
-              <button class="tab-btn" data-tab="suggestions" title="Clic gauche : afficher les idées du dossier">Idées</button>
-            </div>
-            <!-- "Tout" à gauche, filtre Tag à droite. -->
-            <div class="cases-tout-row">
-              <label class="cases-select-all"><input type="checkbox" id="cases-select-all" class="cases-sel-check"> Tout</label>
-              <div class="folders-panel-sort">
-                <label for="elements-filter-tag-select">Tag</label>
-                <select id="elements-filter-tag-select" class="field field--sm folders-sort-select">
-                  <option value="">Tous</option>
-                </select>
-              </div>
-            </div>
-            <ul id="elements-list" class="elements-list"></ul>
-            <ul id="elements-archived" class="elements-list hidden"></ul>
-            <ul id="elements-suggestions" class="elements-list hidden"></ul>
-            <!-- Ligne invisible (hauteur 0) qui fixe la largeur du panneau : texte le plus long (cf CSS). -->
-            <div class="element-item has-case-check cases-width-sizer" aria-hidden="true"><input type="checkbox" class="cases-sel-check" tabindex="-1"><span class="element-item-content"><span class="element-text" id="cases-width-sizer-text"></span></span></div>
-          </div>
-        </div>
-
-        <!-- Panneau Suggestions (même sidebar que Cases, l'un ferme l'autre). Liste partagée par tous
+        <!-- Panneau Suggestions (jamais ouvert en même temps que le modal Création). Liste partagée par tous
              les épisodes du dossier parent (bingo/suggestions/<id du dossier>), en temps réel. -->
         <div id="suggestions-panel" class="folders-panel cases-panel cases-sidebar suggestions-sidebar">
           <div class="folders-panel-header">
@@ -778,6 +704,70 @@
     </div>
   </div>
 
+  <!-- Modal "Création" (pleine hauteur, même place que Preset cases) : ouvert = mode Création
+       (_setBingoCreationOpen) ; clic sur le fond = quitte le mode Création. -->
+  <div id="modal-cases" class="modal-overlay hidden">
+    <div id="cases-panel" class="modal-box cases-modal-box">
+      <div class="modal-header">
+        <h3>Création <span id="cases-panel-folder-name"></span></h3>
+        <span id="element-count" style="display:none">0</span>
+        <button id="btn-presets-elements-panel" class="btn btn--sm" title="Preset cases"><i data-lucide="list-plus"></i> Preset</button>
+      </div>
+      <div id="panel-elements-body" class="panel-elements-body">
+        <!-- Outils des grilles : Grilles, Taille, Générer (au-dessus de la barre d'ajout/recherche). -->
+        <div class="creation-tools-row" id="bingo-creation-group">
+          <button class="btn tl-shrink-0" id="btn-grids-dropdown" title="Gérer les grilles : affichage, favorite, renommer, supprimer, ajouter"><i data-lucide="grid-3x3"></i> Grilles</button>
+          <div class="subgrid-size-control" id="global-size-control" title="Redimensionner toutes les grilles affichées">
+            <button class="btn btn--sm btn--square" id="btn-size-minus" title="Réduire les grilles"><i data-lucide="minus"></i></button>
+            <span id="grid-size-display" class="subgrid-size-display">4×4</span>
+            <button class="btn btn--sm btn--square" id="btn-size-plus" title="Agrandir les grilles"><i data-lucide="plus"></i></button>
+          </div>
+          <button class="btn btn--accent tl-shrink-0" id="btn-generate" title="Générer aléatoirement toutes les grilles affichées"><i data-lucide="dices"></i> Générer</button>
+        </div>
+        <!-- Bloc centré, largeur = rangée Activer/Archiver/Supprimer : la barre de texte + le bouton +
+             prennent exactement la même largeur. -->
+        <div class="cases-toolbar">
+        <div class="add-element-form">
+          <input class="field" type="text" id="new-element-input" placeholder="Ajouter ou rechercher une case..." maxlength="80" />
+          <button id="btn-add-element" class="btn btn--plus btn--square" title="Ajouter une case"><i data-lucide="plus"></i></button>
+        </div>
+        <!-- Activer / Archiver / Supprimer : agissent sur les cases cochées de l'onglet affiché
+             (_casesSel). -->
+        <div class="add-element-form cases-bulk-row">
+          <button id="btn-cases-activate" class="btn btn--sm cases-bulk-btn cases-bulk-activate" disabled><i data-lucide="square-activity"></i> Activer</button>
+          <button id="btn-cases-archive" class="btn btn--sm cases-bulk-btn cases-bulk-archive" disabled><i data-lucide="book"></i> Archiver</button>
+          <button id="btn-cases-delete" class="btn btn--danger btn--sm cases-bulk-btn cases-bulk-delete" disabled><i data-lucide="trash"></i> Supprimer</button>
+        </div>
+        </div>
+        <div class="trash-empty-confirm-inline cases-bulk-confirm hidden" id="cases-bulk-confirm">
+          <span class="trash-empty-confirm-inline-text" id="cases-bulk-confirm-text"></span>
+          <div class="trash-empty-confirm-inline-actions">
+            <button class="btn btn--danger" id="btn-cases-bulk-confirm-yes">Oui</button>
+            <button class="btn" id="btn-cases-bulk-confirm-no">Non</button>
+          </div>
+        </div>
+        <div class="elements-tabs">
+          <button class="tab-btn active" data-tab="active" title="Clic gauche : afficher les cases actives">Actives</button>
+          <button class="tab-btn" data-tab="archived" title="Clic gauche : afficher les cases archivées">Archivées</button>
+          <button class="tab-btn" data-tab="suggestions" title="Clic gauche : afficher les idées du dossier">Idées</button>
+        </div>
+        <!-- "Tout" à gauche, filtre Tag à droite. -->
+        <div class="cases-tout-row">
+          <label class="cases-select-all"><input type="checkbox" id="cases-select-all" class="cases-sel-check"> Tout</label>
+          <div class="folders-panel-sort">
+            <label for="elements-filter-tag-select">Tag</label>
+            <select id="elements-filter-tag-select" class="field field--sm folders-sort-select">
+              <option value="">Tous</option>
+            </select>
+          </div>
+        </div>
+        <ul id="elements-list" class="elements-list"></ul>
+        <ul id="elements-archived" class="elements-list hidden"></ul>
+        <ul id="elements-suggestions" class="elements-list hidden"></ul>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal "Preset cases" (pleine hauteur) : liste des presets enregistrés, rangés dans des dossiers
        (1 niveau) à gauche ; volet droit d'édition déplié par "+ Preset", "Depuis la cible" ou un clic
        sur un preset. Les presets cochés sont importés dans le dossier cible. -->
@@ -1038,6 +1028,6 @@
     firebase.initializeApp(firebaseConfig);
     window._db = firebase.database();
   </script>
-  <script src="app.js?v=608"></script>
+  <script src="app.js?v=610"></script>
 </body>
 </html>
