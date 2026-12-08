@@ -4374,7 +4374,7 @@ function openNewThemeModal(parentId = null, stayOnFoldersPage = false) {
   const parentWrap = document.getElementById('new-folder-parent-wrap');
   if (parentWrap) parentWrap.style.display = '';
   const modalTitle = document.getElementById('new-folder-modal-title');
-  if (modalTitle) modalTitle.textContent = _homeNewGridAfterFolder ? 'NOUVEAU BINGO' : 'Nouveau dossier';
+  if (modalTitle) modalTitle.textContent = _homeNewGridAfterFolder ? 'Nouveau bingo' : 'Nouveau dossier';
   if (btnConfirmNewTheme) btnConfirmNewTheme.textContent = 'Créer';
 
   // Peupler le select parent
@@ -5294,7 +5294,7 @@ function _updateElementPresetEditTitle() {
   const titleEl = document.getElementById('element-preset-edit-title');
   if (!titleEl) return;
   const preset = _elementPresetEditId && getElementPresets().find(p => p.id === _elementPresetEditId);
-  const base = preset ? `Modifier « ${_elementPresetDisplayName(preset)} »` : 'Nouveau preset';
+  const base = preset ? `Modifier le preset (${_elementPresetDisplayName(preset)})` : 'Nouveau preset';
   titleEl.textContent = `${base} (${_elementPresetEditTexts.length})`;
 }
 
@@ -5807,8 +5807,8 @@ function _startEditSuggestion(sg, span, clickEvent) {
 function renderSuggestions() {
   const scope = _bingoSuggestionsScopeId ? findFolderById(state.folders, _bingoSuggestionsScopeId) : null;
   const nameEl = document.getElementById('suggestions-panel-folder-name');
-  // Titre du modal Idées : chemin complet de la saison (« Idées — ADP \ S21 »), comme le modal Stats.
-  if (nameEl) nameEl.textContent = scope ? (getFolderPath(state.folders, scope.id).map(f => f.name).join(' \\ ') || scope.name) : '';
+  // Titre du modal Idées : chemin complet de la saison (« Idées (ADP \ S21) »), comme le modal Stats.
+  if (nameEl) nameEl.textContent = scope ? `(${getFolderPath(state.folders, scope.id).map(f => f.name).join(' \\ ') || scope.name})` : '';
   // Compteur du bouton principal : nombre total (sans filtre de recherche), même panneau fermé.
   const countEl = document.getElementById('bingo-suggestions-count');
   if (countEl) countEl.textContent = scope ? ` (${_bingoSuggestions.length})` : '';
@@ -5923,7 +5923,7 @@ function renderBingoStatsModal(folder) {
   const list = document.getElementById('bingo-stats-list');
   const nameEl = document.getElementById('bingo-stats-folder-name');
   if (!root || !list) return;
-  nameEl.textContent = getFolderPath(state.folders, root.id).map(f => f.name).join(' \\ ') || root.name;
+  nameEl.textContent = `(${getFolderPath(state.folders, root.id).map(f => f.name).join(' \\ ') || root.name})`;
 
   _bingoStatsScope = root;
   _bingoStatsAllEpisodes = _collectEpisodeFolders(root);
@@ -13269,7 +13269,7 @@ function tlOpenMoveModal(id) {
   if (_tlHasLiveTemplate(tl)) { tlOpenMoveModal(tl.templateId); return; }
   _tlMoveTargetId = id;
   _tlMoveTargetType = 'tierlist';
-  document.getElementById('tl-modal-move-title').textContent = 'Déplacer "' + tl.name + '"';
+  document.getElementById('tl-modal-move-title').textContent = 'Déplacer (' + tl.name + ')';
   tlPopulateFolderSelect(tlModalMoveSelect, tl.folderId || '');
   tlModalMoveSelect.options[0].textContent = '— Aucun dossier (racine) —';
   const moveDropdownBtn = document.getElementById('tl-modal-move-dropdown-btn');
@@ -13282,7 +13282,7 @@ function tlOpenMoveFolderModal(id) {
   if (!folder) return;
   _tlMoveTargetId = id;
   _tlMoveTargetType = 'folder';
-  document.getElementById('tl-modal-move-title').textContent = 'Déplacer "' + folder.name + '"';
+  document.getElementById('tl-modal-move-title').textContent = 'Déplacer (' + folder.name + ')';
   tlPopulateFolderSelect(tlModalMoveSelect, folder.parentId || '', id);
   tlModalMoveSelect.options[0].textContent = '— Racine (aucun parent) —';
   // Arbre sans le dossier déplacé ni ses descendants (mêmes exclusions que le select).
