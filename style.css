@@ -548,8 +548,10 @@ input[type="radio"] { accent-color: var(--select); }
 .tl-path-menu-row:hover,
 .tl-preset-dropdown-item:hover,
 .folder-tree-dropdown-panel .fp-folder-row:hover { background: var(--surface-3); }
-/* Ligne cochée d'un menu à cases (épisodes des Stats, grilles…) ou liste affichée (menu Liste). */
-.tl-dropdown-item.active { background: var(--select-soft); }
+/* Ligne cochée d'un menu à cases (épisodes des Stats, grilles…), liste affichée (menu Liste) ou bingo
+   sélectionné dans le menu Chemin (affiché par « Choisir ce chemin »). */
+.tl-dropdown-item.active,
+.tl-path-menu-row.selected { background: var(--select-soft); }
 .ctx-menu-item.ctx-add { color: var(--add); }
 .ctx-menu-item.ctx-danger { color: var(--danger); }
 
@@ -581,8 +583,10 @@ input[type="radio"] { accent-color: var(--select); }
   box-shadow: none;
 }
 
-/* ── LIGNE EN CARTE : une ligne de liste (dossiers, bingos, templates, à venir, cases, presets,
-   Archives / Corbeille). Fond, contour, marges et texte communs ; survol = fond plus clair seulement.
+/* ── LIGNE DE LISTE : une ligne de liste (dossiers, bingos, templates, à venir, cases, idées, presets,
+   Corbeille). Comme les lignes du menu Chemin (demandé) : ni fond ni contour visibles, lignes collées
+   (aucun espace entre elles dans les listes) ; survol = fond plus clair seulement. Contour transparent
+   gardé : il ne s'affiche qu'à la sélection (cases cochées du modal Création, preset en cours d'édition).
    Dans un menu (Emplacement), elle prend le modèle des lignes de menu (cf MENU). ── */
 .fp-folder-row,
 .fp-recent-row,
@@ -590,8 +594,8 @@ input[type="radio"] { accent-color: var(--select); }
 .tree-node-row,
 .tree-leaf-row {
   padding: var(--space-3) var(--space-5);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  background: none;
+  border: 1px solid transparent;
   border-radius: var(--radius);
   transition: var(--transition);
 }
@@ -619,7 +623,8 @@ input[type="radio"] { accent-color: var(--select); }
 .tl-unplaced-label,
 .tl-unplaced-count,
 .tl-color-picker-label,
-.modal-header h3 {
+.modal-header h3,
+.trash-panel .folders-panel-title {
   font-size: var(--fs-2xs);
   text-transform: uppercase;
   letter-spacing: var(--caps-tracking);
@@ -1019,7 +1024,7 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   padding: 0 var(--space-4) var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 0;   /* lignes collées (cf LIGNE DE LISTE) */
 }
 
 /* ── Page d'accueil unique (fusion Accueil + Dossiers) : pleine largeur, Bingo à gauche / Tier List
@@ -1066,41 +1071,6 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 }
 .folders-page-panel .folders-panel-header { flex-wrap: wrap; gap: var(--space-3); }
 
-/* ── Panneau latéral du layout bingo (Idées, à droite) ── */
-/* Remplace le comportement "drawer flottant" pour ces panneaux :
-   ils poussent le contenu au lieu de flotter par-dessus, et se rétractent en largeur 0. */
-.cases-sidebar {
-  position: sticky;
-  top: 12px;
-  inset: auto;
-  z-index: auto;
-  width: 0;
-  height: 0;
-  max-width: none;
-  max-height: calc(100vh - 24px);
-  border-width: 0;
-  margin: 0;
-  overflow: hidden;
-  visibility: visible;
-  opacity: 1;
-  pointer-events: auto;
-  /* Aucune animation : les panneaux apparaissent/disparaissent d'un coup. */
-  transition: none;
-  align-self: flex-start;
-  box-shadow: none;   /* sans l'ombre portée des drawers flottants */
-}
-.cases-sidebar.open {
-  height: auto;
-  width: 360px;
-  border-width: 1px;
-}
-.cases-sidebar.open > * {
-  width: 360px;
-}
-.cases-sidebar .folders-panel-header {
-  cursor: default;
-}
-
 /* ── Noeuds dans le drawer dossiers ── */
 .fp-folder-row {                 /* modèle : ligne en carte (composants communs) */
   display: flex;
@@ -1142,8 +1112,7 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 .fp-children {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  margin-top: var(--space-1);
+  gap: 0;
   border-left: 1px solid var(--border);
   margin-left: var(--space-5);
 }
@@ -1197,8 +1166,8 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 .fp-recent-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  height: calc(3 * 30px + 2 * 6px);
+  gap: 0;
+  height: calc(3 * 30px);
   flex-shrink: 0;
   overflow-y: auto;
 }
@@ -1231,11 +1200,11 @@ body.app-loading .page-profile-btn { visibility: hidden; }
    action, même style que .btn-new-folder-in-grids/.btn-new-grid mais en vert. */
 
 /* ── Bingo layout ── */
-/* 3 colonnes : cadre Stats/Idées/Création | cadre des grilles | panneau Idées.
+/* 3 colonnes : cadre Stats/Idées/Création | cadre des grilles | colonne vide (contrepoids pour centrer).
    Pendant la mesure des grilles (_adjustBingoGridSizes), le cadre prend toute la place laissée par
-   les panneaux ; ensuite (.bingo-layout-fit) il est resserré autour des grilles et centré sur la
-   page : les deux colonnes latérales (1fr) sont égales tant qu'elles contiennent leur panneau, le
-   cadre n'est donc décalé que si un panneau ouvert le chevaucherait. */
+   la colonne de gauche ; ensuite (.bingo-layout-fit) il est resserré autour des grilles et centré sur
+   la page : les deux colonnes latérales (1fr) sont égales, le cadre n'est donc décalé que si la
+   colonne de gauche le chevaucherait. */
 .bingo-layout {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -1248,12 +1217,12 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 .bingo-layout.bingo-layout-fit { grid-template-columns: 1fr auto 1fr; }
 .bingo-layout > .bingo-left-col { grid-column: 1; grid-row: 1; }
 .bingo-layout > .panel-grid { grid-column: 2; grid-row: 1; }
-.bingo-layout > #suggestions-panel { grid-column: 3; grid-row: 1; justify-self: end; }
-.bingo-layout > .cases-sidebar.open { margin-left: var(--space-5); }
-/* Panneau Idées : seule la liste défile (le champ d'ajout reste en haut), hauteur plafonnée par
-   _adjustSidebarMaxHeight. */
-.suggestions-sidebar .panel-elements-body { overflow: hidden; }
-.suggestions-sidebar .elements-list { max-height: none; flex: 1; min-height: 0; }
+/* Modal Idées : modal ordinaire, ancré en haut (la liste change de hauteur pendant la recherche : le
+   bord haut ne saute pas) ; seule la liste défile, le champ d'ajout reste en haut. */
+#modal-suggestions {
+  align-items: flex-start;
+  padding-top: var(--space-7);
+}
 
 /* ── Mode "comparaison" : même page (gros boutons + rangée de contrôle gardés), la vue comparaison
    remplace la zone tiers/non placés ; outils propres à la liste masqués. ── */
@@ -1457,7 +1426,7 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 0;
   max-height: calc(100vh - 360px);
   overflow-y: auto;
   padding-right: var(--space-2);
@@ -2020,7 +1989,8 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   justify-content: space-between;
   margin-bottom: var(--space-6);
 }
-.modal-header h3 { font-family: var(--font-title); font-size: var(--fs-md); }   /* modèle : petit titre en MAJUSCULES, en plus gros */
+.modal-header h3,
+.trash-panel .folders-panel-title { font-family: var(--font-title); font-size: var(--fs-md); }   /* modèle : petit titre en MAJUSCULES, en plus gros (Corbeille comprise) */
 
 .modal-items-list {
   display: flex;
@@ -2029,6 +1999,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   max-height: 360px;
   overflow-y: auto;
 }
+.trash-panel .modal-items-list { gap: 0; }   /* Corbeille : lignes collées (cf LIGNE DE LISTE) */
 
 .modal-item-row {
   display: flex;
@@ -2174,7 +2145,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 0;
   margin-bottom: var(--space-5);
   padding-right: var(--space-2);
 }
@@ -2308,7 +2279,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   display: grid;
   justify-content: center;
   align-content: start;
-  gap: var(--space-1);
+  gap: 0;
   max-height: 50vh;
   overflow-y: auto;
 }
@@ -2433,7 +2404,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
 .tl-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 0;
   overflow-y: auto;
   flex: 1;
   padding-right: var(--space-1);
@@ -3539,8 +3510,9 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   margin-top: var(--space-3);
   justify-content: center;
 }
-/* Même bouton dans le menu Emplacement des Stats (menu en bloc, pas en colonne flex) : toute la largeur. */
-#bingo-stats-folder-menu .folder-tree-dropdown-choose { display: flex; width: 100%; }
+/* Même bouton dans les menus en bloc (pas en colonne flex) : Emplacement des Stats, « Choisir ce chemin »
+   des menus Chemin : toute la largeur. */
+.path-menu .folder-tree-dropdown-choose { display: flex; width: 100%; }
 /* Menu Emplacement / Dossier cible (modèle : menu ; ses lignes de dossiers : lignes de menu). */
 .folder-tree-dropdown-panel {
   position: fixed;
@@ -3693,9 +3665,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   align-items: center;
   gap: var(--space-3);
   cursor: default;
-  margin-top: var(--space-3);
 }
-.tree-node-row:first-child { margin-top: 0; }
 
 .tree-arrow {
   font-size: var(--fs-2xs);
@@ -3719,7 +3689,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 .tree-children {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 0;
 }
 .tree-children.tree-hidden { display: none; }
 

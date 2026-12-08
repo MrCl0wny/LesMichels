@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=3" />
   <link rel="icon" type="image/png" href="icons/icon-192.png?v=3" />
   <meta name="theme-color" content="#0a0e16" />
-  <link rel="stylesheet" href="style.css?v=493" />
+  <link rel="stylesheet" href="style.css?v=495" />
   <link rel="preload" href="fonts/Brygada%201918/brygada-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/Figtree/figtree-latin.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Firebase SDK (compat) -->
@@ -16,7 +16,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <!-- Lucide (icônes) : copie locale des seules icônes utilisées -->
-  <script src="icons/lucide-icons.js?v=2"></script>
+  <script src="icons/lucide-icons.js?v=3"></script>
   <!-- JSZip (export "Exporter images" en .zip) -->
   <script src="https://unpkg.com/jszip@3.10.1/dist/jszip.min.js"></script>
 </head>
@@ -128,7 +128,7 @@
       <!-- ── Rangée du haut, comme la page Bingo : gros boutons Chemin et Liste centrés (sans titre,
            même couleur que le gros Chemin Bingo). ── -->
       <div class="bingo-hero" id="tl-hero">
-        <button class="btn btn--lg bingo-hero-path" id="tl-btn-path-dropdown" title="Aller à un dossier"><i data-lucide="road"></i> <span id="tl-path-dropdown-label"></span></button>
+        <button class="btn btn--lg bingo-hero-path" id="tl-btn-path-dropdown" title="Aller à un dossier"><i data-lucide="folder"></i> <span id="tl-path-dropdown-label"></span></button>
         <button class="btn btn--lg bingo-hero-path hidden" id="tl-btn-tierlist-dropdown" title="Choisir ou créer une liste"><i data-lucide="scroll-text"></i> <span id="tl-tierlist-dropdown-label"></span></button>
       </div>
 
@@ -295,7 +295,7 @@
 
       <!-- ── Rangée du haut : gros bouton Chemin (clic droit = options du dossier affiché). ── -->
       <div class="bingo-hero" id="bingo-hero">
-        <button class="btn btn--lg bingo-hero-path" id="btn-path-dropdown" title="Aller à un dossier&#10;Clic droit : options du dossier affiché"><i data-lucide="road"></i> <span id="path-dropdown-label"></span></button>
+        <button class="btn btn--lg bingo-hero-path" id="btn-path-dropdown" title="Aller à un dossier&#10;Clic droit : options du dossier affiché"><i data-lucide="folder"></i> <span id="path-dropdown-label"></span></button>
       </div>
 
       <!-- Menu déroulant Chemin (mode normal) : arborescence pliable/dépliable des dossiers,
@@ -322,22 +322,6 @@
             <!-- Les grilles s'affichent dynamiquement ici -->
           </div>
           <div id="bingo-secondary-cell-preview" class="hidden"></div>
-        </div>
-
-        <!-- Panneau Suggestions (jamais ouvert en même temps que le modal Création). Liste partagée par tous
-             les épisodes du dossier parent (bingo/suggestions/<id du dossier>), en temps réel. -->
-        <div id="suggestions-panel" class="folders-panel cases-panel cases-sidebar suggestions-sidebar">
-          <div class="folders-panel-header">
-            <span class="folders-panel-title"><i data-lucide="lightbulb"></i> Idées <span id="suggestions-panel-folder-name" class="cases-panel-folder-name"></span></span>
-            <button class="modal-close" id="suggestions-panel-close"><i data-lucide="x"></i></button>
-          </div>
-          <div class="folders-panel-tree panel-elements-body">
-            <div class="add-element-form">
-              <input class="field" type="text" id="new-suggestion-input" placeholder="Ajouter ou rechercher une idée..." maxlength="80" />
-              <button id="btn-add-suggestion" class="btn btn--plus btn--square" title="Ajouter une idée"><i data-lucide="plus"></i></button>
-            </div>
-            <ul id="suggestions-list" class="elements-list"></ul>
-          </div>
         </div>
 
       </div>
@@ -394,7 +378,7 @@
           <input type="text" id="tl-modal-new-generate-name-input" class="field modal-text-input" placeholder="Ou saisir un nom..." maxlength="60" />
         </div>
         <div class="modal-actions">
-          <button class="btn" id="tl-modal-new-confirm">Créer</button>
+          <button class="btn btn--accent" id="tl-modal-new-confirm">Créer</button>
         </div>
       </div>
     </div>
@@ -490,7 +474,7 @@
           <button type="button" class="field field--menu folder-tree-dropdown-btn" id="tl-modal-folder-parent-dropdown-btn"><i data-lucide="folder-closed"></i> <span></span></button>
         </div>
         <div class="modal-actions">
-          <button class="btn" id="tl-modal-folder-confirm">Créer</button>
+          <button class="btn btn--accent" id="tl-modal-folder-confirm">Créer</button>
         </div>
       </div>
     </div>
@@ -583,7 +567,7 @@
   <!-- Panneau Corbeille tier list (drawer flottant) -->
   <div id="tl-modal-trash" class="folders-panel trash-panel">
     <div class="folders-panel-header">
-      <span class="folders-panel-title"><i data-lucide="trash-2"></i> Corbeille</span>
+      <h3 class="folders-panel-title">Corbeille</h3>
     </div>
     <div class="folders-panel-tree">
       <div class="modal-trash-actions-top">
@@ -658,7 +642,7 @@
           <input type="text" id="new-folder-grid-name-input" class="field modal-text-input" placeholder="Ou saisir un nom..." maxlength="40" />
         </div>
         <div class="modal-actions">
-          <button class="btn" id="btn-confirm-new-folder">Créer</button>
+          <button class="btn btn--accent" id="btn-confirm-new-folder">Créer</button>
         </div>
       </div>
     </div>
@@ -668,7 +652,7 @@
   <!-- Panneau Corbeille (drawer flottant) -->
   <div id="modal-trash-unified" class="folders-panel trash-panel">
     <div class="folders-panel-header">
-      <span class="folders-panel-title"><i data-lucide="trash-2"></i> Corbeille</span>
+      <h3 class="folders-panel-title">Corbeille</h3>
     </div>
     <div class="folders-panel-tree">
       <div class="modal-trash-actions-top">
@@ -768,6 +752,22 @@
     </div>
   </div>
 
+  <!-- Modal Idées (jamais ouvert en même temps que le modal Création). Liste partagée par tous les
+       épisodes du dossier parent (bingo/suggestions/<id du dossier>), en temps réel. La classe .open de
+       #suggestions-panel est gardée : renderSuggestions la lit. -->
+  <div id="modal-suggestions" class="modal-overlay hidden">
+    <div id="suggestions-panel" class="modal-box suggestions-modal-box">
+      <div class="modal-header">
+        <h3>Idées — <span id="suggestions-panel-folder-name"></span></h3>
+      </div>
+      <div class="add-element-form">
+        <input class="field" type="text" id="new-suggestion-input" placeholder="Ajouter ou rechercher une idée..." maxlength="80" />
+        <button id="btn-add-suggestion" class="btn btn--plus btn--square" title="Ajouter une idée"><i data-lucide="plus"></i></button>
+      </div>
+      <ul id="suggestions-list" class="elements-list"></ul>
+    </div>
+  </div>
+
   <!-- Modal "Preset cases" (pleine hauteur) : liste des presets enregistrés, rangés dans des dossiers
        (1 niveau) à gauche ; volet droit d'édition déplié par "+ Preset", "Depuis la cible" ou un clic
        sur un preset. Les presets cochés sont importés dans le dossier cible. -->
@@ -779,7 +779,7 @@
         </div>
         <label class="element-presets-label">Emplacement</label>
         <div class="element-presets-row">
-          <button type="button" class="btn tl-shrink-0 btn-path element-preset-target-btn" id="element-preset-target-btn"><i data-lucide="road"></i> <span id="element-preset-target-label"></span></button>
+          <button type="button" class="btn tl-shrink-0 btn-path element-preset-target-btn" id="element-preset-target-btn"><i data-lucide="grid-3x3"></i> <span id="element-preset-target-label"></span></button>
         </div>
         <div class="element-presets-row">
           <button class="btn btn--plus" id="btn-new-element-preset">+ Preset</button>
@@ -854,7 +854,7 @@
         </div>
         <input type="text" id="new-grid-name-input" class="field modal-text-input" placeholder="Ou saisir un nom..." maxlength="40" />
         <div class="modal-actions">
-          <button class="btn" id="btn-confirm-new-grid">Créer</button>
+          <button class="btn btn--accent" id="btn-confirm-new-grid">Créer</button>
         </div>
       </div>
     </div>
@@ -1028,6 +1028,6 @@
     firebase.initializeApp(firebaseConfig);
     window._db = firebase.database();
   </script>
-  <script src="app.js?v=610"></script>
+  <script src="app.js?v=616"></script>
 </body>
 </html>
