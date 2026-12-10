@@ -345,7 +345,6 @@ function setupAuth() {
       _selectedGridsByFolder = {};
       _mainGridByFolder = {};
       _localFavGridTitle = '';
-      _favElementPresetIds = {};
       _selectedGridIds = [];
       _tlLocalShowLabels       = null;
       _tlLocalImgSize          = null;
@@ -414,7 +413,6 @@ function loadUserPrefs() {
       catch { _mainGridByFolder = {}; }
     }
     if (typeof prefs.favGridTitle === 'string') _localFavGridTitle = prefs.favGridTitle;
-    _favElementPresetIds = (prefs.favElementPresets && typeof prefs.favElementPresets === 'object') ? prefs.favElementPresets : {};
     // Migration prefs anciens formats vers nouvelle structure
     if (!prefs.activeFolderId && prefs.activeThemeId) {
       _localActiveFolderId = prefs.activeThemeId;
@@ -1651,13 +1649,52 @@ function _touchElementPreset(preset) {
   if (folder) folder.updatedAt = now;
 }
 
-// Nettoie textes + dates ensemble (une case vide retirée emporte sa date, l'alignement est conservé).
+// Preset « Général » : toujours présent, en premier, ni renommable, ni déplaçable, ni supprimable
+// (demandé). Reconnu par son id fixe, jamais par son nom.
+const ELEMENT_PRESET_GENERAL_ID = 'general';
+function _isGeneralElementPreset(p) { return !!p && p.id === ELEMENT_PRESET_GENERAL_ID; }
+
+// Crée le preset Général s'il manque (un preset « Général » hors dossier existant le devient).
+// Retourne true si l'index doit être sauvegardé.
+function _ensureGeneralElementPreset() {
+  const presets = getElementPresets();
+  if (presets.some(_isGeneralElementPreset)) return false;
+  const folderIds = new Set(getElementPresetFolders().map(f => f.id));
+  const same = presets.find(p => !folderIds.has(p.folderId) && _elementPresetNameKey(p.name) === _elementPresetNameKey('Général'));
+  if (same) {
+    same.id = ELEMENT_PRESET_GENERAL_ID;
+    delete same.folderId;
+    return true;
+  }
+  const now = Date.now();
+  presets.push({ id: ELEMENT_PRESET_GENERAL_ID, name: 'Général', elements: [], elementDates: [], createdAt: now, updatedAt: now });
+  return true;
+}
+
+// Doublons de noms interdits (demandé) : deux presets du même nom dans un même dossier (hors dossier
+// compris), deux dossiers de presets du même nom. exceptId = l'élément renommé/déplacé lui-même.
+const _elementPresetNameKey = name => (name || '').trim().toLowerCase();
+function _elementPresetNameTaken(name, folderId, exceptId) {
+  const folderIds = new Set(getElementPresetFolders().map(f => f.id));
+  const where = id => (folderIds.has(id) ? id : null); // dossier supprimé = hors dossier
+  const key = _elementPresetNameKey(name);
+  return getElementPresets().some(p => p.id !== exceptId && where(p.folderId) === where(folderId) && _elementPresetNameKey(p.name) === key);
+}
+function _elementPresetFolderNameTaken(name, exceptId) {
+  const key = _elementPresetNameKey(name);
+  return getElementPresetFolders().some(f => f.id !== exceptId && _elementPresetNameKey(f.name) === key);
+}
+
+// Nettoie textes + dates ensemble (une case vide ou en double retirée emporte sa date, l'alignement est
+// conservé). Doublons interdits dans un preset (demandé, insensible à la casse).
 function _cleanElementPresetEntries(texts, dates) {
   const elements = [];
   const elementDates = [];
+  const seen = new Set();
   texts.forEach((t, i) => {
     const text = (t || '').trim();
-    if (!text) return;
+    if (!text || seen.has(text.toLowerCase())) return;
+    seen.add(text.toLowerCase());
     elements.push(text);
     elementDates.push((dates && dates[i]) || 0);
   });
@@ -1674,6 +1711,7 @@ function updateElementPreset(id, name, texts, dates) {
 }
 
 function deleteElementPreset(id) {
+  if (id === ELEMENT_PRESET_GENERAL_ID) return;
   state.elementPresets = getElementPresets().filter(p => p.id !== id);
   _bingoSaveIndex();
 }
@@ -4713,17 +4751,11 @@ const _elementPresetsPartial = new Map();
 let _elementPresetsTarget = null;         // id du dossier-bingo cible
 let _elementPresetPendingDelete = null;   // id du preset/dossier dont la confirmation de suppression est affichée
 
-// Favoris : personnels (prefs Firebase par utilisateur), { [presetId]: true }. Toujours en haut de la
-// liste, sortis de leur dossier.
-let _favElementPresetIds = {};
-
-function _isFavElementPreset(id) { return !!_favElementPresetIds[id]; }
-
-function _setFavElementPreset(id, fav) {
-  if (fav) _favElementPresetIds[id] = true; else delete _favElementPresetIds[id];
-  // Un objet vide est supprimé par Firebase : on écrit null explicitement dans ce cas.
-  saveUserPrefs({ favElementPresets: Object.keys(_favElementPresetIds).length ? _favElementPresetIds : null });
-}
+// Liste rangée comme la page Dossiers (demandé) : fil d'Ariane, seul le contenu du dossier ouvert
+// (null = racine ; dossiers de presets à 1 niveau). Un nouveau preset est rangé dans le dossier ouvert
+// au clic sur « + Preset » (_elementPresetNewFolderId).
+let _elementPresetNavFolderId = null;
+let _elementPresetNewFolderId = null;
 
 // Arbre du menu "Dossier cible" : seuls les dossiers-bingo ont des cases, on ne garde donc que les
 // branches qui en contiennent (les dossiers conteneurs restent affichés pour la hiérarchie).
@@ -4741,17 +4773,36 @@ function _elementPresetsTargetId() {
   return _elementPresetsTarget || '';
 }
 
+// La cible peut être un bingo ou un dossier (demandé) : un dossier ne sert qu'à « + Depuis la cible »
+// (cases de tous ses bingos, sous-dossiers compris) ; seul un bingo peut recevoir un import.
+function _elementPresetsTargetIsBingo() {
+  const f = _elementPresetsTarget && findFolderById(state.folders, _elementPresetsTarget);
+  return !!f && _isFolderBingo(f);
+}
+
+// Bingos de la cible : elle-même si c'est un bingo, sinon tous ceux de ce dossier et de ses sous-dossiers.
+function _elementPresetsTargetBingoIds() {
+  const f = _elementPresetsTarget && findFolderById(state.folders, _elementPresetsTarget);
+  const ids = [];
+  const walk = x => { if (_isFolderBingo(x)) ids.push(x.id); (x.folders || []).forEach(walk); };
+  if (f) walk(f);
+  return ids;
+}
+
 function _setElementPresetsTarget(id) {
   _elementPresetsTarget = id || null;
   const path = _elementPresetsTarget ? getFolderPath(state.folders, _elementPresetsTarget) : [];
   document.getElementById('element-preset-target-label').textContent =
-    path.length ? path.map(f => f.name).join(' \\ ') : '— Choisir un bingo —';
+    path.length ? path.map(f => f.name).join(' \\ ') : '— Choisir un bingo ou un dossier —';
+  _setPathBtnIcon(_elementPresetTargetBtn, path.length && !_elementPresetsTargetIsBingo() ? 'folder' : 'grid-3x3');
+  // Les cases à choisir affichées dans le volet étaient celles de l'ancienne cible.
+  if (_elementPresetPickTexts) { _exitElementPresetPickMode(); _renderElementPresetEditList(); }
   _refreshElementPresetsButtons();
 }
 
-// Menu "Dossier cible" : même rendu et même comportement que le menu Chemin du Bingo
-// (_renderPathMenuRows) — clic sur une ligne = choisir ce bingo / (dé)plier ce dossier, sans fermer
-// le menu ; seul un clic à l'extérieur le referme. Même bouton de tri (4 modes), mémorisé à part.
+// Menu "Emplacement cible" : même rendu que le menu Chemin du Bingo (_renderPathMenuRows) — clic sur un
+// bingo = le choisir, clic sur un dossier = l'ouvrir, sans fermer le menu ; « Choisir ce dossier » en
+// bas choisit le dossier ouvert et ferme le menu. Même bouton de tri, mémorisé à part.
 const _elementPresetTargetMenu = document.getElementById('element-preset-target-menu');
 const _elementPresetTargetBtn = document.getElementById('element-preset-target-btn');
 
@@ -4759,16 +4810,17 @@ const _elementPresetTargetBtn = document.getElementById('element-preset-target-b
 // du dossier ouvert (_presetTargetNavId) est listé ; clic dossier = l'ouvrir, clic bingo = le choisir.
 let _presetTargetNavId = null;
 function _renderElementPresetTargetMenuRows(menu, resetPathExpansion) {
-  menu.querySelectorAll('.tl-path-menu-row, .menu-breadcrumb').forEach(el => el.remove());
+  menu.querySelectorAll('.tl-path-menu-row, .menu-breadcrumb, .folder-tree-dropdown-choose').forEach(el => el.remove());
   const sortMode = _ensurePathMenuSortBtn(menu, 'elementPresetTargetSortMode', () => _renderElementPresetTargetMenuRows(menu));
   const sortList = list => _sortFoldersList(list, sortMode);
 
   const tree = _buildElementPresetTargetTree(state.folders);
   const targetId = _elementPresetsTargetId();
-  // À l'ouverture : le dossier qui contient le bingo cible déjà choisi (Racine sinon).
+  // À l'ouverture : le dossier cible lui-même, ou celui qui contient le bingo cible (Racine sinon).
   if (resetPathExpansion) {
     const p = targetId ? getFolderPath(tree, targetId) : [];
-    _presetTargetNavId = p.length > 1 ? p[p.length - 2].id : null;
+    const last = p[p.length - 1];
+    _presetTargetNavId = last && !last.isBingo ? last.id : p.length > 1 ? p[p.length - 2].id : null;
   }
   const navFolder = _presetTargetNavId ? findFolderById(tree, _presetTargetNavId) : null;
   if (!navFolder) _presetTargetNavId = null;
@@ -4807,6 +4859,18 @@ function _renderElementPresetTargetMenuRows(menu, resetPathExpansion) {
     empty.textContent = 'Aucun bingo';
     menu.appendChild(empty);
   }
+
+  // « Choisir ce dossier » : le dossier ouvert devient la cible (Racine non choisissable).
+  const choose = document.createElement('button');
+  choose.type = 'button';
+  choose.className = 'btn btn--accent folder-tree-dropdown-choose' + (navFolder ? '' : ' btn-disabled'); // bouton vif (demandé)
+  choose.textContent = 'Choisir ce dossier';
+  choose.addEventListener('click', () => {
+    if (!_presetTargetNavId) return;
+    menu.classList.add('hidden');
+    if (_presetTargetNavId !== targetId) _setElementPresetsTarget(_presetTargetNavId);
+  });
+  menu.appendChild(choose);
   if (window.lucide) lucide.createIcons({ root: menu });
 }
 
@@ -4894,14 +4958,45 @@ function _setElementPresetCaseChecked(presetId, text, on) {
   else if (kept.length) _elementPresetsPartial.set(presetId, new Set(kept));
 }
 
-// Textes à importer : presets entiers + cases cochées une à une, sans doublon (insensible à la casse).
+// Cases automatiques de Général (demandé) : présentes dans au moins 2 autres presets et pas déjà ajoutées
+// à la main dans Général. Calculées à chaque affichage, jamais stockées ; hors du compteur de Général et
+// non importées en cochant Général entier — seulement cochées une à une (_elementPresetsAutoChecked).
+const _elementPresetsAutoChecked = new Set(); // clés (_elementPresetCaseKey) des cases automatiques cochées
+function _generalAutoTexts() {
+  const general = getElementPresets().find(_isGeneralElementPreset);
+  // Volet de Général ouvert : ses cases en cours d'édition font foi (même contenu une fois enregistré).
+  const manualTexts = _elementPresetEditId === ELEMENT_PRESET_GENERAL_ID ? _elementPresetEditTexts : ((general && general.elements) || []);
+  const manual = new Set(manualTexts.map(_elementPresetCaseKey));
+  const count = new Map();
+  const first = new Map(); // clé → texte affiché (1re occurrence)
+  getElementPresets().filter(p => !_isGeneralElementPreset(p)).forEach(p => {
+    const seen = new Set(); // un preset ne compte qu'une fois par case
+    (p.elements || []).forEach(t => {
+      const k = _elementPresetCaseKey(t);
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      count.set(k, (count.get(k) || 0) + 1);
+      if (!first.has(k)) first.set(k, t.trim());
+    });
+  });
+  return [...count].filter(([k, n]) => n >= 2 && !manual.has(k)).map(([k]) => first.get(k));
+}
+
+function _generalAutoCheckedTexts() {
+  return _generalAutoTexts().filter(t => _elementPresetsAutoChecked.has(_elementPresetCaseKey(t)));
+}
+
+// Textes à importer : presets entiers + cases cochées une à une (cases automatiques de Général comprises),
+// sans doublon (insensible à la casse).
 function _elementPresetsTextsToImport() {
   const seen = new Set();
   const out = [];
-  getElementPresets().forEach(p => _elementPresetCheckedTexts(p).forEach(t => {
+  const add = t => {
     const k = _elementPresetCaseKey(t);
     if (!seen.has(k)) { seen.add(k); out.push(t); }
-  }));
+  };
+  getElementPresets().forEach(p => _elementPresetCheckedTexts(p).forEach(add));
+  _generalAutoCheckedTexts().forEach(add);
   return out;
 }
 
@@ -4909,7 +5004,7 @@ function _refreshElementPresetsButtons() {
   const targetId = _elementPresetsTargetId();
   const n = _elementPresetsTextsToImport().length;
   const importBtn = document.getElementById('btn-import-element-presets');
-  importBtn.disabled = !targetId || n === 0;
+  importBtn.disabled = !_elementPresetsTargetIsBingo() || n === 0; // dossier cible : pas d'import
   importBtn.textContent = n > 0 ? `Importer (${n})` : 'Importer';
   document.getElementById('btn-element-preset-from-target').disabled = !targetId;
 }
@@ -4921,23 +5016,35 @@ function renderElementPresetList() {
   const presets = getElementPresets();
   const folders = getElementPresetFolders();
   const folderIds = new Set(folders.map(f => f.id));
-  const favs = presets.filter(p => _isFavElementPreset(p.id));
-  const others = presets.filter(p => !_isFavElementPreset(p.id));
-  _sortElementPresetItems(favs).forEach(p => list.appendChild(_buildElementPresetRow(p)));
-  _sortElementPresetItems(folders).forEach(f => {
-    list.appendChild(_buildElementPresetFolderRow(f, _sortElementPresetItems(others.filter(p => p.folderId === f.id))));
-  });
-  _sortElementPresetItems(others.filter(p => !folderIds.has(p.folderId))).forEach(p => list.appendChild(_buildElementPresetRow(p)));
-  if (!presets.length && !folders.length) {
+  const navFolder = _elementPresetNavFolderId ? folders.find(f => f.id === _elementPresetNavFolderId) : null;
+  if (!navFolder) _elementPresetNavFolderId = null;
+  const crumb = _menuBreadcrumbEl(navFolder ? [navFolder] : [], id => { _elementPresetNavFolderId = id; renderElementPresetList(); });
+  document.getElementById('element-presets-breadcrumb').replaceChildren(...crumb.childNodes);
+  document.getElementById('btn-new-element-preset-folder').disabled = !!navFolder; // 1 seul niveau
+  // Général : à part, sous le fil d'Ariane entre deux traits, visible quel que soit le dossier ouvert (demandé).
+  const generalBox = document.getElementById('element-presets-general');
+  generalBox.innerHTML = '';
+  const general = presets.find(_isGeneralElementPreset);
+  if (general) generalBox.appendChild(_buildElementPresetRow(general));
+  if (navFolder) {
+    _sortElementPresetItems(presets.filter(p => p.folderId === navFolder.id)).forEach(p => list.appendChild(_buildElementPresetRow(p)));
+  } else {
+    // Racine : dossiers et presets hors dossier triés ensemble (comme dossiers et bingos de la page Dossiers).
+    const loose = presets.filter(p => !_isGeneralElementPreset(p) && !folderIds.has(p.folderId));
+    _sortElementPresetItems([...folders, ...loose]).forEach(x => {
+      list.appendChild(folders.includes(x) ? _buildElementPresetFolderRow(x) : _buildElementPresetRow(x));
+    });
+  }
+  if (!list.children.length) {
     const empty = document.createElement('div');
     empty.className = 'element-presets-empty';
-    empty.textContent = 'Aucun preset';
+    empty.textContent = 'Aucun preset ici';
     list.appendChild(empty);
   }
   // Titre du volet : le nom complet change si le dossier du preset ouvert est renommé/changé.
   if (_elementPresetPaneOpen()) _updateElementPresetEditTitle();
   _refreshElementPresetsButtons();
-  if (window.lucide) lucide.createIcons({ root: list });
+  if (window.lucide) lucide.createIcons({ root: list.closest('.element-presets-main') });
 }
 
 function _buildElementPresetCtxBtn(onOpen) {
@@ -4977,18 +5084,13 @@ function _buildElementPresetDeleteConfirm(message, onConfirm) {
 function _deleteElementPresetConfirmed(id) {
   deleteElementPreset(id);
   _uncheckElementPreset(id);
-  if (_isFavElementPreset(id)) _setFavElementPreset(id, false);
   if (_elementPresetEditId === id) _closeElementPresetPane();
   renderElementPresetList();
 }
 
 function _deleteElementPresetFolderConfirmed(folderId) {
   const inside = getElementPresets().filter(p => p.folderId === folderId);
-  inside.forEach(p => {
-    _uncheckElementPreset(p.id);
-    if (_isFavElementPreset(p.id)) delete _favElementPresetIds[p.id];
-  });
-  if (inside.length) saveUserPrefs({ favElementPresets: Object.keys(_favElementPresetIds).length ? _favElementPresetIds : null });
+  inside.forEach(p => _uncheckElementPreset(p.id));
   if (inside.some(p => p.id === _elementPresetEditId)) _closeElementPresetPane();
   state.elementPresets = getElementPresets().filter(p => p.folderId !== folderId);
   state.elementPresetFolders = getElementPresetFolders().filter(x => x.id !== folderId);
@@ -5006,27 +5108,19 @@ function _buildElementPresetRow(p) {
   const cb = document.createElement('input');
   cb.type = 'checkbox';
   const checkState = _elementPresetCheckState(p);
+  // Général : « entier » = ses cases manuelles ; une case automatique cochée seule le met « à moitié ».
+  const autoSel = _isGeneralElementPreset(p) && _generalAutoCheckedTexts().length > 0;
   cb.checked = checkState === 'full';
-  cb.indeterminate = checkState === 'partial';
+  cb.indeterminate = checkState === 'partial' || (checkState === 'none' && autoSel);
   cb.addEventListener('click', e => e.stopPropagation());
   cb.addEventListener('change', () => {
-    // Coché entier → décoché ; à moitié ou décoché → entier.
+    // Coché entier → décoché (Général : cases automatiques comprises) ; à moitié ou décoché → entier.
     const wasFull = checkState === 'full';
     _uncheckElementPreset(p.id);
+    if (wasFull && _isGeneralElementPreset(p)) _elementPresetsAutoChecked.clear();
     if (!wasFull) _elementPresetsChecked.add(p.id);
     renderElementPresetList(); // met aussi à jour la case du dossier (cochée / à moitié)
     if (_elementPresetPaneOpen() && _elementPresetEditId === p.id) _syncElementPresetCaseChecks();
-  });
-
-  const isFav = _isFavElementPreset(p.id);
-  const favBtn = document.createElement('button');
-  favBtn.type = 'button';
-  favBtn.className = 'element-preset-fav-btn' + (isFav ? ' active' : '');
-  favBtn.innerHTML = '<i data-lucide="star"></i>';
-  favBtn.addEventListener('click', e => {
-    e.stopPropagation();
-    _setFavElementPreset(p.id, !isFav);
-    renderElementPresetList();
   });
 
   const name = document.createElement('span');
@@ -5035,10 +5129,10 @@ function _buildElementPresetRow(p) {
 
   const count = document.createElement('span');
   count.className = 'element-preset-count';
-  count.textContent = (p.elements || []).length;
+  const nCases = (p.elements || []).length;
+  count.textContent = `${nCases} case${nCases > 1 ? 's' : ''}`;
 
   row.appendChild(cb);
-  row.appendChild(favBtn);
   row.appendChild(name);
   row.appendChild(count);
   row.appendChild(_buildElementPresetCtxBtn((btn, e) => _openElementPresetCtxMenu(p, btn, e)));
@@ -5057,11 +5151,9 @@ function _buildElementPresetRow(p) {
   return frag;
 }
 
-function _buildElementPresetFolderRow(f, presets) {
-  const wrapper = document.createElement('div');
-  const collapseKey = 'elementPresetFolderCollapsed_' + f.id;
-  const collapsed = localStorage.getItem(collapseKey) === '1';
-
+// Ligne d'un dossier de presets (racine) : clic = y entrer, comme un dossier de la page Dossiers.
+function _buildElementPresetFolderRow(f) {
+  const frag = document.createDocumentFragment();
   const row = document.createElement('div');
   row.className = 'fp-folder-row element-preset-row';
   row.dataset.itemId = f.id;
@@ -5085,58 +5177,45 @@ function _buildElementPresetFolderRow(f, presets) {
     if (_elementPresetPaneOpen() && allIds.includes(_elementPresetEditId)) _syncElementPresetCaseChecks();
   });
 
-  const arrow = document.createElement('span');
-  arrow.className = 'fp-folder-arrow' + (collapsed ? ' collapsed' : '');
-  arrow.innerHTML = '<i data-lucide="chevron-down"></i>';
-
   const icon = document.createElement('span');
   icon.className = 'fp-folder-icon';
-  icon.innerHTML = collapsed ? '<i data-lucide="folder-closed"></i>' : '<i data-lucide="folder-open"></i>';
+  icon.innerHTML = '<i data-lucide="folder"></i>';
 
   const name = document.createElement('span');
   name.className = 'fp-folder-name';
   name.textContent = f.name;
 
+  // Nombre de presets + nombre total de cases (sans doublon, comme « Importer (N) ») (demandé).
+  const nCases = new Set(inFolder.flatMap(p => (p.elements || []).map(_elementPresetCaseKey).filter(Boolean))).size;
   const count = document.createElement('span');
   count.className = 'element-preset-count';
-  count.textContent = presets.length;
+  count.textContent = `${inFolder.length} preset${inFolder.length > 1 ? 's' : ''} · ${nCases} case${nCases > 1 ? 's' : ''}`;
 
   row.appendChild(cb);
-  row.appendChild(arrow);
   row.appendChild(icon);
   row.appendChild(name);
   row.appendChild(count);
   row.appendChild(_buildElementPresetCtxBtn((btn, e) => _openElementPresetFolderCtxMenu(f, btn, e)));
 
   row.addEventListener('click', () => {
-    localStorage.setItem(collapseKey, collapsed ? '0' : '1');
+    _elementPresetNavFolderId = f.id;
     renderElementPresetList();
   });
   row.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); _openElementPresetFolderCtxMenu(f, null, e); });
 
-  wrapper.appendChild(row);
+  frag.appendChild(row);
   if (_elementPresetPendingDelete === f.id) {
-    // Compte tous les presets du dossier, favoris compris (ils sont affichés en haut mais supprimés aussi).
-    const inside = getElementPresets().filter(p => p.folderId === f.id);
-    const favCount = inside.filter(p => _isFavElementPreset(p.id)).length;
     let msg = `Supprimer le dossier « ${f.name} »`;
-    if (inside.length) {
-      msg += ` et ses ${inside.length} preset${inside.length > 1 ? 's' : ''}`;
-      if (favCount) msg += ` (dont ${favCount} favori${favCount > 1 ? 's' : ''})`;
-    }
-    wrapper.appendChild(_buildElementPresetDeleteConfirm(msg + ' ?', () => _deleteElementPresetFolderConfirmed(f.id)));
+    if (inFolder.length) msg += ` et ses ${inFolder.length} preset${inFolder.length > 1 ? 's' : ''}`;
+    frag.appendChild(_buildElementPresetDeleteConfirm(msg + ' ?', () => _deleteElementPresetFolderConfirmed(f.id)));
   }
-
-  const children = document.createElement('div');
-  children.className = 'fp-children' + (collapsed ? ' collapsed' : '');
-  presets.forEach(p => children.appendChild(_buildElementPresetRow(p)));
-  wrapper.appendChild(children);
-  return wrapper;
+  return frag;
 }
 
 function _openElementPresetCtxMenu(p, anchorEl, e) {
   const { addItem, addSep } = _tlMakeCtxMenu(anchorEl, e);
   addItem('list', 'Modifier', false, () => _openElementPresetPane(p.id));
+  if (_isGeneralElementPreset(p)) return; // ni renommable, ni déplaçable, ni supprimable
   addItem('pencil', 'Renommer', false, () => _startRenameElementPresetItem(p));
   if (getElementPresetFolders().length > 0) addItem('move', 'Déplacer', false, () => _openElementPresetMoveMenu(p));
   addSep();
@@ -5153,6 +5232,10 @@ function _openElementPresetMoveMenu(p) {
     // remplace state.elementPresets par de nouveaux objets — `p` peut être périmé à ce stade.
     const live = getElementPresets().find(x => x.id === p.id);
     if (!live) return;
+    if (_elementPresetNameTaken(live.name, folderId, live.id)) {
+      uiAlert(`Un preset « ${live.name} » existe déjà à cet endroit.`, 'Preset cases');
+      return;
+    }
     if (folderId) live.folderId = folderId; else delete live.folderId;
     _touchElementPreset(live);
     _bingoSaveIndex();
@@ -5186,9 +5269,12 @@ function _startRenameElementPresetItem(item) {
     const newName = input.value.trim();
     // Relu par id (cf _openElementPresetMoveMenu) : `item` peut être périmé après un snapshot d'index.
     const live = getElementPresets().find(x => x.id === item.id) || getElementPresetFolders().find(x => x.id === item.id);
-    if (live && newName && newName !== live.name) {
+    const isPreset = !!live && getElementPresets().includes(live);
+    const taken = !!live && !!newName && (isPreset ? _elementPresetNameTaken(newName, live.folderId, live.id) : _elementPresetFolderNameTaken(newName, live.id));
+    if (taken) uiAlert(`« ${newName} » existe déjà : nom inchangé.`, 'Preset cases');
+    if (live && newName && newName !== live.name && !taken && !_isGeneralElementPreset(live)) {
       live.name = newName;
-      if (getElementPresets().includes(live)) _touchElementPreset(live); else live.updatedAt = Date.now();
+      if (isPreset) _touchElementPreset(live); else live.updatedAt = Date.now();
       _bingoSaveIndex();
       if (_elementPresetPaneOpen() && _elementPresetEditId === item.id) {
         document.getElementById('element-preset-edit-name').value = newName;
@@ -5211,9 +5297,12 @@ function openElementPresetsModal(targetId) {
   const isEligible = (folders, id) => (folders || []).some(f => (f.isBingo && f.id === id) || isEligible(f.folders, id));
   _setElementPresetsTarget(targetId && isEligible(tree, targetId) ? targetId : null);
   _setSortBtn(document.getElementById('element-presets-sort-btn'), _elementPresetsSortMode());
+  if (_ensureGeneralElementPreset()) _bingoSaveIndex();
   _elementPresetsChecked.clear();
   _elementPresetsPartial.clear();
+  _elementPresetsAutoChecked.clear();
   _elementPresetPendingDelete = null;
+  _elementPresetNavFolderId = null;
   _closeElementPresetPane();
   renderElementPresetList();
   document.getElementById('modal-element-presets').classList.remove('hidden');
@@ -5225,6 +5314,7 @@ function closeElementPresetsModal() {
   _closeElementPresetPane();
   _elementPresetsChecked.clear();
   _elementPresetsPartial.clear();
+  _elementPresetsAutoChecked.clear();
   _elementPresetPendingDelete = null;
   // Les tags du panneau Cases sont les noms des presets : à rafraîchir après toute modification.
   renderElements();
@@ -5244,38 +5334,132 @@ document.getElementById('btn-new-element-preset').addEventListener('click', () =
 
 document.getElementById('btn-new-element-preset-folder').addEventListener('click', () => {
   const now = Date.now();
-  const folder = { id: uid(), name: 'Nouveau dossier', createdAt: now, updatedAt: now };
+  let name = 'Nouveau dossier';
+  for (let n = 2; _elementPresetFolderNameTaken(name); n++) name = `Nouveau dossier ${n}`;
+  const folder = { id: uid(), name, createdAt: now, updatedAt: now };
   getElementPresetFolders().push(folder);
   _bingoSaveIndex();
   renderElementPresetList();
   _startRenameElementPresetItem(folder);
 });
 
-// Volet droit : ajoute au preset ouvert (nouveau ou existant) les cases du dossier cible qu'il ne
-// contient pas encore (comparaison insensible à la casse). Sauvegarde auto via _commitElementPresetEdit
-// (un nouveau preset n'est créé qu'une fois un nom saisi).
+// « + Depuis la cible » : le volet liste les cases du dossier cible absentes du preset ouvert, à cocher
+// une à une (demandé) ; « Ajouter (N) » les ajoute, « Retour » revient aux cases du preset. Sauvegarde
+// auto via _commitElementPresetEdit (un nouveau preset n'est créé qu'une fois un nom saisi).
+let _elementPresetPickTexts = null;          // cases de la cible (sans doublon), null = hors de ce mode
+const _elementPresetPickSel = new Set();     // clés (_elementPresetCaseKey) des cases cochées
+
+function _elementPresetsPane() {
+  return document.querySelector('#modal-element-presets .element-presets-pane');
+}
+
+function _exitElementPresetPickMode() {
+  _elementPresetPickTexts = null;
+  _elementPresetPickSel.clear();
+  _elementPresetsPane().classList.remove('pick-mode');
+}
+
+// Cases de la cible pas encore dans le preset (comparaison insensible à la casse).
+function _elementPresetPickAvailable() {
+  const inPreset = new Set(_elementPresetEditTexts.map(_elementPresetCaseKey));
+  return (_elementPresetPickTexts || []).filter(t => !inPreset.has(_elementPresetCaseKey(t)));
+}
+
+function _refreshElementPresetPickUI() {
+  const keys = _elementPresetPickAvailable().map(_elementPresetCaseKey);
+  const n = keys.filter(k => _elementPresetPickSel.has(k)).length;
+  const all = document.getElementById('element-preset-pick-all');
+  all.disabled = keys.length === 0;
+  all.checked = keys.length > 0 && n === keys.length;
+  all.indeterminate = n > 0 && n < keys.length;
+  const add = document.getElementById('btn-element-preset-pick-add');
+  add.disabled = n === 0;
+  add.textContent = n > 0 ? `Ajouter (${n})` : 'Ajouter';
+}
+
+function _renderElementPresetPickList(list) {
+  const avail = _elementPresetPickAvailable();
+  list.innerHTML = '';
+  avail.forEach(text => {
+    const key = _elementPresetCaseKey(text);
+    const li = document.createElement('li');
+    li.className = 'element-item has-case-check';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.className = 'element-preset-case-check';
+    cb.checked = _elementPresetPickSel.has(key);
+    cb.addEventListener('click', e => e.stopPropagation());
+    cb.addEventListener('change', () => {
+      if (cb.checked) _elementPresetPickSel.add(key); else _elementPresetPickSel.delete(key);
+      _refreshElementPresetPickUI();
+    });
+    const span = document.createElement('span');
+    span.className = 'element-text';
+    span.textContent = text;
+    li.appendChild(cb);
+    li.appendChild(span);
+    // Clic sur la ligne = cocher/décocher.
+    li.addEventListener('click', () => { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); });
+    list.appendChild(li);
+  });
+  if (!avail.length) {
+    const empty = document.createElement('li');
+    empty.className = 'element-presets-empty';
+    empty.textContent = (_elementPresetPickTexts || []).length ? 'Toutes les cases de la cible sont déjà dans le preset' : 'Aucune case dans la cible';
+    list.appendChild(empty);
+  }
+  _refreshElementPresetPickUI();
+}
+
 document.getElementById('btn-element-preset-from-target').addEventListener('click', async () => {
   const targetId = _elementPresetsTargetId();
   if (!targetId) return;
-  await _bingoEnsureFoldersLoaded([targetId]);
-  const f = findFolderById(state.folders, targetId);
-  const existing = new Set(_elementPresetEditTexts.map(t => t.trim().toLowerCase()));
-  ((f && f.elements) || []).forEach(e => {
-    const text = (e.text || '').trim();
-    if (text && !existing.has(text.toLowerCase())) {
-      _elementPresetEditTexts.push(text);
-      _elementPresetEditDates.push(Date.now());
-      existing.add(text.toLowerCase());
-    }
+  const bingoIds = _elementPresetsTargetBingoIds(); // dossier cible : tous ses bingos, sous-dossiers compris
+  await _bingoEnsureFoldersLoaded(bingoIds);
+  if (!_elementPresetPaneOpen() || _elementPresetsTargetId() !== targetId) return; // fermé / cible changée entre-temps
+  const seen = new Set();
+  _elementPresetPickTexts = [];
+  bingoIds.forEach(id => {
+    const f = findFolderById(state.folders, id);
+    ((f && f.elements) || []).forEach(e => {
+      const text = (e.text || '').trim();
+      if (text && !seen.has(text.toLowerCase())) { seen.add(text.toLowerCase()); _elementPresetPickTexts.push(text); }
+    });
   });
+  _elementPresetPickTexts.sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
+  _elementPresetPickSel.clear();
+  _elementPresetsPane().classList.add('pick-mode');
+  _renderElementPresetEditList();
+});
+
+document.getElementById('element-preset-pick-all').addEventListener('change', () => {
+  const keys = _elementPresetPickAvailable().map(_elementPresetCaseKey);
+  const allSel = keys.length > 0 && keys.every(k => _elementPresetPickSel.has(k));
+  keys.forEach(k => { if (allSel) _elementPresetPickSel.delete(k); else _elementPresetPickSel.add(k); });
+  _renderElementPresetEditList();
+});
+
+document.getElementById('btn-element-preset-pick-add').addEventListener('click', () => {
+  const texts = _elementPresetPickAvailable().filter(t => _elementPresetPickSel.has(_elementPresetCaseKey(t)));
+  if (!texts.length) return;
+  texts.forEach(t => {
+    _elementPresetEditTexts.push(t);
+    _elementPresetEditDates.push(Date.now());
+  });
+  _exitElementPresetPickMode();
   _renderElementPresetEditList();
   _commitElementPresetEdit();
+});
+
+document.getElementById('btn-element-preset-pick-back').addEventListener('click', () => {
+  _exitElementPresetPickMode();
+  _renderElementPresetEditList();
 });
 
 document.getElementById('btn-import-element-presets').addEventListener('click', async () => {
   const targetId = _elementPresetsTargetId();
   const texts = _elementPresetsTextsToImport();
-  if (!targetId || texts.length === 0) return;
+  if (!_elementPresetsTargetIsBingo() || texts.length === 0) return;
   await _bingoEnsureFoldersLoaded([targetId]);
   const added = importElementTexts(texts, targetId);
   closeElementPresetsModal();
@@ -5302,6 +5486,7 @@ function _renderElementPresetEditList() {
   const list = document.getElementById('element-preset-edit-list');
   if (!list) return;
   _updateElementPresetEditTitle();
+  if (_elementPresetPickTexts) { _renderElementPresetPickList(list); return; }
 
   // Le champ d'ajout sert aussi de recherche (même principe que le panneau Cases, cf. renderElements) :
   // filtre la liste affichée sans toucher à _elementPresetEditTexts (les index d'origine restent
@@ -5319,7 +5504,72 @@ function _renderElementPresetEditList() {
 
   list.innerHTML = '';
   entries.forEach(({ text, idx }) => list.appendChild(_buildElementPresetEditItem(text, idx)));
+  // Général : sous ses cases manuelles, un séparateur puis ses cases automatiques (cf _generalAutoTexts),
+  // filtrées par la recherche, triées par texte (pas de date propre).
+  if (_elementPresetEditId === ELEMENT_PRESET_GENERAL_ID) {
+    const auto = _generalAutoTexts()
+      .filter(t => !searchText || _searchNorm(t).includes(searchText))
+      .sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
+    if (mode === 'alpha-desc') auto.reverse();
+    if (auto.length) {
+      const sep = document.createElement('li');
+      sep.className = 'element-preset-auto-sep';
+      list.appendChild(sep);
+      auto.forEach(t => list.appendChild(_buildElementPresetAutoItem(t)));
+    }
+  }
   if (window.lucide) lucide.createIcons({ root: list });
+}
+
+// Case automatique de Général : seulement cochable (import) ; clic droit « Ajouter à Général » en fait
+// une case manuelle (elle passe au-dessus du séparateur). Ni renommage ni suppression : elle vient
+// d'autres presets.
+function _buildElementPresetAutoItem(text) {
+  const key = _elementPresetCaseKey(text);
+  const li = document.createElement('li');
+  li.className = 'element-item has-case-check';
+
+  const cb = document.createElement('input');
+  cb.type = 'checkbox';
+  cb.className = 'element-preset-auto-check';
+  cb.checked = _elementPresetsAutoChecked.has(key);
+  cb.addEventListener('click', e => e.stopPropagation());
+  cb.addEventListener('change', () => {
+    if (cb.checked) _elementPresetsAutoChecked.add(key); else _elementPresetsAutoChecked.delete(key);
+    renderElementPresetList(); // case de Général (à moitié) + bouton Importer
+  });
+  li.appendChild(cb);
+
+  const span = document.createElement('span');
+  span.className = 'element-text';
+  span.textContent = text;
+  li.appendChild(span);
+
+  li.addEventListener('click', e => {
+    e.stopPropagation();
+    cb.checked = !cb.checked;
+    cb.dispatchEvent(new Event('change'));
+  });
+
+  li.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    const { addItem } = _tlMakeCtxMenu(null, e);
+    addItem('copy-plus', 'Ajouter à Général', false, () => {
+      if (_elementPresetEditId !== ELEMENT_PRESET_GENERAL_ID) return;
+      if (_elementPresetEditTexts.some(t => _elementPresetCaseKey(t) === key)) return;
+      const wasChecked = _elementPresetsAutoChecked.delete(key);
+      _elementPresetEditTexts.push(text);
+      _elementPresetEditDates.push(Date.now());
+      _commitElementPresetEdit();
+      // Cochée pour l'import : elle le reste en devenant manuelle.
+      if (wasChecked) _setElementPresetCaseChecked(ELEMENT_PRESET_GENERAL_ID, text, true);
+      _renderElementPresetEditList();
+      renderElementPresetList();
+    });
+  });
+
+  return li;
 }
 
 // Met à jour sur place les cases à cocher du volet droit (sans re-rendre la liste ni rejouer son animation).
@@ -5396,7 +5646,8 @@ function _openElementPresetEditTransferMenu(li, idx, move) {
   const text = _elementPresetEditTexts[idx];
   if (text === undefined) return;
   const { addItem } = _tlMakeCtxMenu(li, null);
-  _sortElementPresetItems(getElementPresets().filter(p => p.id !== _elementPresetEditId)).forEach(p => {
+  const others = getElementPresets().filter(p => p.id !== _elementPresetEditId);
+  [...others.filter(_isGeneralElementPreset), ..._sortElementPresetItems(others.filter(p => !_isGeneralElementPreset(p)))].forEach(p => {
     addItem('tag', _elementPresetDisplayName(p), false, () => {
       // Relu par id (cf _openElementPresetMoveMenu) : `p` peut être périmé après un snapshot d'index.
       const target = getElementPresets().find(x => x.id === p.id);
@@ -5429,7 +5680,9 @@ function _startEditElementPresetEditText(idx, span, clickEvent) {
 
   const commit = () => {
     const newText = textarea.value.trim();
-    if (newText && newText !== text) {
+    // Doublon interdit : renommer en une case déjà présente dans le preset ne change rien.
+    const dup = _elementPresetEditTexts.some((t, i) => i !== idx && _elementPresetCaseKey(t) === _elementPresetCaseKey(newText));
+    if (newText && newText !== text && !dup) {
       _elementPresetEditTexts[idx] = newText;
       _elementPresetEditDates[idx] = Date.now();
       // Case cochée une à une : la coche suit le nouveau texte (clé = texte).
@@ -5471,14 +5724,20 @@ function _startEditElementPresetEditText(idx, span, clickEvent) {
 
 // presetId null = nouveau preset, éventuellement pré-rempli (initialTexts, ex. "Depuis la cible").
 function _openElementPresetPane(presetId, initialTexts = null) {
+  _exitElementPresetPickMode();
   _elementPresetEditId = presetId;
+  _elementPresetNewFolderId = presetId ? null : _elementPresetNavFolderId;
   const preset = presetId ? getElementPresets().find(p => p.id === presetId) : null;
-  _elementPresetEditTexts = preset ? (preset.elements || []).slice() : (initialTexts || []).slice();
-  _elementPresetEditDates = preset
-    ? _elementPresetEditTexts.map((t, i) => (preset.elementDates && preset.elementDates[i]) || 0)
-    : _elementPresetEditTexts.map(() => Date.now());
+  const texts = preset ? (preset.elements || []) : (initialTexts || []);
+  const dates = preset ? texts.map((t, i) => (preset.elementDates && preset.elementDates[i]) || 0) : texts.map(() => Date.now());
+  // Doublons d'anciennes données retirés dès l'ouverture (écrits au prochain enregistrement).
+  const clean = _cleanElementPresetEntries(texts, dates);
+  _elementPresetEditTexts = clean.elements;
+  _elementPresetEditDates = clean.elementDates;
   const nameInput = document.getElementById('element-preset-edit-name');
   nameInput.value = preset ? preset.name : '';
+  nameInput.readOnly = _isGeneralElementPreset(preset); // Général : jamais renommé
+  nameInput.classList.remove('is-taken');
   const editInput = document.getElementById('element-preset-edit-input');
   if (editInput) editInput.value = '';
   _setSortBtn(document.getElementById('element-preset-cases-sort-btn'), _folderSortMode('elementPresetCasesSortMode'));
@@ -5489,6 +5748,7 @@ function _openElementPresetPane(presetId, initialTexts = null) {
 }
 
 function _closeElementPresetPane() {
+  _exitElementPresetPickMode();
   _elementPresetsBox().classList.remove('pane-open');
   _elementPresetEditId = null;
   _elementPresetEditTexts = [];
@@ -5500,13 +5760,22 @@ function _closeElementPresetPane() {
 // (un preset sans nom n'a pas de sens) ; dès qu'un nom existe, crée le preset au premier appel puis
 // le met à jour ensuite (_elementPresetEditId bascule de null vers l'id créé).
 function _commitElementPresetEdit() {
-  const name = document.getElementById('element-preset-edit-name').value.trim();
+  const nameInput = document.getElementById('element-preset-edit-name');
+  const typed = nameInput.value.trim();
+  const existing = _elementPresetEditId && getElementPresets().find(p => p.id === _elementPresetEditId);
+  const folderId = existing ? existing.folderId : _elementPresetNewFolderId;
+  // Nom déjà pris dans ce dossier (doublon interdit) : contour rouge, le preset garde son ancien nom
+  // (ses cases sont quand même enregistrées) ; un nouveau preset attend un nom libre. Général : nom fixe.
+  const taken = !!typed && !_isGeneralElementPreset(existing) && _elementPresetNameTaken(typed, folderId, _elementPresetEditId);
+  nameInput.classList.toggle('is-taken', taken);
+  const name = (_isGeneralElementPreset(existing) || taken) ? (existing ? existing.name : '') : typed;
   if (!name) return;
   if (_elementPresetEditId) {
     updateElementPreset(_elementPresetEditId, name, _elementPresetEditTexts, _elementPresetEditDates);
   } else {
     const now = Date.now();
     const created = { id: uid(), name, ..._cleanElementPresetEntries(_elementPresetEditTexts, _elementPresetEditDates), createdAt: now, updatedAt: now };
+    if (getElementPresetFolders().some(f => f.id === folderId)) created.folderId = folderId;
     getElementPresets().push(created);
     _bingoSaveIndex();
     _elementPresetEditId = created.id;
@@ -5521,6 +5790,8 @@ function _addElementPresetEditText() {
   if (!input) return;
   const text = input.value.trim();
   if (!text) return;
+  // Doublon interdit : le texte reste dans le champ, qui sert aussi de recherche et montre donc la case existante.
+  if (_elementPresetEditTexts.some(t => _elementPresetCaseKey(t) === _elementPresetCaseKey(text))) return;
   _elementPresetEditTexts.push(text);
   _elementPresetEditDates.push(Date.now());
   input.value = '';

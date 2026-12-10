@@ -224,17 +224,15 @@ button, input, select, textarea { font-family: inherit; }
 .grid-title-main-btn,
 .grid-tab-del-btn,
 .elem-menu-btn,
-.modal-close,
-.element-preset-fav-btn { --i-size: var(--icon-size-solo); --i-stroke: var(--icon-stroke-solo); }
+.modal-close { --i-size: var(--icon-size-solo); --i-stroke: var(--icon-stroke-solo); }
 .fp-folder-icon,
 .fp-recent-icon,
 .tl-path-menu-icon { --i-size: var(--icon-size-row); --i-stroke: var(--icon-stroke-row); }
 .ctx-menu-item { --i-size: var(--icon-size-menu); --i-stroke: var(--icon-stroke-menu); }
 .folders-panel-title { --i-size: var(--icon-size-title); --i-stroke: var(--icon-stroke-title); }
-/* Icônes dossier (fermé / ouvert) : même couleur que « + Dossier » (--select-deep). */
+/* Icônes dossier : même couleur que « + Dossier » (--select-deep). */
 [data-lucide="folder"],
-[data-lucide="folder-closed"],
-[data-lucide="folder-open"] { stroke: var(--select-deep); fill: var(--select-deep); }
+[data-lucide="folder-closed"] { stroke: var(--select-deep); fill: var(--select-deep); }
 /* Tailles des icônes : cf section ICÔNES du :root (exceptions : flèches du Diaporama, étoile du titre
    des grilles). margin-right: 0 = icône seule dans son bouton (pas d'écart avec un texte). */
 .path-menu-sort-btn [data-lucide],
@@ -244,11 +242,9 @@ button, input, select, textarea { font-family: inherit; }
 .tree-arrow [data-lucide],
 .sort-btn [data-lucide],
 .tl-unplaced-sort-btn [data-lucide],
-.fp-folder-arrow [data-lucide],
 .fp-folder-ctx-btn [data-lucide],
 .elem-menu-btn [data-lucide],
 .grid-tab-del-btn [data-lucide],
-.element-preset-fav-btn [data-lucide],
 .tl-img-zoom-btn [data-lucide],
 .tl-split-grip [data-lucide],
 .tl-folder-drag-handle [data-lucide],
@@ -265,7 +261,6 @@ button, input, select, textarea { font-family: inherit; }
 .grid-tab-ctx-btn [data-lucide],
 .grid-tab-main-btn [data-lucide],
 .tree-arrow [data-lucide],
-.fp-folder-arrow [data-lucide],
 .fp-folder-ctx-btn [data-lucide],
 .elem-menu-btn [data-lucide],
 .grid-tab-del-btn [data-lucide],
@@ -404,8 +399,7 @@ body {
 .grid-title-main-btn,
 .grid-tab-del-btn,
 .elem-menu-btn,
-.modal-close,
-.element-preset-fav-btn {
+.modal-close {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -426,18 +420,15 @@ body {
 .grid-title-main-btn:hover,
 .grid-tab-del-btn:hover,
 .elem-menu-btn:hover,
-.modal-close:hover,
-.element-preset-fav-btn:hover { color: var(--text); background: var(--surface-3); }
+.modal-close:hover { color: var(--text); background: var(--surface-3); }
 /* Croix de suppression (modal Grilles, Idées, cases et tiers des presets) : rouge au survol. */
 .icon-btn--del:hover,
 .grid-tab-del-btn:hover,
 .elem-menu-btn:hover { color: var(--danger); }
 .grid-tab-main-btn.active,
-.grid-title-main-btn.active,
-.element-preset-fav-btn.active { color: var(--select); }
+.grid-title-main-btn.active { color: var(--select); }
 .grid-tab-main-btn.active [data-lucide],
-.grid-title-main-btn.active [data-lucide],
-.element-preset-fav-btn.active [data-lucide] { fill: var(--select); }
+.grid-title-main-btn.active [data-lucide] { fill: var(--select); }
 
 
 /* ── CHAMP : class="field" — champ de texte, liste, ou cadre qui contient un champ (barre « + Image »).
@@ -1093,30 +1084,10 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   text-overflow: ellipsis;
 }
 .element-preset-row.active .fp-folder-name { color: var(--select); }
-.fp-folder-arrow {
-  font-size: var(--fs-xs);
-  color: inherit;
-  cursor: pointer;
-  transition: transform var(--dur);
-  flex-shrink: 0;
-  width: 16px;
-  text-align: center;
-  user-select: none;
-}
-.fp-folder-arrow.collapsed { transform: rotate(-90deg); }
 /* Ligne template (cadre Dossiers Tier List) : nom à sa largeur, puis un bouton par liste + "+ Tier list"
    vert (cf _tlBuildTemplateListsBar), qui passent à la ligne s'ils sont trop nombreux. */
 .fp-tpl-row .fp-folder-name { flex: 0 1 auto; max-width: 45%; }
 .fp-tpl-lists { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-
-.fp-children {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  border-left: 1px solid var(--border);
-  margin-left: var(--space-5);
-}
-.fp-children.collapsed { display: none; }
 
 /* Vue icônes du panneau Dossiers (façon Explorateur de fichiers) */
 .fp-icons-breadcrumb {
@@ -2150,15 +2121,22 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   padding-right: var(--space-2);
 }
 .element-presets-empty { padding: var(--space-4) var(--space-2); }
+/* Preset Général : à part, juste sous le fil d'Ariane (visible dans tous les dossiers), isolé par deux
+   traits : celui du fil d'Ariane au-dessus, le sien dessous (demandé). */
+.element-presets-general { border-bottom: 1px solid var(--border); }
 .element-preset-row input[type="checkbox"],
 .element-preset-case-check,
+.element-preset-auto-check,
 .cases-sel-check {
   cursor: pointer;
   flex-shrink: 0;
 }
 /* Volet droit du modal Preset cases : case à cocher (import individuel) avant le texte. */
 .element-item.has-case-check { grid-template-columns: auto 1fr auto; }
-.element-preset-case-check { margin: var(--space-1) 0 0; }
+.element-preset-case-check,
+.element-preset-auto-check { margin: var(--space-1) 0 0; }
+/* Volet de Général : trait entre ses cases manuelles et ses cases automatiques (dans 2 presets ou plus). */
+.element-preset-auto-sep { flex-shrink: 0; height: 1px; background: var(--border); margin: var(--space-3) 0; }
 .element-item > .cases-sel-check { margin: var(--space-1) 0 0; }
 .cases-select-all > .cases-sel-check { margin: 0; }
 .element-preset-count { flex-shrink: 0; }
@@ -2167,10 +2145,20 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   min-width: 0;
   font-size: var(--fs-sm);
 }
-#btn-import-element-presets {
+#btn-import-element-presets {   /* .btn .btn--accent, à droite du bouton Emplacement (demandé) */
   justify-content: center;
   flex-shrink: 0;
 }
+/* Nom de preset déjà pris dans ce dossier (doublon interdit) : contour rouge, même pendant la saisie. */
+#element-preset-edit-name.is-taken,
+#element-preset-edit-name.is-taken:focus-within { border-color: var(--danger); }
+/* Volet : « + Depuis la cible » remplace les outils d'édition par la liste des cases de la cible à
+   cocher (.pick-mode), avec « Tout » au-dessus et « Ajouter (N) » / « Retour » dessous. */
+.element-presets-pane:not(.pick-mode) .element-preset-pick-only,
+.element-presets-pane.pick-mode .element-preset-edit-only { display: none; }
+.element-preset-pick-title { margin-top: var(--space-5); }
+.element-presets-pane .cases-select-all { margin: var(--space-4) 0 0 var(--space-5); }
+.element-preset-pick-actions { margin: var(--space-4) 0 0; }
 .element-presets-pane {
   display: none;
   width: 400px;
@@ -3474,8 +3462,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 .tl-tiers-save-row > input { flex: 1; }
 #tl-tiers-source-protected-list { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-bottom: var(--space-6); }
 
-/* ── Dropdown "Emplacement" arborescent (modals Nouveau Bingo / Nouveau Template) — même
-   méthode de rétractation que le panneau Dossiers (.fp-folder-row / .fp-children). ── */
+/* ── Dropdown "Emplacement" arborescent (modals Nouveau Bingo / Nouveau Template). ── */
 .folder-tree-dropdown-btn {      /* .field .field--menu */
   display: flex;
   align-items: center;
