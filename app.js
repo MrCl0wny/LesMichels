@@ -3143,8 +3143,8 @@ function getVisibleGrids() {
 // ──────────────────────────────────────────────
 // Grilles (dans le thème actif)
 // ──────────────────────────────────────────────
-const MIN_SIZE = 3;
-const MAX_SIZE = 5;
+const MIN_SIZE = 4;
+const MAX_SIZE = 6;
 
 // targetFolderId : bingo visé (ex. bingo tout juste créé via "+ Bingo") — par défaut le dossier actif.
 // S'il n'est pas le dossier actif, ni la sélection de grilles ni l'affichage Bingo ne sont touchés.
@@ -4645,7 +4645,7 @@ function confirmNewTheme() {
     // Grilles créées dans le bingo retourné par createFolder — pas dans activeFolder(), qui vaut le
     // parent quand un emplacement autre que la racine est choisi (les grilles n'étaient alors jamais créées).
     // Par id : l'objet `folder` est déjà périmé après le _bingoSaveIndex() de createFolder.
-    gridNames.forEach(gname => createGrid(gname, folder.id, MAX_SIZE));
+    gridNames.forEach(gname => createGrid(gname, folder.id, 5));
     // Nouveau bingo : cadre Cases toujours sur l'onglet "Actives".
     document.querySelector('.tab-btn[data-tab="active"]')?.click();
     // Rejoindre directement le Bingo qu'on vient de créer (comme "Rejoindre Bingo"), y compris depuis
