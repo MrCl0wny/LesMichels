@@ -567,8 +567,7 @@ input[type="radio"] { accent-color: var(--select); }
 }
 .fp-tree-frame,
 .fp-recent,
-.grid-view-wrapper,
-.tl-list-options-frame {
+.grid-view-wrapper {
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -1199,7 +1198,8 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 /* ── Mode "comparaison" : même page (gros boutons + rangée de contrôle gardés), la vue comparaison
    remplace la zone tiers/non placés ; outils propres à la liste masqués. ── */
 body.compare-tierlist-mode .tl-layout,
-body.compare-tierlist-mode #tl-btn-add-tier,
+body.compare-tierlist-mode #tl-auto-color-row,
+body.compare-tierlist-mode #tl-btn-reset,
 body.compare-tierlist-mode #tl-list-options-frame,
 body.compare-tierlist-mode #tl-btn-toggle-unplaced {
   display: none;
@@ -1510,36 +1510,30 @@ textarea.element-edit-input {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Cadre des options de la liste affichée (masqué sur un template, cf tlRender) : une seule ligne,
-   sans padding vertical (épouse la hauteur 32px de ses boutons). */
-.tl-list-options-frame {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: var(--space-3) var(--space-4);
-  padding: 0 var(--space-5);
-  max-width: 100%;
+/* Panneau Affichage (flottant sous le bouton Affichage, modèle : menu) : options empilées, alignées à
+   gauche. Options de la liste (masquées sur un template, cf tlRender) et de la Comparaison : sans cadre
+   (demandé), dans la même colonne. */
+.tl-display-panel { padding: var(--space-5); }
+.tl-display-panel,
+.tl-list-options-frame,
+.tl-compare-only {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-5);
 }
-/* Rangée unique du panneau Tier List : [Tiers + cadre Options Liste] à gauche / Comparaison centré /
-   [Annuler + Non placés] à droite — 3 zones flex:1 égales pour que le centre le soit vraiment. */
+.tl-display-panel:not(.hidden),
+.tl-list-options-frame { display: flex; }
+.tl-display-panel .tl-toggle-label { align-items: flex-start; }
+/* Rangée unique du panneau Tier List : [Affichage + Annuler + Rechercher] à gauche / Mode centré /
+   [Non placés] à droite — 3 zones flex:1 égales pour que le centre le soit vraiment. */
 .tl-ctrl-row-toolbar .ctrl-row-toolbar-left,
 .tl-ctrl-row-toolbar .ctrl-row-toolbar-center,
 .tl-ctrl-row-toolbar .ctrl-row-toolbar-right {
   flex: 1;
   min-width: 0;
 }
-/* Curseurs (texte + curseur empilés, ~41px) resserrés à la hauteur des boutons (32px) : sinon leur
-   apparition agrandit toute la rangée. */
-.tl-list-options-frame .tl-toggle-label,
-.tl-compare-only .tl-toggle-label {
-  height: 32px;
-  justify-content: center;
-  gap: var(--space-1);
-}
-.tl-list-options-frame .tl-toggle-label-head,
-.tl-compare-only .tl-toggle-label-head { height: 14px; }
-/* Réglages du mode Comparaison (Listes/Taille/Noms), à gauche de la rangée, seulement dans ce mode. */
-.tl-compare-only { display: none; align-items: center; gap: var(--space-5); }
+/* Réglages du mode Comparaison (Listes/Taille/Noms/Rangée unique), seulement dans ce mode. */
+.tl-compare-only { display: none; }
 body.compare-tierlist-mode .tl-compare-only { display: flex; }
 /* Bouton Mode : chevron après le libellé (menu déroulant). */
 #tl-btn-mode { gap: var(--space-3); }
@@ -2698,7 +2692,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   text-align: center;
   outline: none;
 }
-/* Bouton "Non placés uniquement" : diaporama seulement (tout à droite, après Annuler) */
+/* Case "Non placés uniquement" : diaporama seulement (tout à droite) */
 body:not(.tl-slideshow-mode) #tl-ss-unplaced-only-toggle { display: none; }
 /* Zoom d'un élément : boutons d'envoi à gauche de l'image (cf _tlOpenImgZoom) */
 #tl-img-zoom-tier-btns { height: 90vh; align-self: center; }
@@ -3521,7 +3515,8 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   gap: var(--space-6);
   margin-bottom: var(--space-5);
 }
-.modal-numbering-check {
+.modal-numbering-check,
+.tl-display-check {
   display: flex;
   align-items: center;
   gap: var(--space-4);
@@ -3529,7 +3524,8 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   color: var(--text);
   cursor: pointer;
 }
-.modal-numbering-check input {
+.modal-numbering-check input,
+.tl-display-check input {
   cursor: pointer;
 }
 .modal-numbering-wrap {

@@ -349,7 +349,6 @@ function setupAuth() {
       _tlLocalShowLabels       = null;
       _tlLocalImgSize          = null;
       _tlLocalUnplacedImgSize  = null;
-      _tlLocalUnplacedShowLabels = null;
       _tlLocalUnplacedHidden   = false;
       _tlLocalSingleRow        = false;
       _tlApplySingleRow();
@@ -423,12 +422,15 @@ function loadUserPrefs() {
     if (prefs.tlShowLabels        != null) _tlLocalShowLabels       = !!prefs.tlShowLabels;
     if (prefs.tlImgSize           != null) _tlLocalImgSize          = prefs.tlImgSize;
     if (prefs.tlUnplacedImgSize   != null) _tlLocalUnplacedImgSize  = prefs.tlUnplacedImgSize;
-    if (prefs.tlUnplacedShowLabels != null) _tlLocalUnplacedShowLabels = !!prefs.tlUnplacedShowLabels;
     if (prefs.tlUnplacedHidden    != null) _tlLocalUnplacedHidden   = !!prefs.tlUnplacedHidden;
     _tlLocalSingleRow = !!prefs.tlSingleRow;
     _tlApplySingleRow();
     _tlLocalSsUnplacedOnly = !!prefs.tlSlideshowUnplacedOnly;
     _tlApplySsUnplacedOnlyBtn();
+    _tlLocalAutoColor = prefs.tlAutoColor !== false;   // absent = cochée (défaut)
+    const autoColorBox = document.getElementById('tl-auto-color-toggle');
+    if (autoColorBox) autoColorBox.checked = _tlLocalAutoColor;
+    if (prefs.tlLastByGroup && typeof prefs.tlLastByGroup === 'object') _tlLastByGroup = prefs.tlLastByGroup;
     if (prefs.tlUnplacedSortByList && typeof prefs.tlUnplacedSortByList === 'object') _tlLocalUnplacedSortByList = prefs.tlUnplacedSortByList;
     if (prefs.tlSplit             != null) _tlLocalSplit            = prefs.tlSplit;
     if (prefs.tlActiveTierlistId  != null) _tlLocalActiveTierlistId = prefs.tlActiveTierlistId;
@@ -558,7 +560,6 @@ async function _applyPrefsAndRender(opts) {
   renderCurrentEventButton();
   // Appliquer les prefs tierlist aux controls UI
   if (_tlLocalShowLabels !== null) _tlUpdateShowLabelsBtn(_tlLocalShowLabels);
-  if (_tlLocalUnplacedShowLabels !== null) _tlUpdateUnplacedShowLabelsBtn(_tlLocalUnplacedShowLabels);
   if (_tlLocalImgSize    !== null) {
     _tlLocalImgSize = _tlClampImgSize(_tlLocalImgSize);
     tlImgSizeSlider.value = _tlLocalImgSize;
@@ -7562,10 +7563,14 @@ function _tlClampImgSize(v) {
 let _tlLocalShowLabels      = null; // null = pas encore chargé
 let _tlLocalImgSize         = null;
 let _tlLocalUnplacedImgSize = null; // taille des images du cadre "Éléments non placés" (indépendante de la tierlist)
-let _tlLocalUnplacedShowLabels = null; // afficher/masquer noms du cadre "Éléments non placés" (indépendant de la tierlist)
 let _tlLocalUnplacedHidden  = false; // true = cadre "Éléments non placés" masqué (préférence locale)
 let _tlLocalSingleRow       = false; // true = chaque tier sur une seule rangée, défilement horizontal (pref perso)
 let _tlLocalSsUnplacedOnly  = false; // Diaporama : ne proposer que les non placés (pref perso, bouton "Non placés uniquement")
+let _tlLocalAutoColor       = true;  // "Couleur automatique" (pref perso, cochée par défaut) : déplacer un tier garde l'ordre des couleurs
+// Dernière liste + dernier mode affichés de chaque groupe (pref perso tlLastByGroup, clé = id du template) :
+// repris à l'ouverture de l'appli sur une soirée en cours Tier List (cf _openCurrentEventAtStartupIfNeeded).
+let _tlLastByGroup          = {};
+let _tlLastByGroupReady     = false; // false tant que l'ouverture de l'appli n'a pas repris ce souvenir (sinon écrasé par "Classique")
 let _tlTierSearchText       = '';    // recherche dans les tiers (minuscules, sans accents), affichage seul, jamais sauvegardée
 // Diaporama (cf _tlStartSlideshow) : état local seul, rien en Firebase.
 let _tlSlideshowTlId = null;       // liste en diaporama (null = mode inactif)
@@ -8232,6 +8237,9 @@ function tlUndo() {
       if (fromIdx !== -1) {
         const [moved] = tl.tiers.splice(fromIdx, 1);
         tl.tiers.splice(Math.max(0, Math.min(op.fromIndex, tl.tiers.length)), 0, moved);
+        // Couleur automatique au moment du déplacement : rendre aussi les couleurs échangées.
+        const other = op.swapColorWith ? tl.tiers.find(t => t.id === op.swapColorWith) : null;
+        if (other) [moved.color, other.color] = [other.color, moved.color];
       }
       break;
     }
@@ -8743,31 +8751,15 @@ const tlEmptyState        = document.getElementById('tl-empty-state');
 const tlEditor            = document.getElementById('tl-editor');
 const tlEditorBody        = document.getElementById('tl-editor-body');
 const tlShowLabelsToggle  = document.getElementById('tl-show-labels-toggle');
-const tlUnplacedShowLabelsToggle = document.getElementById('tl-unplaced-show-labels-toggle');
 
-function _tlEyeToggleHtml(shown) {
-  return `<i data-lucide="${shown ? 'eye-off' : 'eye'}"></i> Noms`;
-}
+// Noms (panneau Affichage, Classique et Comparaison) : cases à cocher, communes aux Tiers et aux Non placés.
 function _tlUpdateShowLabelsBtn(showLabels) {
-  tlShowLabelsToggle.innerHTML = _tlEyeToggleHtml(showLabels);
-  tlShowLabelsToggle.classList.toggle('active', !!showLabels);
-  if (window.lucide) lucide.createIcons({ root: tlShowLabelsToggle });
+  tlShowLabelsToggle.checked = !!showLabels;
   const compareToggle = document.getElementById('tl-compare-show-labels-toggle');
-  if (compareToggle) {
-    compareToggle.innerHTML = _tlEyeToggleHtml(showLabels);
-    compareToggle.classList.toggle('active', !!showLabels);
-    if (window.lucide) lucide.createIcons({ root: compareToggle });
-  }
-}
-function _tlUpdateUnplacedShowLabelsBtn(showLabels) {
-  if (!tlUnplacedShowLabelsToggle) return;
-  tlUnplacedShowLabelsToggle.innerHTML = _tlEyeToggleHtml(showLabels);
-  tlUnplacedShowLabelsToggle.classList.toggle('active', !!showLabels);
-  if (window.lucide) lucide.createIcons({ root: tlUnplacedShowLabelsToggle });
+  if (compareToggle) compareToggle.checked = !!showLabels;
 }
 const tlImgSizeSlider     = document.getElementById('tl-img-size-slider');
 const tlUnplacedImgSizeSlider = document.getElementById('tl-unplaced-img-size-slider');
-const tlBtnAddTier        = document.getElementById('tl-btn-add-tier');
 const tlBtnUndo           = document.getElementById('tl-btn-undo');
 const tlBtnReset          = document.getElementById('tl-btn-reset');
 const tlFileInput         = document.getElementById('tl-file-input');
@@ -8984,12 +8976,13 @@ function tlRender(skipHeightRecalc = false) {
   // Comparaison toujours active : colonnes redessinées (modif locale ou d'un autre utilisateur).
   if (document.body.classList.contains('compare-tierlist-mode')) _tlRefreshCompareView();
   _tlUpdateModeBtn();
+  _tlRememberLastInGroup(tl);
   if (!tl || tl.archived) {
     tlEditor.classList.add('hidden');
     tlRenderGroupPanel(null);
     const tlListOptionsFrameEmpty = document.getElementById('tl-list-options-frame');
     if (tlListOptionsFrameEmpty) tlListOptionsFrameEmpty.classList.add('hidden');
-    if (tlBtnAddTier) tlBtnAddTier.classList.add('hidden');
+    if (tlBtnReset) tlBtnReset.classList.add('hidden');
     if (tlBtnToggleUnplaced) tlBtnToggleUnplaced.classList.add('hidden');
     const activeFolder = _tlLocalActiveFolderId
       ? (tlState.folders || []).find(f => f.id === _tlLocalActiveFolderId && !f.archived)
@@ -9012,7 +9005,7 @@ function tlRender(skipHeightRecalc = false) {
   if (tlBtnExportImages) tlBtnExportImages.classList.toggle('hidden', !tl.isTemplate);
   const tlListOptionsFrame = document.getElementById('tl-list-options-frame');
   if (tlListOptionsFrame) tlListOptionsFrame.classList.toggle('hidden', !!tl.isTemplate);
-  if (tlBtnAddTier) tlBtnAddTier.classList.remove('hidden');
+  if (tlBtnReset) tlBtnReset.classList.toggle('hidden', !!tl.isTemplate);   // Reset : listes seulement
   // Template : tiers sans éléments → recherche masquée, sauf en Comparaison (accessible depuis un template), cf style.css
   document.getElementById('tl-tier-search')?.classList.toggle('tl-on-template', !!tl.isTemplate);
   if (tlBtnToggleUnplaced) {
@@ -9024,11 +9017,9 @@ function tlRender(skipHeightRecalc = false) {
 
   // Prefs d'affichage : version locale si disponible, sinon valeur de la tierlist
   const showLabels = _tlLocalShowLabels !== null ? _tlLocalShowLabels : !!tl.showLabels;
-  const unplacedShowLabels = _tlLocalUnplacedShowLabels !== null ? _tlLocalUnplacedShowLabels : !!tl.showLabels;
   const imgSize    = _tlLocalImgSize    !== null ? _tlLocalImgSize    : _tlClampImgSize(tl.imgSize);
   const unplacedImgSize = _tlLocalUnplacedImgSize !== null ? _tlLocalUnplacedImgSize : _tlClampImgSize(tl.imgSize);
   _tlUpdateShowLabelsBtn(showLabels);
-  _tlUpdateUnplacedShowLabelsBtn(unplacedShowLabels);
   tlImgSizeSlider.value      = imgSize;
   if (tlUnplacedImgSizeSlider) tlUnplacedImgSizeSlider.value = unplacedImgSize;
 
@@ -9683,6 +9674,17 @@ function _tlUpdateModeBtn() {
   btn.innerHTML = `<i data-lucide="${icon}"></i> Mode ${label}<i data-lucide="chevron-down" class="tl-mode-chevron"></i>`;
   if (window.lucide) lucide.createIcons({ root: btn });
 }
+// Retient la liste et le mode affichés pour leur groupe (cf _tlLastByGroup) ; n'écrit que si ça change.
+function _tlRememberLastInGroup(tl) {
+  if (!_tlLastByGroupReady || !tl || tl.archived) return;
+  const rootId = _tlGroupRoot(tl)?.id;
+  if (!rootId) return;
+  const mode = _tlCurrentMode();
+  const prev = _tlLastByGroup[rootId];
+  if (prev && prev.id === tl.id && prev.mode === mode) return;
+  _tlLastByGroup[rootId] = { id: tl.id, mode };
+  saveUserPrefs({ ['tlLastByGroup/' + rootId]: { id: tl.id, mode } });
+}
 function _tlSetMode(mode) {
   const cur = _tlCurrentMode();
   if (mode === cur || !_tlModeAvailable(mode, tlActiveTierlist())) return;
@@ -9774,16 +9776,13 @@ document.addEventListener('keydown', e => {
   _tlSlideshowGo(e.key === 'ArrowLeft' ? -1 : 1);
 });
 
-// Bouton "Non placés uniquement" (rangée de contrôle, tout à droite, diaporama seulement) : pref perso.
+// Case "Non placés uniquement" (rangée de contrôle, tout à droite, diaporama seulement) : pref perso.
 function _tlApplySsUnplacedOnlyBtn() {
-  const btn = document.getElementById('tl-ss-unplaced-only-toggle');
-  if (!btn) return;
-  btn.innerHTML = `<i data-lucide="${_tlLocalSsUnplacedOnly ? 'square-check' : 'square'}"></i> Non placés uniquement`;
-  if (window.lucide) lucide.createIcons({ root: btn });
+  const box = document.querySelector('#tl-ss-unplaced-only-toggle input');
+  if (box) box.checked = _tlLocalSsUnplacedOnly;
 }
-document.getElementById('tl-ss-unplaced-only-toggle')?.addEventListener('click', () => {
-  _tlLocalSsUnplacedOnly = !_tlLocalSsUnplacedOnly;
-  _tlApplySsUnplacedOnlyBtn();
+document.querySelector('#tl-ss-unplaced-only-toggle input')?.addEventListener('change', e => {
+  _tlLocalSsUnplacedOnly = e.target.checked;
   saveUserPrefs({ tlSlideshowUnplacedOnly: _tlLocalSsUnplacedOnly });
   // Élément placé affiché : remplacé par le prochain non placé (cf _tlSlideshowSync).
   const tl = tlActiveTierlist();
@@ -10512,22 +10511,19 @@ function _tlShowTierCtxMenu(e, tl, tier, tierIdx, labelSpan) {
   });
   addItem('palette', 'Modifier la couleur', false, () => tlOpenTierModal({ mode: 'color', tl, tier }));
   addSep();
-  if (tierIdx > 0) {
-    addItem('arrow-up', 'Déplacer vers le haut', false, () => {
-      _tlPushUndoOp({ tierlistId: tl.id, type: 'reorderTier', tierId: tier.id, fromIndex: tierIdx });
-      const [moved] = tl.tiers.splice(tierIdx, 1);
-      tl.tiers.splice(tierIdx - 1, 0, moved);
-      tlSave(_tlGroupRoot(tl).id); tlRender();
-    });
-  }
-  if (tierIdx < tl.tiers.length - 1) {
-    addItem('arrow-down', 'Déplacer vers le bas', false, () => {
-      _tlPushUndoOp({ tierlistId: tl.id, type: 'reorderTier', tierId: tier.id, fromIndex: tierIdx });
-      const [moved] = tl.tiers.splice(tierIdx, 1);
-      tl.tiers.splice(tierIdx + 1, 0, moved);
-      tlSave(_tlGroupRoot(tl).id); tlRender();
-    });
-  }
+  // Déplacer = échanger avec le voisin. "Couleur automatique" cochée : les deux tiers échangent aussi
+  // leurs couleurs, pour que l'ordre des couleurs reste le même (l'annulation les rééchange).
+  const moveTier = toIdx => {
+    const other = tl.tiers[toIdx];
+    const swapColors = _tlLocalAutoColor && !!other;
+    _tlPushUndoOp({ tierlistId: tl.id, type: 'reorderTier', tierId: tier.id, fromIndex: tierIdx, swapColorWith: swapColors ? other.id : null });
+    const [moved] = tl.tiers.splice(tierIdx, 1);
+    tl.tiers.splice(toIdx, 0, moved);
+    if (swapColors) [moved.color, other.color] = [other.color, moved.color];
+    tlSave(_tlGroupRoot(tl).id); tlRender();
+  };
+  if (tierIdx > 0) addItem('arrow-up', 'Déplacer vers le haut', false, () => moveTier(tierIdx - 1));
+  if (tierIdx < tl.tiers.length - 1) addItem('arrow-down', 'Déplacer vers le bas', false, () => moveTier(tierIdx + 1));
   addSep();
   addItem('chevron-up', 'Ajouter un tier au-dessus', false, () => {
     const newTier = { id: uid(), label: '?', color: '#888888', items: [] };
@@ -11148,9 +11144,7 @@ function tlBuildImgCard(tl, img, size, readOnly = false, isUnplacedZone = false)
     card.appendChild(zoomBtn);
   }
 
-  const _showLbls = isUnplacedZone
-    ? (_tlLocalUnplacedShowLabels !== null ? _tlLocalUnplacedShowLabels : !!tl.showLabels)
-    : (_tlLocalShowLabels !== null ? _tlLocalShowLabels : !!tl.showLabels);
+  const _showLbls = _tlLocalShowLabels !== null ? _tlLocalShowLabels : !!tl.showLabels;   // commun Tiers / Non placés
   if (_showLbls && !isText) {
     const label = document.createElement('div');
     label.className = 'tl-img-label';
@@ -13122,7 +13116,11 @@ document.getElementById('tl-compare-btn-lists')?.addEventListener('click', e => 
   const opening = _tlCompareListsMenu.classList.contains('hidden');
   if (!opening) { _tlCompareListsMenu.classList.add('hidden'); return; }
   _tlRenderCompareListsMenu();
-  positionCtxMenu(_tlCompareListsMenu, null, _tlCompareBtnLists);
+  // Bouton dans le panneau Affichage : menu accroché au bord du PANNEAU (sinon le panneau le couvre),
+  // à la hauteur du bouton.
+  const panel = _tlCompareBtnLists.closest('#tl-display-panel') || _tlCompareBtnLists;
+  positionCtxMenu(_tlCompareListsMenu, null, panel);
+  _tlCompareListsMenu.style.top = _tlCompareBtnLists.getBoundingClientRect().top + 'px';
   _tlCompareListsMenu.classList.remove('hidden');
 });
 _tlCompareListsMenu?.addEventListener('click', e => e.stopPropagation());
@@ -13606,11 +13604,6 @@ tlModalMoveConfirm.addEventListener('click', () => {
   _tlMoveTargetId = null;
 });
 
-tlBtnAddTier.addEventListener('click', () => {
-  const tl = tlActiveTierlist();
-  if (tl) tlOpenTiersSourceModal(tl.id);
-});
-
 // Bouton "Preset tiers" de la page Dossiers (pas de tierlist active dans ce contexte) : ouvre la
 // même modale en mode standalone (cf TL_PRESETS_STANDALONE) — gestion des presets enregistrés
 // (créer/modifier/supprimer) uniquement, sans rien qui suppose une tierlist cible.
@@ -13807,10 +13800,8 @@ tlShowLabelsToggle.addEventListener('click', () => {
 function _tlApplySingleRow() {
   document.body.classList.toggle('tl-single-row', _tlLocalSingleRow);
   ['tl-single-row-toggle', 'tl-compare-single-row-toggle'].forEach(id => {
-    const btn = document.getElementById(id);
-    if (!btn) return;
-    btn.innerHTML = `<i data-lucide="${_tlLocalSingleRow ? 'square-check' : 'square'}"></i> Rangée unique`;
-    if (window.lucide) lucide.createIcons({ root: btn });
+    const box = document.getElementById(id);   // case à cocher du panneau Affichage
+    if (box) box.checked = _tlLocalSingleRow;
   });
 }
 // Recherche dans les tiers : cache (classe tl-search-hidden) les cartes des tiers dont le nom ne
@@ -13844,16 +13835,28 @@ document.getElementById('tl-tier-search')?.addEventListener('input', e => {
   });
 });
 
-if (tlUnplacedShowLabelsToggle) {
-  tlUnplacedShowLabelsToggle.addEventListener('click', () => {
-    const tl = tlActiveTierlist();
-    const currentlyShown = _tlLocalUnplacedShowLabels !== null ? _tlLocalUnplacedShowLabels : !!(tl && tl.showLabels);
-    _tlLocalUnplacedShowLabels = !currentlyShown;
-    _tlUpdateUnplacedShowLabelsBtn(_tlLocalUnplacedShowLabels);
-    saveUserPrefs({ tlUnplacedShowLabels: _tlLocalUnplacedShowLabels });
-    tlRender();
-  });
-}
+// "Couleur automatique" (panneau Affichage) : pref perso, cf moveTier dans _tlShowTierCtxMenu.
+document.getElementById('tl-auto-color-toggle')?.addEventListener('change', e => {
+  _tlLocalAutoColor = e.target.checked;
+  saveUserPrefs({ tlAutoColor: _tlLocalAutoColor });
+});
+
+// Panneau Affichage : flottant juste sous le bouton "Affichage" ; re-clic ou clic ailleurs = fermé.
+// Reset ouvre une fenêtre : le panneau se ferme avec.
+const _tlDisplayPanel = document.getElementById('tl-display-panel');
+function _tlCloseDisplayPanel() { _tlDisplayPanel?.classList.add('hidden'); }
+document.getElementById('tl-btn-display')?.addEventListener('click', e => {
+  e.stopPropagation();
+  if (!_tlDisplayPanel) return;
+  if (!_tlDisplayPanel.classList.contains('hidden')) { _tlCloseDisplayPanel(); return; }
+  _tlDisplayPanel.classList.remove('hidden');
+  _positionMenuBelow(_tlDisplayPanel, e.currentTarget);
+});
+_tlDisplayPanel?.addEventListener('click', e => {
+  if (e.target.closest('#tl-btn-reset')) { _tlCloseDisplayPanel(); return; }
+  e.stopPropagation();
+});
+document.addEventListener('click', _tlCloseDisplayPanel);
 
 // Synchronise un curseur de taille d'images avec son input number associé (deux sens).
 // `onChange` (aperçu local, throttlé) s'exécute pendant le glissement ; `onCommit` (sauvegarde
@@ -14053,17 +14056,14 @@ tlUnplacedSortBtn.addEventListener('click', () => {
 
 // ── Afficher/masquer le cadre "Éléments non placés" (tierlist normale uniquement) ──
 const tlBtnToggleUnplaced = document.getElementById('tl-btn-toggle-unplaced');
+// Case "Non placés" de la rangée de contrôle : cochée = cadre affiché.
 function _tlUpdateToggleUnplacedBtn() {
-  if (!tlBtnToggleUnplaced) return;
-  tlBtnToggleUnplaced.innerHTML = _tlLocalUnplacedHidden
-    ? '<i data-lucide="eye"></i> Non placés'
-    : '<i data-lucide="eye-off"></i> Non placés';
-  tlBtnToggleUnplaced.title = _tlLocalUnplacedHidden ? 'Afficher le cadre Éléments non placés' : 'Masquer le cadre Éléments non placés';
-  if (window.lucide) lucide.createIcons({ root: tlBtnToggleUnplaced });
+  const box = tlBtnToggleUnplaced?.querySelector('input');
+  if (box) box.checked = !_tlLocalUnplacedHidden;
 }
 if (tlBtnToggleUnplaced) {
-  tlBtnToggleUnplaced.addEventListener('click', () => {
-    _tlLocalUnplacedHidden = !_tlLocalUnplacedHidden;
+  tlBtnToggleUnplaced.querySelector('input').addEventListener('change', e => {
+    _tlLocalUnplacedHidden = !e.target.checked;
     saveUserPrefs({ tlUnplacedHidden: _tlLocalUnplacedHidden });
     tlEditorBody.classList.toggle('tl-unplaced-hidden', _tlLocalUnplacedHidden);
     _tlUpdateToggleUnplacedBtn();
@@ -14858,18 +14858,28 @@ function _openCurrentEventAtStartupIfNeeded() {
   // page affichée au démarrage (même Dossiers) doit être complète avant d'apparaître (cf _revealApp).
   if (_startupCeDone || !_prefsReady || !_firebaseReady || !_prefsAppliedOnce || !_tlIndexReady) return;
   _startupCeDone = true;
-  if (_userNavigated || _compareTierlistIds.length >= 2) { _revealApp(); return; }
+  if (_userNavigated || _compareTierlistIds.length >= 2) { _tlLastByGroupReady = true; _revealApp(); return; }
   const tl = state.currentEventTierlistId
     ? tlState.tierlists.find(t => t.id === state.currentEventTierlistId && !t.archived) : null;
   if (tl && !_tlGroupRoot(tl).softArchived) {   // archivée : pas une soirée en cours
-    // Liste active posée AVANT le changement de page, pour que son contenu soit chargé par _switchPage.
+    // Liste active posée AVANT le changement de page, pour que son contenu soit chargé par _switchPage :
+    // la dernière liste affichée de ce groupe (si elle existe encore), sinon le template.
     const rootId = _tlGroupRoot(tl).id;
+    const last = _tlLastByGroup[rootId];
+    const lastTl = last ? tlState.tierlists.find(t => t.id === last.id && !t.archived && _tlGroupRoot(t).id === rootId) : null;
     _tlLocalActiveTierlistId = rootId;
     _tlLocalNoSelection = false;
-    _homeGoToTlTierlist(tl);
-    _tlEnsureGroupLoaded(rootId).catch(() => {}).then(_revealApp);
+    if (lastTl) _tlGoToTierlistFromAnyPage(lastTl.id);
+    else _homeGoToTlTierlist(tl);
+    _tlEnsureGroupLoaded(rootId).catch(() => {}).then(() => {
+      _tlLastByGroupReady = true;
+      // Puis son dernier mode (Comparaison/Diaporama), s'il est encore possible (cf _tlSetMode).
+      if (lastTl && last.mode && last.mode !== 'classic' && _tlLocalActiveTierlistId === lastTl.id) _tlSetMode(last.mode);
+      _revealApp();
+    });
     return;
   }
+  _tlLastByGroupReady = true;
   const folderId = state.currentEventFolderId;
   const folder = folderId ? findFolderById(state.folders, folderId) : null;
   if (!folder || folder.archived) { _revealApp(); return; }   // archivé : pas une soirée en cours

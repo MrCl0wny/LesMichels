@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=3" />
   <link rel="icon" type="image/png" href="icons/icon-192.png?v=3" />
   <meta name="theme-color" content="#0a0e16" />
-  <link rel="stylesheet" href="style.css?v=501" />
+  <link rel="stylesheet" href="style.css?v=503" />
   <link rel="preload" href="fonts/Brygada%201918/brygada-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/Figtree/figtree-latin.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Firebase SDK (compat) -->
@@ -16,7 +16,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <!-- Lucide (icônes) : copie locale des seules icônes utilisées -->
-  <script src="icons/lucide-icons.js?v=3"></script>
+  <script src="icons/lucide-icons.js?v=5"></script>
   <!-- JSZip (export "Exporter images" en .zip) -->
   <script src="https://unpkg.com/jszip@3.10.1/dist/jszip.min.js"></script>
 </head>
@@ -125,6 +125,36 @@
 
       <div id="tl-compare-lists-menu" class="ctx-menu hidden"></div>
 
+      <!-- Panneau Affichage : flottant sous le bouton Affichage (cf _tlToggleDisplayPanel), se ferme au
+           clic ailleurs. Options de la liste (Taille/Noms/Rangée unique), Couleur automatique, Reset (masqué
+           sur un template) ; en Comparaison : Tier lists/Taille/Noms/Rangée unique. -->
+      <div id="tl-display-panel" class="ctx-menu tl-display-panel hidden">
+        <div class="tl-list-options-frame" id="tl-list-options-frame">
+          <label class="tl-toggle-label" title="Régler la taille des images (100–200 px)">
+            <span class="tl-toggle-label-head">Taille <input type="number" id="tl-img-size-value-input" min="100" max="200" value="100" class="field tl-split-value-input" /></span>
+            <div class="tl-toggle-label-slider-row">
+              <input type="range" id="tl-img-size-slider" min="100" max="200" value="100" class="tl-slider" />
+            </div>
+          </label>
+          <label class="tl-display-check" title="Afficher ou masquer les noms sous chaque image"><input type="checkbox" id="tl-show-labels-toggle" /> Noms</label>
+          <label class="tl-display-check" title="Afficher chaque tier sur une seule rangée (défilement horizontal)"><input type="checkbox" id="tl-single-row-toggle" /> Rangée unique</label>
+        </div>
+        <label class="tl-display-check" id="tl-auto-color-row" title="Les couleurs restent dans le même ordre quand on déplace un tier"><input type="checkbox" id="tl-auto-color-toggle" checked /> Couleur automatique</label>
+        <button class="btn btn--danger" id="tl-btn-reset" title="Remettre toutes les images dans la zone non placée"><i data-lucide="undo-dot"></i> Reset</button>
+        <!-- Réglages du mode Comparaison (visibles seulement dans ce mode) -->
+        <div class="tl-compare-only">
+          <button class="btn" id="tl-compare-btn-lists" title="Choisir les listes affichées"><i data-lucide="scroll-text"></i> Tier lists</button>
+          <label class="tl-toggle-label" title="Régler la taille des images (100–200 px)">
+            <span class="tl-toggle-label-head">Taille <input type="number" id="tl-compare-img-size-value-input" min="100" max="200" value="100" class="field tl-split-value-input" /></span>
+            <div class="tl-toggle-label-slider-row">
+              <input type="range" id="tl-compare-img-size-slider" min="100" max="200" value="100" class="tl-slider" />
+            </div>
+          </label>
+          <label class="tl-display-check" title="Afficher ou masquer les noms sous chaque image"><input type="checkbox" id="tl-compare-show-labels-toggle" /> Noms</label>
+          <label class="tl-display-check" title="Afficher chaque tier sur une seule rangée (défilement horizontal)"><input type="checkbox" id="tl-compare-single-row-toggle" /> Rangée unique</label>
+        </div>
+      </div>
+
       <!-- ── Rangée du haut, comme la page Bingo : gros boutons Chemin et Liste centrés (sans titre,
            même couleur que le gros Chemin Bingo). ── -->
       <div class="bingo-hero" id="tl-hero">
@@ -136,38 +166,15 @@
       <div class="tl-control-panel hidden" id="tl-control-panel">
         <div class="tl-control-panel-body" id="tl-control-panel-body">
 
-          <!-- Une seule rangée : Tiers + cadre Options Liste (Taille/Noms/Reset, masqué sur un template ou
-               sans liste active) + Rechercher à gauche (en comparaison : Listes/Taille/Noms de la comparaison),
-               bouton Mode centré (Classique/Comparaison/Diaporama), Annuler + Non placés à droite. -->
+          <!-- Une seule rangée : Affichage (ouvre le panneau ci-dessus) + Annuler + Rechercher à gauche,
+               bouton Mode centré (Classique/Comparaison/Diaporama), cases Non placés / Non placés uniquement à droite. -->
           <div class="ctrl-row ctrl-row-toolbar tl-ctrl-row-toolbar">
             <input type="file" id="tl-file-input" accept="image/*" multiple class="hidden" />
             <input type="file" id="tl-file-input-replace" accept="image/*" class="hidden" />
             <div class="ctrl-row-toolbar-left">
-              <button class="btn tl-shrink-0" id="tl-btn-add-tier" title="Gérer les tiers : presets, import, ajout"><i data-lucide="settings"></i> Tiers</button>
-              <div class="tl-list-options-frame" id="tl-list-options-frame">
-                <label class="tl-toggle-label tl-shrink-0" title="Régler la taille des images (100–200 px)">
-                  <span class="tl-toggle-label-head">Taille <input type="number" id="tl-img-size-value-input" min="100" max="200" value="100" class="field tl-split-value-input" /></span>
-                  <div class="tl-toggle-label-slider-row">
-                    <input type="range" id="tl-img-size-slider" min="100" max="200" value="100" class="tl-slider" />
-                  </div>
-                </label>
-                <button type="button" id="tl-show-labels-toggle" class="btn tl-shrink-0" title="Afficher ou masquer les noms sous chaque image"><i data-lucide="eye"></i> Noms</button>
-                <button type="button" id="tl-single-row-toggle" class="btn tl-shrink-0" title="Afficher chaque tier sur une seule rangée (défilement horizontal)"><i data-lucide="square"></i> Rangée unique</button>
-                <button class="btn btn--danger tl-shrink-0" id="tl-btn-reset" title="Remettre toutes les images dans la zone non placée"><i data-lucide="undo-dot"></i> Reset</button>
-              </div>
-              <!-- Réglages du mode Comparaison (visibles seulement dans ce mode) -->
-              <div class="tl-compare-only">
-                <button class="btn tl-shrink-0" id="tl-compare-btn-lists" title="Choisir les listes affichées"><i data-lucide="scroll-text"></i> Listes</button>
-                <label class="tl-toggle-label tl-shrink-0" title="Régler la taille des images (100–200 px)">
-                  <span class="tl-toggle-label-head">Taille <input type="number" id="tl-compare-img-size-value-input" min="100" max="200" value="100" class="field tl-split-value-input" /></span>
-                  <div class="tl-toggle-label-slider-row">
-                    <input type="range" id="tl-compare-img-size-slider" min="100" max="200" value="100" class="tl-slider" />
-                  </div>
-                </label>
-                <button type="button" id="tl-compare-show-labels-toggle" class="btn tl-shrink-0" title="Afficher ou masquer les noms sous chaque image"><i data-lucide="eye"></i> Noms</button>
-                <button type="button" id="tl-compare-single-row-toggle" class="btn tl-shrink-0" title="Afficher chaque tier sur une seule rangée (défilement horizontal)"><i data-lucide="square"></i> Rangée unique</button>
-              </div>
-              <!-- Recherche dans les tiers (tous les modes, à la suite des options) : filtre l'affichage, cf _tlApplyTierSearch -->
+              <button type="button" class="btn tl-shrink-0" id="tl-btn-display" title="Options d'affichage"><i data-lucide="monitor"></i> Affichage</button>
+              <button class="btn btn--accent tl-shrink-0" id="tl-btn-undo" title="Annuler la dernière action"><i data-lucide="undo-2"></i> Annuler</button>
+              <!-- Recherche dans les tiers (tous les modes) : filtre l'affichage, cf _tlApplyTierSearch -->
               <input type="text" id="tl-tier-search" class="field tl-tier-search-input tl-shrink-0" placeholder="Rechercher…" title="Filtrer les éléments placés dans les tiers" autocomplete="off" />
             </div>
             <div class="ctrl-row-toolbar-center">
@@ -175,10 +182,10 @@
               <button type="button" class="btn hidden" id="tl-btn-mode" title="Changer de mode d'affichage"></button>
             </div>
             <div class="ctrl-row-toolbar-right">
-              <button class="btn tl-shrink-0" id="tl-btn-undo" title="Annuler la dernière action"><i data-lucide="undo-2"></i> Annuler</button>
-              <button class="btn tl-shrink-0" id="tl-btn-toggle-unplaced" title="Masquer le cadre Éléments non placés"><i data-lucide="eye-off"></i> Non placés</button>
+              <!-- Case cochée = cadre Éléments non placés affiché (pref perso) -->
+              <label class="tl-display-check tl-shrink-0" id="tl-btn-toggle-unplaced" title="Afficher ou masquer le cadre Éléments non placés"><input type="checkbox" checked /> Non placés</label>
               <!-- Diaporama seulement (cf style.css) : ne proposer que les éléments non placés (pref perso) -->
-              <button type="button" id="tl-ss-unplaced-only-toggle" class="btn tl-shrink-0" title="Ne proposer que les éléments non placés"><i data-lucide="square"></i> Non placés uniquement</button>
+              <label class="tl-display-check tl-shrink-0" id="tl-ss-unplaced-only-toggle" title="Ne proposer que les éléments non placés"><input type="checkbox" /> Non placés uniquement</label>
             </div>
           </div>
 
@@ -240,7 +247,7 @@
                         <button type="button" id="tl-btn-export-images" class="btn hidden" title="Exporter toutes les images du template (fichier .zip)"><i data-lucide="images"></i> Exporter images</button>
                       </span>
                     </div>
-                    <!-- Rangée du dessous, depuis la gauche : Trier par, Taille, Noms -->
+                    <!-- Rangée du dessous, depuis la gauche : Trier par, Taille (Noms : commun avec les tiers, panneau Affichage) -->
                     <div class="tl-unplaced-header-row tl-unplaced-header-row--tools">
                       <span class="sort-label">Trier par</span>
                       <button id="tl-unplaced-sort-btn" class="btn tl-unplaced-sort-btn" title="Trier les éléments non placés"><i data-lucide="hand"></i> Manuel</button>
@@ -250,7 +257,6 @@
                           <input type="range" id="tl-unplaced-img-size-slider" min="100" max="200" value="100" class="tl-slider" />
                         </div>
                       </label>
-                      <button type="button" id="tl-unplaced-show-labels-toggle" class="btn" title="Afficher ou masquer les noms sous chaque image du cadre Éléments non placés"><i data-lucide="eye"></i> Noms</button>
                     </div>
                   </div>
                 </div>
@@ -1044,6 +1050,6 @@
     firebase.initializeApp(firebaseConfig);
     window._db = firebase.database();
   </script>
-  <script src="app.js?v=623"></script>
+  <script src="app.js?v=626"></script>
 </body>
 </html>
