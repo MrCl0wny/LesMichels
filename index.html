@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=3" />
   <link rel="icon" type="image/png" href="icons/icon-192.png?v=3" />
   <meta name="theme-color" content="#0a0e16" />
-  <link rel="stylesheet" href="style.css?v=499" />
+  <link rel="stylesheet" href="style.css?v=501" />
   <link rel="preload" href="fonts/Brygada%201918/brygada-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/Figtree/figtree-latin.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Firebase SDK (compat) -->
@@ -695,7 +695,7 @@
       <div class="modal-header">
         <h3>Création <span id="cases-panel-folder-name"></span></h3>
         <span id="element-count" style="display:none">0</span>
-        <button id="btn-presets-elements-panel" class="btn btn--sm" title="Preset cases"><i data-lucide="list-plus"></i> Preset</button>
+        <button id="btn-presets-elements-panel" class="btn" title="Preset cases"><i data-lucide="list-plus"></i> Preset</button>
       </div>
       <div id="panel-elements-body" class="panel-elements-body">
         <!-- Outils des grilles : Grilles, Taille, Générer (au-dessus de la barre d'ajout/recherche). -->
@@ -718,9 +718,9 @@
         <!-- Activer / Archiver / Supprimer : agissent sur les cases cochées de l'onglet affiché
              (_casesSel). -->
         <div class="add-element-form cases-bulk-row">
-          <button id="btn-cases-activate" class="btn btn--sm cases-bulk-btn cases-bulk-activate" disabled><i data-lucide="square-activity"></i> Activer</button>
-          <button id="btn-cases-archive" class="btn btn--sm cases-bulk-btn cases-bulk-archive" disabled><i data-lucide="book"></i> Archiver</button>
-          <button id="btn-cases-delete" class="btn btn--danger btn--sm cases-bulk-btn cases-bulk-delete" disabled><i data-lucide="trash"></i> Supprimer</button>
+          <button id="btn-cases-activate" class="btn cases-bulk-btn cases-bulk-activate" disabled><i data-lucide="square-activity"></i> Activer</button>
+          <button id="btn-cases-archive" class="btn cases-bulk-btn cases-bulk-archive" disabled><i data-lucide="book"></i> Archiver</button>
+          <button id="btn-cases-delete" class="btn btn--danger cases-bulk-btn cases-bulk-delete" disabled><i data-lucide="trash"></i> Supprimer</button>
         </div>
         </div>
         <div class="trash-empty-confirm-inline cases-bulk-confirm hidden" id="cases-bulk-confirm">
@@ -813,6 +813,12 @@
         </div>
         <!-- "+ Depuis la cible" : les cases de la cible absentes du preset, à cocher une à une. -->
         <label class="element-presets-label element-preset-pick-only element-preset-pick-title">Cases de la cible</label>
+        <!-- data-pick-tab (pas data-tab) : ne pas être pris pour les onglets du modal Création. -->
+        <div class="elements-tabs element-preset-pick-only" id="element-preset-pick-tabs">
+          <button class="tab-btn active" data-pick-tab="active">Actives</button>
+          <button class="tab-btn" data-pick-tab="archived">Archivées</button>
+          <button class="tab-btn" data-pick-tab="suggestions">Idées</button>
+        </div>
         <label class="cases-select-all element-preset-pick-only"><input type="checkbox" id="element-preset-pick-all" class="cases-sel-check"> Tout</label>
         <ul id="element-preset-edit-list" class="elements-list"></ul>
         <div class="element-presets-row element-preset-pick-only element-preset-pick-actions">
@@ -1038,6 +1044,6 @@
     firebase.initializeApp(firebaseConfig);
     window._db = firebase.database();
   </script>
-  <script src="app.js?v=622"></script>
+  <script src="app.js?v=623"></script>
 </body>
 </html>

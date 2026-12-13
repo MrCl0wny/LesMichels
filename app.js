@@ -2108,7 +2108,7 @@ const listActive       = document.getElementById('elements-list');
 const listArchived     = document.getElementById('elements-archived');
 const listSuggestions  = document.getElementById('elements-suggestions');
 const elementCount     = document.getElementById('element-count');
-const tabBtns          = document.querySelectorAll('.tab-btn');
+const tabBtns          = document.querySelectorAll('#cases-panel .tab-btn'); // pas ceux du modal Preset cases
 const sizeDisplay      = document.getElementById('grid-size-display');
 const btnSizeMinus     = document.getElementById('btn-size-minus');
 const btnSizePlus      = document.getElementById('btn-size-plus');
@@ -2133,7 +2133,7 @@ let _casesPanelDirty = false;
 // chaque renderElements(). Une case cochée puis masquée par le filtre Tag/recherche reste cochée.
 const _casesSel = new Set();
 function _casesCurrentTab() {
-  return document.querySelector('.elements-tabs .tab-btn.active')?.dataset.tab || 'active';
+  return document.querySelector('#cases-panel .elements-tabs .tab-btn.active')?.dataset.tab || 'active';
 }
 function _casesCurrentList() {
   const tab = _casesCurrentTab();
@@ -2492,7 +2492,7 @@ function addElement() {
   const text = inputEl.value.trim();
   if (!text) return;
 
-  const tab = document.querySelector('.elements-tabs .tab-btn.active')?.dataset.tab || 'active';
+  const tab = _casesCurrentTab();
   if (tab === 'suggestions') {
     if (_addSuggestionText(text)) {
       inputEl.value = '';
@@ -5346,8 +5346,10 @@ document.getElementById('btn-new-element-preset-folder').addEventListener('click
 // « + Depuis la cible » : le volet liste les cases du dossier cible absentes du preset ouvert, à cocher
 // une à une (demandé) ; « Ajouter (N) » les ajoute, « Retour » revient aux cases du preset. Sauvegarde
 // auto via _commitElementPresetEdit (un nouveau preset n'est créé qu'une fois un nom saisi).
-let _elementPresetPickTexts = null;          // cases de la cible (sans doublon), null = hors de ce mode
-const _elementPresetPickSel = new Set();     // clés (_elementPresetCaseKey) des cases cochées
+// Onglets Actives / Archivées / Idées comme le modal Création (demandé), pour ne prendre qu'une catégorie.
+let _elementPresetPickTexts = null;          // { active, archived, suggestions } : cases de la cible (sans doublon par onglet), null = hors de ce mode
+let _elementPresetPickTab = 'active';        // onglet affiché
+const _elementPresetPickSel = new Set();     // clés (_elementPresetCaseKey) des cases cochées (onglet affiché)
 
 function _elementPresetsPane() {
   return document.querySelector('#modal-element-presets .element-presets-pane');
@@ -5359,10 +5361,10 @@ function _exitElementPresetPickMode() {
   _elementPresetsPane().classList.remove('pick-mode');
 }
 
-// Cases de la cible pas encore dans le preset (comparaison insensible à la casse).
-function _elementPresetPickAvailable() {
+// Cases de la cible (d'un onglet, par défaut celui affiché) pas encore dans le preset (insensible à la casse).
+function _elementPresetPickAvailable(tab = _elementPresetPickTab) {
   const inPreset = new Set(_elementPresetEditTexts.map(_elementPresetCaseKey));
-  return (_elementPresetPickTexts || []).filter(t => !inPreset.has(_elementPresetCaseKey(t)));
+  return ((_elementPresetPickTexts && _elementPresetPickTexts[tab]) || []).filter(t => !inPreset.has(_elementPresetCaseKey(t)));
 }
 
 function _refreshElementPresetPickUI() {
@@ -5379,6 +5381,12 @@ function _refreshElementPresetPickUI() {
 
 function _renderElementPresetPickList(list) {
   const avail = _elementPresetPickAvailable();
+  const labels = { active: 'Actives', archived: 'Archivées', suggestions: 'Idées' };
+  document.querySelectorAll('#element-preset-pick-tabs .tab-btn').forEach(btn => {
+    const tab = btn.dataset.pickTab;
+    btn.classList.toggle('active', tab === _elementPresetPickTab);
+    btn.textContent = `${labels[tab]} (${_elementPresetPickAvailable(tab).length})`;
+  });
   list.innerHTML = '';
   avail.forEach(text => {
     const key = _elementPresetCaseKey(text);
@@ -5405,7 +5413,9 @@ function _renderElementPresetPickList(list) {
   if (!avail.length) {
     const empty = document.createElement('li');
     empty.className = 'element-presets-empty';
-    empty.textContent = (_elementPresetPickTexts || []).length ? 'Toutes les cases de la cible sont déjà dans le preset' : 'Aucune case dans la cible';
+    const none = { active: 'Aucune case active dans la cible', archived: 'Aucune case archivée dans la cible', suggestions: 'Aucune idée dans la cible' };
+    empty.textContent = ((_elementPresetPickTexts && _elementPresetPickTexts[_elementPresetPickTab]) || []).length
+      ? 'Toutes ces cases sont déjà dans le preset' : none[_elementPresetPickTab];
     list.appendChild(empty);
   }
   _refreshElementPresetPickUI();
@@ -5415,22 +5425,44 @@ document.getElementById('btn-element-preset-from-target').addEventListener('clic
   const targetId = _elementPresetsTargetId();
   if (!targetId) return;
   const bingoIds = _elementPresetsTargetBingoIds(); // dossier cible : tous ses bingos, sous-dossiers compris
-  await _bingoEnsureFoldersLoaded(bingoIds);
+  // Idées : celles de la « saison » de chaque bingo (même périmètre que le modal Idées, cf _findStatsScopeFolder),
+  // lues une seule fois (pas d'écoute en temps réel).
+  const scopeIds = [...new Set(bingoIds.map(id => _findStatsScopeFolder(findFolderById(state.folders, id))).filter(Boolean).map(f => f.id))];
+  const [, ideaSnaps] = await Promise.all([
+    _bingoEnsureFoldersLoaded(bingoIds),
+    Promise.all(scopeIds.map(id => _dbBingoSuggestions.child(id).once('value').catch(() => null))),
+  ]);
   if (!_elementPresetPaneOpen() || _elementPresetsTargetId() !== targetId) return; // fermé / cible changée entre-temps
-  const seen = new Set();
-  _elementPresetPickTexts = [];
+  const byTab = { active: [], archived: [], suggestions: [] };
+  const seen = { active: new Set(), archived: new Set(), suggestions: new Set() };
+  const add = (tab, raw) => {
+    const text = (raw || '').trim();
+    if (text && !seen[tab].has(text.toLowerCase())) { seen[tab].add(text.toLowerCase()); byTab[tab].push(text); }
+  };
   bingoIds.forEach(id => {
     const f = findFolderById(state.folders, id);
-    ((f && f.elements) || []).forEach(e => {
-      const text = (e.text || '').trim();
-      if (text && !seen.has(text.toLowerCase())) { seen.add(text.toLowerCase()); _elementPresetPickTexts.push(text); }
-    });
+    const arch = new Set((f && f.archivedElementIds) || []);
+    ((f && f.elements) || []).forEach(e => add(arch.has(e.id) ? 'archived' : 'active', e.text));
   });
-  _elementPresetPickTexts.sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
+  ideaSnaps.forEach(snap => {
+    const val = (snap && snap.val()) || {};
+    Object.keys(val).forEach(k => add('suggestions', val[k] && val[k].text));
+  });
+  Object.values(byTab).forEach(arr => arr.sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' })));
+  _elementPresetPickTexts = byTab;
+  _elementPresetPickTab = 'active';
   _elementPresetPickSel.clear();
   _elementPresetsPane().classList.add('pick-mode');
   _renderElementPresetEditList();
 });
+
+// Changer d'onglet vide la sélection, comme dans le modal Création.
+document.querySelectorAll('#element-preset-pick-tabs .tab-btn').forEach(btn => btn.addEventListener('click', () => {
+  if (!_elementPresetPickTexts || btn.dataset.pickTab === _elementPresetPickTab) return;
+  _elementPresetPickTab = btn.dataset.pickTab;
+  _elementPresetPickSel.clear();
+  _renderElementPresetEditList();
+}));
 
 document.getElementById('element-preset-pick-all').addEventListener('change', () => {
   const keys = _elementPresetPickAvailable().map(_elementPresetCaseKey);

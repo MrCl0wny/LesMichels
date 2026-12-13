@@ -67,6 +67,7 @@
   --btn-h:     32px;    /* bouton normal */
   --btn-h-sm:  28px;    /* petit bouton (.btn--sm) */
   --btn-h-xs:  22px;    /* tout petit bouton (.btn--xs : listes d'un template, tri des menus Chemin) */
+  --btn-h-inset: calc(var(--btn-h) - 2 * var(--space-1) - 2px); /* bouton dans un cadre de hauteur normale (− / + de la taille des grilles) : cadre moins sa marge et son contour */
   --btn-h-lg:  48px;    /* gros bouton (.btn--lg : Chemin, Liste, soirée en cours, Dossiers / + Dossier…) et bouton du logo */
   --field-h:    var(--btn-h);      /* champ normal : hauteur d'un bouton normal */
   --field-h-sm: var(--btn-h-sm);   /* petit champ (.field--sm : code couleur, filtre Tag) */
@@ -1328,14 +1329,14 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
   min-width: 0;
 }
 
-#btn-presets-elements-panel {    /* .btn .btn--sm */
+#btn-presets-elements-panel {    /* .btn */
   flex: 1;
   gap: var(--space-3);
 }
 /* Activer / Archiver / Supprimer (cases cochées) : même rangée que Preset, texte seul, le plus
    étroits possible (la rangée fixe la largeur minimale du panneau Cases). */
-/* Même taille que Preset (hauteur 28px, padding, police, icône) — largeur selon le texte. */
-.cases-bulk-btn {                /* .btn .btn--sm */
+/* Même taille que Preset (bouton normal, demandé) — largeur selon le texte. */
+.cases-bulk-btn {                /* .btn */
   flex: none;
   gap: var(--space-3);
 }
@@ -1769,7 +1770,9 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: var(--space-1) var(--space-3);
+  height: var(--btn-h);          /* hauteur d'un bouton normal (demandé) */
 }
+.subgrid-size-control .btn { --b-h: var(--btn-h-inset); } /* − / + réduits pour tenir dans le cadre */
 
 .subgrid-size-display {
   font-size: var(--fs-xs);
@@ -2157,6 +2160,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
 .element-presets-pane:not(.pick-mode) .element-preset-pick-only,
 .element-presets-pane.pick-mode .element-preset-edit-only { display: none; }
 .element-preset-pick-title { margin-top: var(--space-5); }
+#element-preset-pick-tabs { margin: var(--space-4) 0 0; }
 .element-presets-pane .cases-select-all { margin: var(--space-4) 0 0 var(--space-5); }
 .element-preset-pick-actions { margin: var(--space-4) 0 0; }
 .element-presets-pane {
