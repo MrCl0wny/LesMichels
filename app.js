@@ -10223,11 +10223,10 @@ function _tlPatchImgSizes(zoneEl, size) {
   zoneEl.querySelectorAll(':scope > .tl-img-card').forEach(card => {
     const media = card.querySelector(':scope > img, :scope > .tl-text-card-content');
     if (media) {
-      media.style.width = size + 'px';
-      if (media.tagName === 'IMG') media.style.height = size + 'px'; // carte texte : hauteur = son texte
+      // image : hauteur seule (largeur = sa forme réelle) ; carte texte : largeur seule (hauteur = son texte)
+      if (media.tagName === 'IMG') media.style.height = size + 'px';
+      else media.style.width = size + 'px';
     }
-    const label = card.querySelector(':scope > .tl-img-label');
-    if (label) label.style.width = size + 'px';
   });
 }
 
@@ -11124,7 +11123,7 @@ function tlBuildImgCard(tl, img, size, readOnly = false, isUnplacedZone = false)
   } else {
     const imgEl = document.createElement('img');
     imgEl.src = img.src;
-    imgEl.style.width = size + 'px';
+    // Hauteur fixe (slider Taille), largeur = forme réelle de l'image (demandé : plus de carré forcé)
     imgEl.style.height = size + 'px';
     imgEl.draggable = false;
     card.appendChild(imgEl);
@@ -11147,8 +11146,7 @@ function tlBuildImgCard(tl, img, size, readOnly = false, isUnplacedZone = false)
   const _showLbls = _tlLocalShowLabels !== null ? _tlLocalShowLabels : !!tl.showLabels;   // commun Tiers / Non placés
   if (_showLbls && !isText) {
     const label = document.createElement('div');
-    label.className = 'tl-img-label';
-    label.style.width = size + 'px';
+    label.className = 'tl-img-label';   // largeur = celle de l'image (cf CSS)
     label.textContent = img.name;
     if (!readOnly) {
       label.title = 'Clic gauche : renommer (double-clic : tout sélectionner) · Clic droit : options';
@@ -11188,7 +11186,7 @@ function _tlInlineRenameImg(labelEl, tl, img, size, caretOffset) {
   input.type = 'text';
   input.value = img.name;
   input.className = 'tl-img-label-input';
-  input.style.width = size + 'px';
+  input.style.width = labelEl.offsetWidth + 'px';   // largeur de la carte (= de l'image)
   labelEl.replaceWith(input);
   input.focus();
   if (caretOffset !== null && caretOffset !== undefined) input.setSelectionRange(caretOffset, caretOffset);

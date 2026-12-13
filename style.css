@@ -3024,7 +3024,9 @@ body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
 }
 
 .tl-img-label {
-  width: 100%;
+  /* largeur = celle de l'image : un nom long ne doit jamais élargir la carte */
+  width: 0;
+  min-width: 100%;
   font-size: var(--fs-2xs);
   text-align: center;
   color: var(--text);
