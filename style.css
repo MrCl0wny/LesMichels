@@ -2997,7 +2997,7 @@ body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
   left: 0;
   right: 0;
   bottom: 0;
-  background: var(--shade);
+  background: oklch(from var(--shade) l c h / 0.85);   /* même voile que le nom sur les cartes (.tl-img-label) */
   color: var(--text);
   font-size: var(--fs-md);
   text-align: center;
@@ -3024,13 +3024,16 @@ body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
 }
 
 .tl-img-label {
-  /* largeur = celle de l'image : un nom long ne doit jamais élargir la carte */
-  width: 0;
-  min-width: 100%;
+  /* posé PAR-DESSUS le bas de l'image (comme au zoom), voile --shade : l'image reste visible derrière.
+     left/right 0 = largeur de l'image : un nom long ne doit jamais élargir la carte */
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
   font-size: var(--fs-2xs);
   text-align: center;
   color: var(--text);
-  background: var(--shade);
+  background: oklch(from var(--shade) l c h / 0.85);   /* plus sombre que --shade (0.65) : texte bien lisible */
   padding: var(--space-2) var(--space-3);
   white-space: normal;
   overflow: hidden;
@@ -3044,6 +3047,9 @@ body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
 
 .tl-img-label-input {           /* modèle : renommage sur place */
   display: block;
+  position: absolute;             /* à la place du nom, par-dessus l'image : la carte ne change pas de taille */
+  left: 0;
+  bottom: 0;
   font-size: var(--fs-2xs);
   text-align: center;
   line-height: 1.4;
