@@ -1943,6 +1943,9 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   align-items: center;
   justify-content: center;
 }
+/* Pipette du sélecteur de couleur en cours : plus aucun voile sombre (vraie couleur de la page). */
+body.is-eyedropping .modal-overlay,
+body.is-eyedropping .trash-panel-overlay { background: transparent; }
 
 .modal-box {                     /* modèle : panneau */
   padding: var(--space-7);
@@ -2024,10 +2027,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
      tier (.tl-modal-tier-box) ; mêmes groupes de pastilles (.tl-color-group, .tl-color-swatches). */
   width: 416px;
   padding: var(--space-5);
-}
-.tl-preset-color-popover .color-picker-field {
-  border-top: 1px solid var(--border);
-  padding-top: var(--space-4);
 }
 
 .tl-preset-edit-row {
@@ -3230,7 +3229,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 }
 
 /* ── Color picker ── */
-/* Empilé : Couleurs principales, Nuances (titre + pastilles), puis aperçu + curseurs. */
+/* Empilé : Couleurs principales, Nuances (titre + pastilles), puis Couleur sélectionnée (titre + aperçu + curseurs). */
 .tl-color-picker {
   display: flex;
   flex-direction: column;

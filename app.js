@@ -7099,10 +7099,14 @@ function buildColorPicker(initial = '#e85b47') {
     codeInput.value = codeText();
   }));
   const eyedropper = el.querySelector('.color-picker-eyedropper');
+  // Pendant la pipette, voiles sombres des modals/drawers retirés (body.is-eyedropping, cf style.css) :
+  // la couleur prise est la vraie couleur de la page, pas celle assombrie (demandé).
   if (eyedropper) eyedropper.addEventListener('click', () => {
+    document.body.classList.add('is-eyedropping');
     new window.EyeDropper().open()
       .then(res => { if (apply(res.sRGBHex)) { render(); emit('input'); emit('change'); } })
-      .catch(() => {});   // Échap ou clic annulé : rien à faire
+      .catch(() => {})   // Échap ou clic annulé : rien à faire
+      .finally(() => document.body.classList.remove('is-eyedropping'));
   });
 
   Object.defineProperty(el, 'value', {
@@ -7545,7 +7549,7 @@ let _tlLocalUnplacedImgSize = null; // taille des images du cadre "Éléments no
 let _tlLocalUnplacedHidden  = false; // true = cadre "Éléments non placés" masqué (préférence locale)
 let _tlLocalSingleRow       = false; // true = chaque tier sur une seule rangée, défilement horizontal (pref perso)
 let _tlLocalSsUnplacedOnly  = false; // Diaporama : ne proposer que les non placés (pref perso, bouton "Non placés uniquement")
-let _tlLocalAutoColor       = true;  // "Couleur automatique" (pref perso, cochée par défaut) : déplacer un tier garde l'ordre des couleurs
+let _tlLocalAutoColor       = true;  // "Ordre des couleurs conservé" (pref perso, cochée par défaut) : déplacer un tier garde l'ordre des couleurs
 // Dernière liste + dernier mode affichés de chaque groupe (pref perso tlLastByGroup, clé = id du template) :
 // repris à l'ouverture de l'appli sur une soirée en cours Tier List (cf _openCurrentEventAtStartupIfNeeded).
 let _tlLastByGroup          = {};
@@ -8222,7 +8226,7 @@ function tlUndo() {
       if (fromIdx !== -1) {
         const [moved] = tl.tiers.splice(fromIdx, 1);
         tl.tiers.splice(Math.max(0, Math.min(op.fromIndex, tl.tiers.length)), 0, moved);
-        // Couleur automatique au moment du déplacement : rendre aussi les couleurs échangées.
+        // Ordre des couleurs conservé au moment du déplacement : rendre aussi les couleurs échangées.
         const other = op.swapColorWith ? tl.tiers.find(t => t.id === op.swapColorWith) : null;
         if (other) [moved.color, other.color] = [other.color, moved.color];
       }
@@ -8835,7 +8839,7 @@ const tlModalNewConfirm   = document.getElementById('tl-modal-new-confirm');
 const tlModalTier         = document.getElementById('tl-modal-tier');
 const tlModalTierLabel    = document.getElementById('tl-modal-tier-label');
 const tlModalTierColor    = buildColorPicker(); // "Autre" (sélecteur maison, mêmes .value/'input' que l'ancien <input type="color">)
-tlModalTier.querySelector('.tl-color-picker').appendChild(tlModalTierColor);
+tlModalTier.querySelector('.tl-color-selected').appendChild(tlModalTierColor);
 // Aperçu + curseurs toujours dépliés dans ce modal : le bouton « Autre » qui les replie est retiré.
 tlModalTierColor.querySelector('.color-picker-toggle').classList.add('hidden');
 tlModalTierColor.querySelector('.color-picker').classList.remove('hidden');
@@ -10499,7 +10503,7 @@ function _tlShowTierCtxMenu(e, tl, tier, tierIdx, labelSpan) {
   });
   addItem('palette', 'Modifier la couleur', false, () => tlOpenTierModal({ mode: 'color', tl, tier }));
   addSep();
-  // Déplacer = échanger avec le voisin. "Couleur automatique" cochée : les deux tiers échangent aussi
+  // Déplacer = échanger avec le voisin. "Ordre des couleurs conservé" cochée : les deux tiers échangent aussi
   // leurs couleurs, pour que l'ordre des couleurs reste le même (l'annulation les rééchange).
   const moveTier = toIdx => {
     const other = tl.tiers[toIdx];
@@ -12439,6 +12443,12 @@ function _tlOpenPresetColorPopover(dotEl, tier) {
   const customInput = buildColorPicker(tier.color);
   customInput.querySelector('.color-picker-toggle').classList.add('hidden');
   customInput.querySelector('.color-picker').classList.remove('hidden');
+  const selectedGroup = document.createElement('div');
+  selectedGroup.className = 'tl-color-group';
+  const selectedLabel = document.createElement('span');
+  selectedLabel.className = 'tl-color-picker-label';
+  selectedLabel.textContent = 'Couleur sélectionnée';
+  selectedGroup.append(selectedLabel, customInput);
   customInput.addEventListener('input', () => {
     tier.color = customInput.value;
     dotEl.style.background = customInput.value;
@@ -12446,7 +12456,7 @@ function _tlOpenPresetColorPopover(dotEl, tier) {
   // Enregistre à chaque relâchement sans fermer le popover (l'ancien input natif n'émettait 'change'
   // qu'à la fermeture de la fenêtre Windows) : on peut ajuster plusieurs fois, clic ailleurs pour fermer.
   customInput.addEventListener('change', () => _tlCommitPresetEdit());
-  popover.appendChild(customInput);
+  popover.appendChild(selectedGroup);
 
   // position:fixed calculé en JS plutôt que absolute : la liste de tiers a overflow-y:auto et
   // couperait visuellement tout popover positionné relativement à elle.
@@ -13824,7 +13834,7 @@ document.getElementById('tl-tier-search')?.addEventListener('input', e => {
   });
 });
 
-// "Couleur automatique" (panneau Affichage) : pref perso, cf moveTier dans _tlShowTierCtxMenu.
+// "Ordre des couleurs conservé" (panneau Affichage) : pref perso, cf moveTier dans _tlShowTierCtxMenu.
 document.getElementById('tl-auto-color-toggle')?.addEventListener('change', e => {
   _tlLocalAutoColor = e.target.checked;
   saveUserPrefs({ tlAutoColor: _tlLocalAutoColor });

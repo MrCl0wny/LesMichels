@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=3" />
   <link rel="icon" type="image/png" href="icons/icon-192.png?v=3" />
   <meta name="theme-color" content="#0a0e16" />
-  <link rel="stylesheet" href="style.css?v=511" />
+  <link rel="stylesheet" href="style.css?v=513" />
   <link rel="preload" href="fonts/Brygada%201918/brygada-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/Figtree/figtree-latin.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Firebase SDK (compat) -->
@@ -126,7 +126,7 @@
       <div id="tl-compare-lists-menu" class="ctx-menu hidden"></div>
 
       <!-- Panneau Affichage : flottant sous le bouton Affichage (cf _tlToggleDisplayPanel), se ferme au
-           clic ailleurs. Options de la liste (Taille/Noms/Rangée unique), Couleur automatique, Reset (masqué
+           clic ailleurs. Options de la liste (Taille/Noms/Rangée unique), Ordre des couleurs conservé, Reset (masqué
            sur un template) ; en Comparaison : Tier lists/Taille/Noms/Rangée unique. -->
       <div id="tl-display-panel" class="ctx-menu tl-display-panel hidden">
         <div class="tl-list-options-frame" id="tl-list-options-frame">
@@ -139,7 +139,7 @@
           <label class="tl-display-check" title="Afficher ou masquer les noms sous chaque image"><input type="checkbox" id="tl-show-labels-toggle" /> Noms</label>
           <label class="tl-display-check" title="Afficher chaque tier sur une seule rangée (défilement horizontal)"><input type="checkbox" id="tl-single-row-toggle" /> Rangée unique</label>
         </div>
-        <label class="tl-display-check" id="tl-auto-color-row" title="Les couleurs restent dans le même ordre quand on déplace un tier"><input type="checkbox" id="tl-auto-color-toggle" checked /> Couleur automatique</label>
+        <label class="tl-display-check" id="tl-auto-color-row" title="Les couleurs restent dans le même ordre quand on déplace un tier"><input type="checkbox" id="tl-auto-color-toggle" checked /> Ordre des couleurs conservé</label>
         <button class="btn btn--danger" id="tl-btn-reset" title="Remettre toutes les images dans la zone non placée"><i data-lucide="undo-dot"></i> Reset</button>
         <!-- Réglages du mode Comparaison (visibles seulement dans ce mode) -->
         <div class="tl-compare-only">
@@ -396,7 +396,10 @@
             <span class="tl-color-picker-label">Nuances</span>
             <div class="tl-color-swatches" data-colors="shades"></div>
           </div>
-          <!-- Aperçu + curseurs (toujours dépliés) : sélecteur de couleur maison ajouté ici en JS (cf. buildColorPicker / tlModalTierColor) -->
+          <div class="tl-color-group tl-color-selected">
+            <span class="tl-color-picker-label">Couleur sélectionnée</span>
+            <!-- Aperçu + curseurs (toujours dépliés) : sélecteur de couleur maison ajouté ici en JS (cf. buildColorPicker / tlModalTierColor) -->
+          </div>
         </div>
         <div class="modal-actions">
           <button class="btn" id="tl-modal-tier-confirm">Ajouter</button>
@@ -1045,6 +1048,6 @@
     firebase.initializeApp(firebaseConfig);
     window._db = firebase.database();
   </script>
-  <script src="app.js?v=635"></script>
+  <script src="app.js?v=638"></script>
 </body>
 </html>
