@@ -7011,14 +7011,14 @@ function _cpTracks(o) {
     lOut.push(seg(i, !_cpInGamut(_cpOklchToLin(t, o.c, o.h))));
   }
   const lg = arr => `linear-gradient(to right, ${arr.join(', ')})`;
-  return { h: lg(h), c: lg(c), l: lg(l), a: `linear-gradient(to right, transparent, ${_cpHex(o.l, o.c, o.h)})`, cOut: lg(cOut), lOut: lg(lOut) };
+  return { h: lg(h), c: lg(c), l: lg(l), cOut: lg(cOut), lOut: lg(lOut) };
 }
 
 // Sélecteur de couleur maison — remplace <input type="color"> (qui ouvre la fenêtre Windows).
-// Bouton "Autre" + pastille de la couleur courante, qui déplie 4 curseurs (Teinte, Intensité, Clarté,
-// Opacité) dont la ligne montre les couleurs obtenues, puis un champ de code (accepte oklch, rgb ou
+// Bouton "Autre" + pastille de la couleur courante, qui déplie 3 curseurs (Teinte, Intensité, Clarté ;
+// pas d'opacité : couleur toujours opaque, demandé) dont la ligne montre les couleurs obtenues, puis un champ de code (accepte oklch, rgb ou
 // #hexa collés ; affiché en oklch ou en RVB selon la bascule OKLCH | RVB) et la pipette (prendre une
-// couleur n'importe où sur l'écran : Chrome/Edge seulement, bouton absent ailleurs). Se comporte comme l'input natif : propriété .value (#rrggbb, ou #rrggbbaa si transparente ;
+// couleur n'importe où sur l'écran : Chrome/Edge seulement, bouton absent ailleurs). Se comporte comme l'input natif : propriété .value (#rrggbb ;
 // modifiable sans déclencher d'événement), 'input' pendant le réglage, 'change' au relâchement ou
 // à la validation du code.
 function buildColorPicker(initial = '#e85b47') {
@@ -7032,7 +7032,7 @@ function buildColorPicker(initial = '#e85b47') {
     + '<div class="color-picker hidden">'
     + '<div class="color-picker-main"><div class="color-picker-preview"></div><div class="color-picker-rows">'
     + row('h', 'Teinte', 0, 360, 1) + row('c', 'Intensité', 0, _CP_CMAX, 0.001)
-    + row('l', 'Clarté', 0, 100, 0.1) + row('a', 'Opacité', 0, 100, 1)
+    + row('l', 'Clarté', 0, 100, 0.1)
     + '</div></div>'
     + '<div class="color-picker-code-row">'
     + '<input type="text" class="field field--sm modal-text-input color-picker-code" spellcheck="false" />'
@@ -7051,23 +7051,23 @@ function buildColorPicker(initial = '#e85b47') {
   let o = { l: 0, c: 0, h: 0, a: 1 }, hex = '#000000';
 
   // Lit un code (hexa ou oklch) ; garde la teinte courante pour un gris (teinte indéfinie).
+  // Une transparence éventuelle est ignorée (couleur toujours opaque).
   const apply = str => {
     const p = _cpParse(str);
     if (!p) return false;
-    o = { l: Math.min(1, Math.max(0, p.l)), c: Math.min(_CP_CMAX, Math.max(0, p.c)), h: p.h === null ? o.h : p.h, a: Math.min(1, Math.max(0, p.a)) };
-    hex = p.hex || _cpHex(o.l, o.c, o.h, o.a);
+    o = { l: Math.min(1, Math.max(0, p.l)), c: Math.min(_CP_CMAX, Math.max(0, p.c)), h: p.h === null ? o.h : p.h, a: 1 };
+    hex = p.hex && p.a >= 1 ? p.hex : _cpHex(o.l, o.c, o.h);
     return true;
   };
   const render = () => {
     const t = _cpTracks(o);
-    ['h', 'c', 'l', 'a'].forEach(k => ranges[k].parentElement.style.setProperty('--cp-track', t[k]));
+    ['h', 'c', 'l'].forEach(k => ranges[k].parentElement.style.setProperty('--cp-track', t[k]));
     ranges.c.parentElement.style.setProperty('--cp-out', t.cOut);
     ranges.l.parentElement.style.setProperty('--cp-out', t.lOut);
-    ranges.h.value = o.h; ranges.c.value = o.c; ranges.l.value = o.l * 100; ranges.a.value = o.a * 100;
+    ranges.h.value = o.h; ranges.c.value = o.c; ranges.l.value = o.l * 100;
     nums.h.textContent = _cpNum(o.h, 0);
     nums.c.textContent = _cpNum(o.c, 3);
     nums.l.textContent = _cpNum(o.l * 100, 1) + ' %';
-    nums.a.textContent = _cpNum(o.a * 100, 0) + ' %';
     dot.style.background = hex;
     el.querySelector('.color-picker-preview').style.setProperty('--cp-color', hex);
     if (document.activeElement !== codeInput) codeInput.value = codeText();
@@ -7082,8 +7082,8 @@ function buildColorPicker(initial = '#e85b47') {
     r.addEventListener('input', e => {
       e.stopPropagation();
       const v = +r.value, k = r.dataset.k;
-      if (k === 'l') o.l = v / 100; else if (k === 'a') o.a = v / 100; else o[k] = v;
-      hex = _cpHex(o.l, o.c, o.h, o.a); render(); emit('input');
+      if (k === 'l') o.l = v / 100; else o[k] = v;
+      hex = _cpHex(o.l, o.c, o.h); render(); emit('input');
     });
     r.addEventListener('change', e => { e.stopPropagation(); emit('change'); });
   });
@@ -7489,44 +7489,23 @@ function _placePageSwitcher(target) {
 // État Tier List
 // ──────────────────────────────────────────────
 const TL_DEFAULT_TIERS = [
-  { label: 'S', color: '#e85b47' },
-  { label: 'A', color: '#e8a047' },
-  { label: 'B', color: '#e8d447' },
-  { label: 'C', color: '#6ac96a' },
-  { label: 'D', color: '#5b9de8' },
+  { label: 'S', color: '#FF0000' },
+  { label: 'A', color: '#FF5F00' },
+  { label: 'B', color: '#FFAF00' },
+  { label: 'C', color: '#FFFF00' },
+  { label: 'D', color: '#00FF00' },
 ];
+const TL_NEW_TIER_DARKEN = 0.6; // part de la couleur du voisin gardée pour la nuance plus foncée (cf _tlNewTierColor)
 
-const TL_PRESET_COLORS = [
-  // Rangée 1
-  '#FF0000', // rouge vif
-  '#FFA500', // orange
-  '#FFFF00', // jaune vif
-  '#00FF00', // vert pur
-  '#00FFFF', // cyan pur
-  '#0000FF', // bleu pur
-  '#9400D3', // violet vif
-  '#000000', // noir
-  '#FFFFFF', // blanc
-  // Rangée 2
-  '#800020', // bordeaux
-  '#FF4500', // orange foncé
-  '#FFD700', // jaune doré
-  '#006400', // vert foncé
-  '#008080', // turquoise foncé
-  '#000080', // bleu marine
-  '#4B0082', // violet foncé
-  '#505050', // gris foncé
-  '#A0A0A0', // gris moyen
-  // Rangée 3
-  '#FF69B4', // rose
-  '#FFA500', // orange vif
-  '#FFFFE0', // jaune pâle
-  '#90EE90', // vert clair
-  '#64FFFF', // cyan clair
-  '#64B4FF', // bleu clair
-  '#FF00FF', // fuchsia
-  '#808080', // gris
-  '#D3D3D3', // gris clair
+// Pastilles du modal Nouveau/Modifier tier / Modifier la couleur et du popover de couleur des presets :
+// couleurs principales, puis nuances. Nuances (demandé) = couleurs proposées à l'ajout d'un tier dans
+// le preset Standard (au-dessus, entre chaque paire, en dessous), puis rose vif, mélange magenta/cyan
+// et mélange gris/blanc des couleurs principales.
+const TL_MAIN_COLORS = [...TL_DEFAULT_TIERS.map(t => t.color), '#FF00FF', '#00FFFF', '#808080', '#FFFFFF'];
+const _tlMixColors = (a, b) => _tlNewTierColor([{ color: a }, { color: b }], 1);
+const TL_SHADE_COLORS = [
+  ...Array.from({ length: TL_DEFAULT_TIERS.length + 1 }, (_, i) => _tlNewTierColor(TL_DEFAULT_TIERS, i)),
+  '#FF69B4', _tlMixColors('#FF00FF', '#00FFFF'), _tlMixColors('#808080', '#FFFFFF'),
 ];
 
 // Presets de tiers par défaut — copiés dans tlState.tierPresets au premier chargement (voir
@@ -7921,6 +7900,12 @@ function _tlNormalizeIndex(rawIndex) {
     parsed.tierPresets[0].protected = true;
     parsed.tierPresets[1].protected = true;
   }
+  // Presets protégés (non modifiables) : toujours les couleurs actuelles de TL_SEED_PRESETS, dans
+  // l'ordre du seed (Standard puis Inversé), quelles que soient celles enregistrées.
+  parsed.tierPresets.filter(p => p && p.protected && Array.isArray(p.tiers)).forEach((p, i) => {
+    const seed = TL_SEED_PRESETS[i];
+    if (seed) p.tiers.forEach((t, j) => { if (t && seed.tiers[j]) t.color = seed.tiers[j].color; });
+  });
   return parsed;
 }
 
@@ -8851,6 +8836,9 @@ const tlModalTier         = document.getElementById('tl-modal-tier');
 const tlModalTierLabel    = document.getElementById('tl-modal-tier-label');
 const tlModalTierColor    = buildColorPicker(); // "Autre" (sélecteur maison, mêmes .value/'input' que l'ancien <input type="color">)
 tlModalTier.querySelector('.tl-color-picker').appendChild(tlModalTierColor);
+// Aperçu + curseurs toujours dépliés dans ce modal : le bouton « Autre » qui les replie est retiré.
+tlModalTierColor.querySelector('.color-picker-toggle').classList.add('hidden');
+tlModalTierColor.querySelector('.color-picker').classList.remove('hidden');
 const tlModalTierConfirm  = document.getElementById('tl-modal-tier-confirm');
 
 const tlModalTrash          = document.getElementById('tl-modal-trash');
@@ -9006,6 +8994,7 @@ function tlRender(skipHeightRecalc = false) {
   const tlListOptionsFrame = document.getElementById('tl-list-options-frame');
   if (tlListOptionsFrame) tlListOptionsFrame.classList.toggle('hidden', !!tl.isTemplate);
   if (tlBtnReset) tlBtnReset.classList.toggle('hidden', !!tl.isTemplate);   // Reset : listes seulement
+  document.getElementById('tl-btn-new-list').classList.toggle('hidden', !tl.isTemplate); // + Tier list : template seulement
   // Template : tiers sans éléments → recherche masquée, sauf en Comparaison (accessible depuis un template), cf style.css
   document.getElementById('tl-tier-search')?.classList.toggle('tl-on-template', !!tl.isTemplate);
   if (tlBtnToggleUnplaced) {
@@ -10525,14 +10514,14 @@ function _tlShowTierCtxMenu(e, tl, tier, tierIdx, labelSpan) {
   if (tierIdx < tl.tiers.length - 1) addItem('arrow-down', 'Déplacer vers le bas', false, () => moveTier(tierIdx + 1));
   addSep();
   addItem('chevron-up', 'Ajouter un tier au-dessus', false, () => {
-    const newTier = { id: uid(), label: '?', color: '#888888', items: [] };
+    const newTier = { id: uid(), label: '?', color: _tlNewTierColor(tl.tiers, tierIdx), items: [] };
     _tlPushUndoOp({ tierlistId: tl.id, type: 'addTier', tierId: newTier.id });
     tl.tiers.splice(tierIdx, 0, newTier);
     tlSave(_tlGroupRoot(tl).id); tlRender();
     tlEditTier(tlActiveTierlist(), tlActiveTierlist().tiers[tierIdx]);
   });
   addItem('chevron-down', 'Ajouter un tier en-dessous', false, () => {
-    const newTier = { id: uid(), label: '?', color: '#888888', items: [] };
+    const newTier = { id: uid(), label: '?', color: _tlNewTierColor(tl.tiers, tierIdx + 1), items: [] };
     _tlPushUndoOp({ tierlistId: tl.id, type: 'addTier', tierId: newTier.id });
     tl.tiers.splice(tierIdx + 1, 0, newTier);
     tlSave(_tlGroupRoot(tl).id); tlRender();
@@ -11425,6 +11414,24 @@ function tlRename(id, newName) {
 }
 
 // ── Actions sur les tiers ─────────────────────────────────────────────────────
+// Couleur proposée pour un tier inséré à la position idx (indice AVANT insertion) : mélange de ses deux
+// voisins, ou nuance plus foncée de son unique voisin s'il est tout en haut / tout en bas (demandé).
+// Aussi utilisée pour calculer les pastilles Nuances (TL_SHADE_COLORS) au démarrage.
+function _tlNewTierColor(tiers, idx) {
+  const rgb = t => {
+    const p = t && _cpParse(t.color);
+    if (!p) return null;
+    const hex = p.hex || _cpHex(p.l, p.c, p.h || 0);
+    return [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  };
+  const above = rgb(tiers[idx - 1]), below = rgb(tiers[idx]);
+  let px;
+  if (above && below) px = above.map((v, i) => (v + below[i]) / 2);
+  else if (above || below) px = (above || below).map(v => v * TL_NEW_TIER_DARKEN);
+  else return '#808080';
+  return '#' + px.map(v => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
 function tlAddTier(label, color) {
   const tl = tlActiveTierlist();
   if (!tl) return;
@@ -12127,9 +12134,6 @@ function tlExportImages() {
 // ── Modal nouvelle tierlist ───────────────────────────────────────────────────
 let tlModalNewMode = 'create'; // 'create' | 'rename' | 'create-template'
 let tlModalNewTargetId = null;
-// "Nouveau Template" depuis l'accueil : fait apparaître la section génération dans ce même
-// modal (fusion avec "Générer depuis ce template") — voir tlOpenNewTemplateModal / tlConfirmNewModal.
-let _homeGenerateAfterTemplate = false;
 
 function tlPopulateFolderSelect(selectEl, selectedId, excludeId) {
   const activeFolders = (tlState.folders || []).filter(f => !f.archived);
@@ -12404,25 +12408,37 @@ function _tlOpenPresetColorPopover(dotEl, tier) {
   popover.className = 'tl-preset-color-popover';
   popover.addEventListener('click', e => e.stopPropagation());
 
-  const swatchesRow = document.createElement('div');
-  swatchesRow.className = 'tl-preset-color-popover-swatches';
-  TL_PRESET_COLORS.forEach(color => {
-    const sw = document.createElement('button');
-    sw.type = 'button';
-    sw.className = 'tl-swatch';
-    sw.style.background = color;
-    if (color === tier.color) sw.classList.add('selected');
-    sw.addEventListener('click', () => {
-      tier.color = color;
-      _tlClosePresetColorPopover();
-      _tlRenderPresetEditTiers();
-      _tlCommitPresetEdit();
+  // Même présentation que le modal Modifier la couleur : Couleurs principales, Nuances, puis aperçu
+  // + curseurs toujours dépliés.
+  [['Couleurs principales', TL_MAIN_COLORS], ['Nuances', TL_SHADE_COLORS]].forEach(([title, colors]) => {
+    const group = document.createElement('div');
+    group.className = 'tl-color-group';
+    const label = document.createElement('span');
+    label.className = 'tl-color-picker-label';
+    label.textContent = title;
+    const swatchesRow = document.createElement('div');
+    swatchesRow.className = 'tl-color-swatches';
+    colors.forEach(color => {
+      const sw = document.createElement('button');
+      sw.type = 'button';
+      sw.className = 'tl-swatch';
+      sw.style.background = color;
+      if (color.toLowerCase() === String(tier.color || '').toLowerCase()) sw.classList.add('selected');
+      sw.addEventListener('click', () => {
+        tier.color = color;
+        _tlClosePresetColorPopover();
+        _tlRenderPresetEditTiers();
+        _tlCommitPresetEdit();
+      });
+      swatchesRow.appendChild(sw);
     });
-    swatchesRow.appendChild(sw);
+    group.append(label, swatchesRow);
+    popover.appendChild(group);
   });
-  popover.appendChild(swatchesRow);
 
   const customInput = buildColorPicker(tier.color);
+  customInput.querySelector('.color-picker-toggle').classList.add('hidden');
+  customInput.querySelector('.color-picker').classList.remove('hidden');
   customInput.addEventListener('input', () => {
     tier.color = customInput.value;
     dotEl.style.background = customInput.value;
@@ -12444,7 +12460,6 @@ function _tlOpenPresetColorPopover(dotEl, tier) {
     popover.style.top = (below + popover.offsetHeight > window.innerHeight - 8 ? Math.max(8, dotRect.top - 6 - popover.offsetHeight) : below) + 'px';
   };
   placePopover();
-  customInput.querySelector('.color-picker-toggle').addEventListener('click', placePopover);
 
   setTimeout(() => document.addEventListener('click', _tlClosePresetColorPopover, { once: true }), 0);
 }
@@ -12561,7 +12576,7 @@ function _tlCommitPresetEdit() {
 }
 
 document.getElementById('tl-modal-preset-edit-add-tier').addEventListener('click', () => {
-  _tlPresetEditTiers.push({ label: '?', color: TL_PRESET_COLORS[0] });
+  _tlPresetEditTiers.push({ label: '?', color: TL_MAIN_COLORS[0] });
   _tlRenderPresetEditTiers();
   _tlCommitPresetEdit();
 });
@@ -12664,11 +12679,10 @@ function _tlSetupNewModalImportBtn() {
   };
 }
 
-function tlOpenNewTemplateModal(presetFolderId, fromHome = false) {
+function tlOpenNewTemplateModal(presetFolderId) {
   tlModalNewMode = 'create-template';
   tlModalNewTargetId = null;
   _tlNewModalImportSourceId = null;
-  _homeGenerateAfterTemplate = fromHome;
   tlModalNewTitle.textContent = 'Nouveau template';
   tlModalNewConfirm.textContent = 'Créer';
   tlModalNewInput.value = '';
@@ -12685,17 +12699,6 @@ function tlOpenNewTemplateModal(presetFolderId, fromHome = false) {
     presetWrap.style.display = '';
     tlPopulatePresetSelect(document.getElementById('tl-modal-new-preset-select'));
     _tlSetupNewModalImportBtn();
-  }
-  // Section génération (fusion avec le modal "Générer depuis ce template") : visible uniquement
-  // pour "Nouveau Template" depuis l'accueil (_homeGenerateAfterTemplate).
-  const generateWrap = document.getElementById('tl-modal-new-generate-wrap');
-  if (generateWrap) {
-    generateWrap.classList.toggle('hidden', !fromHome);
-    if (fromHome) {
-      const nameInput = document.getElementById('tl-modal-new-generate-name-input');
-      if (nameInput) nameInput.value = '';
-      generateWrap.querySelectorAll('.grid-name-preset-check input').forEach(cb => { cb.checked = false; });
-    }
   }
   tlModalNew.classList.remove('hidden');
   setTimeout(() => { tlModalNewInput.focus(); }, 50);
@@ -12722,14 +12725,6 @@ function tlOpenRenameModal(id) {
 async function tlConfirmNewModal() {
   const val = tlModalNewInput.value.trim();
   if (!val) return;
-  // "Nouveau Template" : lire la section génération (première liste) AVANT de fermer le modal.
-  const generateAfter = tlModalNewMode === 'create-template' && _homeGenerateAfterTemplate;
-  let generateNames = [];
-  if (generateAfter) {
-    const checked = [...document.querySelectorAll('#tl-modal-new-generate-wrap .grid-name-preset-check input:checked')].map(cb => cb.value);
-    const nameInput = document.getElementById('tl-modal-new-generate-name-input');
-    generateNames = checked.length > 0 ? checked : [(nameInput?.value.trim()) || 'Liste 1'];
-  }
   tlModalNew.classList.add('hidden');
   if (tlModalNewMode === 'create' || tlModalNewMode === 'create-template') {
     const folderId = tlModalNewFolderSelect ? tlModalNewFolderSelect.value || null : null;
@@ -12751,20 +12746,6 @@ async function tlConfirmNewModal() {
       created = tlCreate(val, folderId, isTemplate, presetSelect ? presetSelect.value || null : null);
     }
     _tlNewModalImportSourceId = null;
-    if (generateAfter && created) {
-      _homeGenerateAfterTemplate = false;
-      let lastGenerated = null;
-      generateNames.forEach(gname => { lastGenerated = _tlCreateFromTemplate(created.id, gname); });
-      tlSave(created.id);
-      // Rejoindre directement la liste générée (comme "Rejoindre Template").
-      if (lastGenerated) {
-        _tlLocalActiveTierlistId = lastGenerated.id;
-        _tlLocalNoSelection = false;
-        saveUserPrefs({ tlActiveTierlistId: lastGenerated.id, tlNoSelection: false });
-      }
-      window._switchPage('tierlist');
-      tlRender();
-    }
   } else if (tlModalNewMode === 'rename') {
     tlRename(tlModalNewTargetId, val);
   }
@@ -12772,22 +12753,25 @@ async function tlConfirmNewModal() {
 
 // ── Modal nouveau/modifier tier ───────────────────────────────────────────────
 const tlModalTierTitle = document.getElementById('tl-modal-tier-title');
-const tlColorSwatches  = document.getElementById('tl-color-swatches');
+const tlColorSwatches  = document.getElementById('tl-color-picker');
 
 let tlTierModalCtx = null; // { mode: 'create' } | { mode: 'edit', tl, tier }
-let tlTierSelectedColor = TL_PRESET_COLORS[0];
+let tlTierSelectedColor = TL_MAIN_COLORS[0];
 
 function tlInitSwatches() {
-  tlColorSwatches.innerHTML = '';
-  TL_PRESET_COLORS.forEach(color => {
-    const sw = document.createElement('button');
-    sw.className = 'tl-swatch';
-    sw.type = 'button';
-    sw.style.background = color;
-    sw.dataset.color = color;
-    sw.title = color;
-    sw.addEventListener('click', () => tlSelectColor(color, sw));
-    tlColorSwatches.appendChild(sw);
+  [['main', TL_MAIN_COLORS], ['shades', TL_SHADE_COLORS]].forEach(([key, colors]) => {
+    const row = tlColorSwatches.querySelector(`.tl-color-swatches[data-colors="${key}"]`);
+    row.innerHTML = '';
+    colors.forEach(color => {
+      const sw = document.createElement('button');
+      sw.className = 'tl-swatch';
+      sw.type = 'button';
+      sw.style.background = color;
+      sw.dataset.color = color;
+      sw.title = color;
+      sw.addEventListener('click', () => tlSelectColor(color, sw));
+      row.appendChild(sw);
+    });
   });
 }
 
@@ -12797,7 +12781,7 @@ function tlSelectColor(color, swatchEl) {
   tlColorSwatches.querySelectorAll('.tl-swatch').forEach(s => s.classList.remove('selected'));
   if (swatchEl) swatchEl.classList.add('selected');
   else tlColorSwatches.querySelectorAll('.tl-swatch').forEach(s => {
-    if (s.dataset.color === color) s.classList.add('selected');
+    if (s.dataset.color.toLowerCase() === String(color || '').toLowerCase()) s.classList.add('selected');
   });
 }
 
@@ -12821,10 +12805,9 @@ function tlOpenTierModal(ctx = { mode: 'create' }) {
     tlModalTierLabel.style.display = '';
     tlModalTierLabel.value = '';
     document.getElementById('tl-modal-tier-confirm').textContent = 'Ajouter';
-    tlSelectColor(TL_PRESET_COLORS[0], null);
-    tlModalTierColor.value = TL_PRESET_COLORS[0];
+    tlSelectColor(TL_MAIN_COLORS[0], null);
+    tlModalTierColor.value = TL_MAIN_COLORS[0];
   }
-  tlModalTierColor.close();
   tlModalTier.classList.remove('hidden');
   if (ctx.mode !== 'color') setTimeout(() => { tlModalTierLabel.focus(); tlModalTierLabel.select(); }, 50);
 }
@@ -13542,7 +13525,7 @@ document.addEventListener('keydown', e => {
 // "+ Template" : même mécanisme que "+ Bingo" (_homeNewGridAfterFolder) — template + sa première liste générée en une seule action.
 // Racine par défaut (null) ; l'utilisateur choisit l'emplacement réel dans la modal.
 // Page Dossiers (gros "+ Template" et petit du cadre) : emplacement prérempli = chemin affiché.
-document.getElementById('tl-btn-new-template-small').addEventListener('click', () => tlOpenNewTemplateModal(_tlFoldersNavFolderId || null, true));
+document.getElementById('tl-btn-new-template-small').addEventListener('click', () => tlOpenNewTemplateModal(_tlFoldersNavFolderId || null));
 document.getElementById('tl-empty-btn-new').addEventListener('click', () => tlOpenNewTemplateModal(_tlCurrentSelectedFolderId()));
 document.getElementById('tl-empty-btn-folder').addEventListener('click', () => tlOpenFolderModal('create', null, '', _tlCurrentSelectedFolderId()));
 
@@ -13703,6 +13686,14 @@ function tlConfirmGenerateFromTemplate() {
 }
 
 tlBtnConfirmGenerate.addEventListener('click', tlConfirmGenerateFromTemplate);
+// « + Tier list » de la rangée de contrôle (template affiché) : comme celui du cadre Dossiers, le
+// template doit être chargé en entier avant d'en générer une liste.
+document.getElementById('tl-btn-new-list').addEventListener('click', async () => {
+  const tpl = tlActiveTierlist();
+  if (!tpl || !tpl.isTemplate) return;
+  await _tlEnsureGroupLoaded(tpl.id);
+  tlOpenGenerateFromTemplateModal(tpl.id);
+});
 tlGenerateNameInput.addEventListener('keydown', e => {
   if (e.key === 'Enter') tlConfirmGenerateFromTemplate();
   if (e.key === 'Escape') tlModalGenerate.classList.add('hidden');

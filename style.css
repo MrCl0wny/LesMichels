@@ -2021,15 +2021,9 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   flex-direction: column;
   gap: var(--space-4);
   /* Largeur du sélecteur de couleur (aperçu + curseurs), même place que dans le modal Nouveau/Modifier
-     tier (.tl-modal-tier-box) ; les 27 pastilles restent en 3 rangées de 9 (cf .tl-color-swatches). */
+     tier (.tl-modal-tier-box) ; mêmes groupes de pastilles (.tl-color-group, .tl-color-swatches). */
   width: 416px;
   padding: var(--space-5);
-}
-.tl-preset-color-popover-swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  max-width: calc(9 * 26px + 8 * var(--space-3));   /* 3 rangées de 9 pastilles */
 }
 .tl-preset-color-popover .color-picker-field {
   border-top: 1px solid var(--border);
@@ -3229,26 +3223,31 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   transition: background var(--dur);
 }
 
-/* Assez large pour 9 pastilles par rangée (27 couleurs = 3 rangées, TL_PRESET_COLORS). */
+/* Assez large pour les 9 couleurs principales sur une rangée (TL_MAIN_COLORS). */
 .tl-modal-tier-box {   /* largeur du sélecteur de couleur (aperçu + curseurs) */
   min-width: 440px;
   max-width: 440px;
 }
 
 /* ── Color picker ── */
-/* Empilé : texte, puis pastilles, puis "Autre". */
+/* Empilé : Couleurs principales, Nuances (titre + pastilles), puis aperçu + curseurs. */
 .tl-color-picker {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: var(--space-4);
 }
+.tl-color-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
 .tl-color-picker-label { flex-shrink: 0; }
 .tl-color-swatches {
   display: flex;
   gap: var(--space-3);
   flex-wrap: wrap;
-  max-width: calc(9 * 26px + 8 * var(--space-3));   /* 3 rangées de 9 pastilles */
+  max-width: calc(9 * 26px + 8 * var(--space-3));   /* 9 pastilles par rangée */
 }
 .tl-swatch {
   width: 26px;
@@ -3290,7 +3289,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   flex-direction: column;
   gap: var(--space-4);
 }
-/* Carré d'aperçu de la couleur obtenue (damier visible si transparente), à gauche des 4 curseurs. */
+/* Carré d'aperçu de la couleur obtenue, à gauche des 3 curseurs. */
 .color-picker-main {
   display: flex;
   align-items: center;
@@ -3298,12 +3297,11 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 }
 .color-picker-preview {
   flex-shrink: 0;
-  width: 92px;
-  height: 92px;
+  width: 72px;    /* = hauteur des 3 lignes de curseurs */
+  height: 72px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: linear-gradient(var(--cp-color), var(--cp-color)),
-              repeating-conic-gradient(var(--text-muted) 0 25%, var(--text) 0 50%) 0 0 / 12px 12px;
+  background: var(--cp-color);
 }
 .color-picker-rows {
   flex: 1;
@@ -3312,7 +3310,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   flex-direction: column;
   gap: var(--space-4);
 }
-/* Une ligne par réglage (Teinte, Intensité, Clarté, Opacité) : nom, curseur, valeur. */
+/* Une ligne par réglage (Teinte, Intensité, Clarté) : nom, curseur, valeur. */
 .color-picker-row {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr) 48px;
@@ -3326,9 +3324,6 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   height: 14px;
   border-radius: var(--radius-sm);
   background: var(--cp-track);
-}
-.color-picker-track--a {   /* opacité : damier visible derrière la couleur transparente */
-  background: var(--cp-track), repeating-conic-gradient(var(--text-muted) 0 25%, var(--text) 0 50%) 0 0 / 10px 10px;
 }
 /* Hachures = couleurs que les écrans courants ne savent pas afficher (zones calculées en JS : --cp-out). */
 .color-picker-out {
@@ -3441,12 +3436,11 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 /* Erreur de la fenêtre de connexion. */
 #auth-error { color: var(--danger); font-size: var(--fs-sm); margin-bottom: var(--space-5); word-break: break-all; }
 .btn-google svg { vertical-align: middle; margin-right: var(--space-4); }
-/* Section séparée par un trait (« Première liste » / « Première grille » des fenêtres de création). */
+/* Section séparée par un trait (« Première grille » de la fenêtre de création de bingo). */
 .modal-section-sep { margin-top: var(--space-6); padding-top: var(--space-6); border-top: 1px solid var(--border); }
 /* Écarts entre blocs des fenêtres de création / déplacement. */
 #tl-modal-new-preset-wrap,
 #tl-modal-folder-parent-wrap,
-#tl-modal-new-generate-name-input,
 #new-folder-grid-name-input { margin-top: var(--space-4); }
 #new-folder-parent-wrap { margin-top: var(--space-5); }
 #move-folder-target-wrap { margin-bottom: var(--space-5); }

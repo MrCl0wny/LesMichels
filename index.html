@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=3" />
   <link rel="icon" type="image/png" href="icons/icon-192.png?v=3" />
   <meta name="theme-color" content="#0a0e16" />
-  <link rel="stylesheet" href="style.css?v=507" />
+  <link rel="stylesheet" href="style.css?v=511" />
   <link rel="preload" href="fonts/Brygada%201918/brygada-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/Figtree/figtree-latin.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Firebase SDK (compat) -->
@@ -173,6 +173,8 @@
             <input type="file" id="tl-file-input-replace" accept="image/*" class="hidden" />
             <div class="ctrl-row-toolbar-left">
               <button type="button" class="btn tl-shrink-0" id="tl-btn-display" title="Options d'affichage"><i data-lucide="monitor"></i> Affichage</button>
+              <!-- Template seulement : créer une liste de ce template (même fenêtre que les autres « + Tier list ») -->
+              <button type="button" class="btn btn--plus tl-shrink-0 hidden" id="tl-btn-new-list">+ Tier list</button>
               <button class="btn btn--accent tl-shrink-0" id="tl-btn-undo" title="Annuler la dernière action"><i data-lucide="undo-2"></i> Annuler</button>
               <!-- Recherche dans les tiers (tous les modes) : filtre l'affichage, cf _tlApplyTierSearch -->
               <input type="text" id="tl-tier-search" class="field tl-tier-search-input tl-shrink-0" placeholder="Rechercher…" title="Filtrer les éléments placés dans les tiers" autocomplete="off" />
@@ -370,19 +372,6 @@
           </div>
           <button type="button" class="btn" id="tl-modal-new-import-tiers-btn">Importer tiers</button>
         </div>
-        <!-- Section génération : n'apparaît que pour "Nouveau Template" depuis l'accueil,
-             fusionnant ce modal avec le modal "Générer depuis ce template" — le template ET sa
-             première tier list générée en un seul geste (voir _homeGenerateAfterTemplate). -->
-        <div id="tl-modal-new-generate-wrap" class="modal-section-sep hidden">
-          <span class="modal-folder-select-label">Première liste</span>
-          <div class="grid-name-presets">
-            <span class="grid-name-preset-label">Noms prédéfinis :</span>
-            <label class="grid-name-preset-check"><input type="checkbox" value="Jérôme"> Jérôme</label>
-            <label class="grid-name-preset-check"><input type="checkbox" value="Adrien"> Adrien</label>
-            <label class="grid-name-preset-check"><input type="checkbox" value="Damien"> Damien</label>
-          </div>
-          <input type="text" id="tl-modal-new-generate-name-input" class="field modal-text-input" placeholder="Ou saisir un nom..." maxlength="60" />
-        </div>
         <div class="modal-actions">
           <button class="btn btn--accent" id="tl-modal-new-confirm">Créer</button>
         </div>
@@ -398,10 +387,16 @@
       </div>
       <div class="modal-body">
         <input type="text" id="tl-modal-tier-label" class="field modal-text-input" placeholder="Label du tier (ex: S, A, B...)" />
-        <div class="tl-color-picker">
-          <span class="tl-color-picker-label">Couleur</span>
-          <div class="tl-color-swatches" id="tl-color-swatches"></div>
-          <!-- "Autre" : sélecteur de couleur maison ajouté ici en JS (cf. buildColorPicker / tlModalTierColor) -->
+        <div class="tl-color-picker" id="tl-color-picker">
+          <div class="tl-color-group">
+            <span class="tl-color-picker-label">Couleurs principales</span>
+            <div class="tl-color-swatches" data-colors="main"></div>
+          </div>
+          <div class="tl-color-group">
+            <span class="tl-color-picker-label">Nuances</span>
+            <div class="tl-color-swatches" data-colors="shades"></div>
+          </div>
+          <!-- Aperçu + curseurs (toujours dépliés) : sélecteur de couleur maison ajouté ici en JS (cf. buildColorPicker / tlModalTierColor) -->
         </div>
         <div class="modal-actions">
           <button class="btn" id="tl-modal-tier-confirm">Ajouter</button>
@@ -1050,6 +1045,6 @@
     firebase.initializeApp(firebaseConfig);
     window._db = firebase.database();
   </script>
-  <script src="app.js?v=627"></script>
+  <script src="app.js?v=635"></script>
 </body>
 </html>
