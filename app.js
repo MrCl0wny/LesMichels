@@ -17,6 +17,7 @@ let _compareModeApplied = false;
 // lourd (grilles/images) d'un bingo ou d'une tierlist que si sa page est réellement affichée, plutôt
 // que de tout précharger dès l'arrivée sur l'accueil (cf _bingoLoadActivePageContent/_tlLoadActivePageContent).
 let _currentPage = 'folders';
+let _tlShownList = null; // Tier List : { id, rootId } affichés au dernier rendu de la page (null = autre page/rien, cf _tlModeForShownList)
 // true quand un rendu Tier List a été sauté parce que sa page était masquée (cf _tlRenderIfVisible) —
 // rattrapé par _switchPage en arrivant sur Tier List.
 let _tlRenderDeferred = false;
@@ -431,6 +432,7 @@ function loadUserPrefs() {
     const autoColorBox = document.getElementById('tl-auto-color-toggle');
     if (autoColorBox) autoColorBox.checked = _tlLocalAutoColor;
     if (prefs.tlLastByGroup && typeof prefs.tlLastByGroup === 'object') _tlLastByGroup = prefs.tlLastByGroup;
+    if (prefs.tlLastModeByList && typeof prefs.tlLastModeByList === 'object') _tlLastModeByList = prefs.tlLastModeByList;
     if (prefs.tlUnplacedSortByList && typeof prefs.tlUnplacedSortByList === 'object') _tlLocalUnplacedSortByList = prefs.tlUnplacedSortByList;
     if (prefs.tlSplit             != null) _tlLocalSplit            = prefs.tlSplit;
     if (prefs.tlActiveTierlistId  != null) _tlLocalActiveTierlistId = prefs.tlActiveTierlistId;
@@ -7406,6 +7408,7 @@ document.getElementById('btn-confirm-trash-empty').addEventListener('click', () 
     if (!document.getElementById(`page-${target}`)) return;
     pages.forEach(p => p.classList.toggle('active', p.id === `page-${target}`));
     _currentPage = target;
+    if (target !== 'tierlist') _tlShownList = null; // retour = arrivée (cf _tlModeForShownList)
     if (target !== 'bingo') { closeCasesPanel(); closeSuggestionsPanel(); } // modals hors de la page Bingo (cf openCasesPanel)
     _placePageSwitcher(target);
     // Contenu lourd (grilles/images) chargé "à la demande" (cf _applyPrefsAndRender/listener d'index
@@ -7549,10 +7552,12 @@ let _tlLocalUnplacedImgSize = null; // taille des images du cadre "Éléments no
 let _tlLocalUnplacedHidden  = false; // true = cadre "Éléments non placés" masqué (préférence locale)
 let _tlLocalSingleRow       = false; // true = chaque tier sur une seule rangée, défilement horizontal (pref perso)
 let _tlLocalSsUnplacedOnly  = false; // Diaporama : ne proposer que les non placés (pref perso, bouton "Non placés uniquement")
+let _tlLocalSsPassive       = false; // Diaporama en "Mode Passif" (mode du bouton Mode, cf _TL_MODES) : n'afficher que l'élément encadré non placé (cf _tlSlideshowSync)
 let _tlLocalAutoColor       = true;  // "Ordre des couleurs conservé" (pref perso, cochée par défaut) : déplacer un tier garde l'ordre des couleurs
 // Dernière liste + dernier mode affichés de chaque groupe (pref perso tlLastByGroup, clé = id du template) :
 // repris à l'ouverture de l'appli sur une soirée en cours Tier List (cf _openCurrentEventAtStartupIfNeeded).
 let _tlLastByGroup          = {};
+let _tlLastModeByList       = {};    // dernier mode de chaque liste (pref perso tlLastModeByList, clé = id de la liste, cf _tlModeForShownList)
 let _tlLastByGroupReady     = false; // false tant que l'ouverture de l'appli n'a pas repris ce souvenir (sinon écrasé par "Classique")
 let _tlTierSearchText       = '';    // recherche dans les tiers (minuscules, sans accents), affichage seul, jamais sauvegardée
 // Diaporama (cf _tlStartSlideshow) : état local seul, rien en Firebase.
@@ -7565,6 +7570,7 @@ let _tlSlideshowScrolledFor = null;    // élément|tier pour lequel le cadre Ti
 let _tlSlideshowRevealId = null;       // élément qui vient d'arriver dans un tier : à rendre entièrement visible au prochain rendu (cf _tlSlideshowMarkCard)
 let _tlSlideshowAnimDir = 0;       // sens de l'animation "roulette" du prochain rendu (posé par _tlSlideshowGo)
 const _tlSlideshowArCache = new Map(); // src → largeur/hauteur (préchargement des voisins : pas de saut à l'arrivée)
+let _tlSlideshowNormal = null;     // historique du mode normal mis de côté pendant le Mode passif (rendu en le décochant, cf _tlSlideshowSync)
 let _tlLocalUnplacedSortByList = {}; // { tierlistId: 'manual'|'alpha-desc'|'updatedAt'|'updatedAt-asc' } — absent = 'alpha' (A→Z, défaut)
 let _tlLocalSplit          = null; // % de largeur allouée aux tiers (le reste va aux éléments non placés), null = pas encore chargé
 let _tlLocalActiveTierlistId = null; // null = pas encore chargé
@@ -8955,8 +8961,27 @@ function tlRender(skipHeightRecalc = false) {
   // Aucune liste affichée (dossier vide ou racine) : ni panneau de contrôle ni cadre, boutons
   // Dossiers / + Dossier / + Template centrés, sous le bouton Chemin (cf .tl-empty-mode en CSS).
   document.getElementById('page-tierlist').classList.toggle('tl-empty-mode', !tl || !!tl.archived);
-  // Diaporama : propre à UNE liste — changer de liste, passer sur un template ou n'avoir plus
-  // de liste affichée (comparaison comprise) le quitte.
+  // Liste affichée qui change : mode repris ou gardé (cf _tlModeForShownList). Diaporama : il fait
+  // lui-même le rendu complet.
+  const wantedMode = _tlModeForShownList(tl);
+  if (_tlIsSlideshowMode(wantedMode) && _tlSlideshowTlId !== tl.id) {
+    if (_tlSlideshowTlId) _tlResetSlideshowState();
+    if (document.body.classList.contains('compare-tierlist-mode')) _exitCompareTierlistMode();
+    _tlStartSlideshow(wantedMode === 'passive');
+    return;
+  }
+  if (wantedMode === 'compare') {
+    if (_tlSlideshowTlId) _tlResetSlideshowState();
+    const cmpFirst = (_tlCompareGroupMembers || [])[0];
+    const cmpRootId = cmpFirst ? _tlGroupRoot(cmpFirst)?.id : null;
+    if (!document.body.classList.contains('compare-tierlist-mode') || cmpRootId !== _tlGroupRoot(tl).id) {
+      if (document.body.classList.contains('compare-tierlist-mode')) _exitCompareTierlistMode();
+      _tlStartCompare();
+    }
+  }
+  // Diaporama : propre à UNE liste — passer sur un template, une liste d'un autre groupe ou n'avoir
+  // plus de liste affichée (comparaison comprise) le quitte (même groupe : repris sur la nouvelle
+  // liste, cf ci-dessus).
   if (_tlSlideshowTlId && (!tl || tl.archived || tl.isTemplate || tl.id !== _tlSlideshowTlId)) _tlResetSlideshowState();
   // Comparaison : changer de liste DANS le groupe comparé la garde ; afficher autre chose (autre
   // groupe/dossier, rien) repasse en Classique.
@@ -9073,7 +9098,9 @@ function tlRenderGroupPanel(tl) {
     return;
   }
 
-  if (tlTierlistDropdownLabel) tlTierlistDropdownLabel.textContent = (tl && !tl.isTemplate && tl.templateId === root.id) ? tl.name : (tl && tl.isTemplate ? '(Template)' : '');
+  if (tlTierlistDropdownLabel) tlTierlistDropdownLabel.textContent = (tl && !tl.isTemplate && tl.templateId === root.id) ? tl.name : (tl && tl.isTemplate ? 'Sélectionner tier list' : '');
+  // Sur le template : bouton vif, pour inviter à choisir une liste (demandé).
+  if (tlTierlistBtn) tlTierlistBtn.classList.toggle('btn--accent', !!(tl && tl.isTemplate));
 
   // Annuler n'a de sens que si une tierlist de CE groupe est réellement
   // affichée dans l'éditeur (pas seulement un dossier sélectionné sans tierlist active). Annuler
@@ -9204,7 +9231,7 @@ function _tlRefreshHighlight(tl) {
 // Un seul élément à la fois, en grand tout à droite, flèches sur les côtés ; cadre Tiers complet à
 // gauche (fonctionne comme en Classique, cliquer un tier n'y place rien). Entre les deux : un bouton
 // par tier + "Non placé" = y envoyer l'élément (en fin de zone) puis passer au suivant.
-// Ordre = UNE boucle : d'abord les non placés (ordre du cadre Non placés, élément encadré en tête),
+// Ordre = UNE boucle : d'abord les non placés (tri du cadre Non placés, sans l'élément encadré en tête),
 // puis les placés du meilleur tier au pire ; un élément déjà proposé dans la boucle ne revient pas
 // (même changé de zone, non placé gardé compris : rien n'oblige à placer) ; boucle finie = on repart
 // du début, ordre ACTUEL. Flèche ← = éléments affichés avant, sans valeur de décision : les éléments
@@ -9215,13 +9242,10 @@ function _tlSlideshowPlacedIds(tl) {
   return tl.tiers.flatMap(t => t.items).filter(id => tlFindImage(tl, id));
 }
 
-// Non placés dans l'ordre du cadre Non placés (tri personnel, élément encadré en tête — cf _tlFillUnplacedZone).
+// Non placés dans l'ordre du tri personnel du cadre Non placés. Hors Mode passif, l'élément encadré
+// est ignoré (demandé) : jamais remonté en tête ici.
 function _tlSlideshowSortedUnplaced(tl) {
-  const ids = _tlGetSortedUnplaced(tl).filter(id => tlFindImage(tl, id));
-  const hlId = _tlHighlightedImgId(tl);
-  const hlIdx = hlId ? ids.indexOf(hlId) : -1;
-  if (hlIdx > 0) { ids.splice(hlIdx, 1); ids.unshift(hlId); }
-  return ids;
+  return _tlGetSortedUnplaced(tl).filter(id => tlFindImage(tl, id));
 }
 
 // Élément qui suit curId (null = aucun, on reste). dryRun = juste savoir, sans rien changer (flèche
@@ -9246,13 +9270,17 @@ function _tlSlideshowShow(tl, id) {
   _tlSlideshowSeen.add(id);
 }
 
-function _tlStartSlideshow() {
+// passive = Mode Passif (cf _TL_MODES).
+function _tlStartSlideshow(passive) {
   const tl = tlActiveTierlist();
   if (!tl || tl.archived || tl.isTemplate) return;
   _tlSlideshowTlId = tl.id;
+  _tlLocalSsPassive = !!passive;
+  _tlApplySsUnplacedOnlyBtn();
   _tlSlideshowIds = [];
   _tlSlideshowIdx = -1;
   _tlSlideshowSeen.clear();
+  _tlSlideshowNormal = null;
   // Rangée unique activée en entrant (réglage commun à tous les modes, désactivable ensuite).
   if (!_tlLocalSingleRow) {
     _tlLocalSingleRow = true;
@@ -9272,6 +9300,9 @@ function _tlResetSlideshowState() {
   _tlSlideshowIds = [];
   _tlSlideshowIdx = 0;
   _tlSlideshowSeen.clear();
+  _tlSlideshowNormal = null;
+  _tlLocalSsPassive = false;
+  _tlApplySsUnplacedOnlyBtn();
   document.body.classList.remove('tl-slideshow-mode');
   tlEditorBody.classList.remove('tl-editor-body--slideshow');
   const stage = document.getElementById('tl-slideshow-stage');
@@ -9285,6 +9316,24 @@ function _tlResetSlideshowState() {
 // qui sont placés). Élément affiché retiré (ou rien d'affiché, ex. éléments importés pendant le
 // diaporama) : passe au suivant.
 function _tlSlideshowSync(tl) {
+  // "Mode passif" (prioritaire sur "Non placés uniquement") : seul l'élément encadré du groupe, tant
+  // qu'il n'est pas placé dans cette liste ; sinon rien (message d'attente). Suit l'encadré en temps
+  // réel : tout changement de l'encadré refait le rendu (cf _tlRefreshHighlight). L'historique du
+  // mode normal est mis de côté, puis rendu en décochant : l'élément encadré ne prend jamais la place
+  // de l'élément qu'on regardait (demandé).
+  if (_tlLocalSsPassive) {
+    if (!_tlSlideshowNormal) _tlSlideshowNormal = { ids: _tlSlideshowIds, idx: _tlSlideshowIdx };
+    const hlId = _tlHighlightedImgId(tl);
+    const loc = hlId && tlFindImage(tl, hlId) ? _tlLocateImage(tl, hlId) : null;
+    _tlSlideshowIds = loc && loc.zone === '__unplaced__' ? [hlId] : [];
+    _tlSlideshowIdx = 0;
+    return;
+  }
+  if (_tlSlideshowNormal) {
+    _tlSlideshowIds = _tlSlideshowNormal.ids;
+    _tlSlideshowIdx = _tlSlideshowNormal.idx;
+    _tlSlideshowNormal = null;
+  }
   const alive = id => {
     const loc = tlFindImage(tl, id) ? _tlLocateImage(tl, id) : null;
     return !!loc && (!_tlLocalSsUnplacedOnly || loc.zone === '__unplaced__');
@@ -9340,7 +9389,12 @@ function _tlRenderSlideshow(tl) {
     }
     stage.innerHTML = '';
     stage._tlShown = img ? { id: img.id, src: img.src, type: img.type, color: img.color, name: img.name } : null;
-    if (!img && _tlLocalSsUnplacedOnly) {
+    if (!img && _tlLocalSsPassive) {
+      const wait = document.createElement('div');
+      wait.className = 'tl-slideshow-empty';
+      wait.textContent = 'Attendre le prochain élément à placer';
+      stage.appendChild(wait);
+    } else if (!img && _tlLocalSsUnplacedOnly) {
       // "Non placés uniquement", plus rien à placer : cadre vide où déposer un élément d'un tier
       // (il repasse en Non placés et s'affiche, cf dragover/drop sur #tl-slideshow-stage).
       const zone = document.createElement('div');
@@ -9397,7 +9451,7 @@ function _tlRenderSlideshow(tl) {
     dotEl.classList.toggle('hidden', !imgTier || !nameEl || !nameEl.textContent);
   }
   if (prevBtn) prevBtn.disabled = _tlSlideshowIdx <= 0;
-  if (nextBtn) nextBtn.disabled = _tlSlideshowIdx >= _tlSlideshowIds.length - 1 && !_tlSlideshowNextId(tl, imgId, true);
+  if (nextBtn) nextBtn.disabled = _tlLocalSsPassive || (_tlSlideshowIdx >= _tlSlideshowIds.length - 1 && !_tlSlideshowNextId(tl, imgId, true));
   const loc = img ? _tlLocateImage(tl, img.id) : null;
   _tlRenderSlideshowTierBtns(tl, loc ? loc.zone : null, !!img);
   _tlSlideshowMarkCard(img && loc && loc.zone !== '__unplaced__' ? img.id : null);
@@ -9460,6 +9514,7 @@ function _tlSlideshowRevealCard(card, vertical) {
 // l'élément actuel (les éléments quittés avec ← restent à suivre avec →).
 function _tlSlideshowJumpTo(tl, id) {
   if (!tl || tl.id !== _tlSlideshowTlId) return;
+  if (_tlLocalSsPassive) return; // "Mode passif" : seul l'élément encadré est affiché
   if (_tlLocalSsUnplacedOnly) return; // "Non placés uniquement" : un élément placé n'est jamais affiché
   const curIdx = _tlSlideshowIdx;
   if (_tlSlideshowIds[curIdx] === id) return;
@@ -9506,6 +9561,8 @@ function _tlFillTierBtns(box, tl, curZone, hasItem) {
 function _tlSlideshowGo(delta) {
   const tl = tlActiveTierlist();
   if (!tl || tl.id !== _tlSlideshowTlId) return;
+  // "Mode passif" : pas de navigation (flèches inactives), juste le rendu après un envoi (cf _tlSlideshowSync).
+  if (_tlLocalSsPassive) { _tlRenderSlideshow(tl); return; }
   if (delta < 0) {
     if (_tlSlideshowIdx > 0) _tlSlideshowIdx--;
   } else if (_tlSlideshowIdx < _tlSlideshowIds.length - 1) {
@@ -9645,14 +9702,16 @@ const _TL_MODES = [
   ['classic', 'Classique', 'layout-list'],
   ['compare', 'Comparaison', 'columns-2'],
   ['slideshow', 'Diaporama', 'presentation'],
+  ['passive', 'Passif', 'rocking-chair'],   // Diaporama qui n'affiche que l'élément encadré (cf _tlSlideshowSync)
 ];
 function _tlCurrentMode() {
   if (document.body.classList.contains('compare-tierlist-mode')) return 'compare';
-  return _tlSlideshowTlId ? 'slideshow' : 'classic';
+  return _tlSlideshowTlId ? (_tlLocalSsPassive ? 'passive' : 'slideshow') : 'classic';
 }
+const _tlIsSlideshowMode = mode => mode === 'slideshow' || mode === 'passive';
 function _tlModeAvailable(mode, tl) {
   if (!tl || tl.archived) return false;
-  if (mode === 'slideshow') return !tl.isTemplate;
+  if (_tlIsSlideshowMode(mode)) return !tl.isTemplate;
   if (mode === 'compare') return _tlGetGroupMembers(tl).filter(m => !m.isTemplate && !m.archived).length >= 2;
   return true;
 }
@@ -9667,23 +9726,60 @@ function _tlUpdateModeBtn() {
   btn.innerHTML = `<i data-lucide="${icon}"></i> Mode ${label}<i data-lucide="chevron-down" class="tl-mode-chevron"></i>`;
   if (window.lucide) lucide.createIcons({ root: btn });
 }
-// Retient la liste et le mode affichés pour leur groupe (cf _tlLastByGroup) ; n'écrit que si ça change.
+// Retient la liste et le mode affichés pour leur groupe (cf _tlLastByGroup) et le mode de la liste
+// (cf _tlLastModeByList) ; n'écrit que si ça change.
 function _tlRememberLastInGroup(tl) {
   if (!_tlLastByGroupReady || !tl || tl.archived) return;
   const rootId = _tlGroupRoot(tl)?.id;
   if (!rootId) return;
   const mode = _tlCurrentMode();
+  if (!tl.isTemplate && _tlLastModeByList[tl.id] !== mode) {
+    _tlLastModeByList[tl.id] = mode;
+    saveUserPrefs({ ['tlLastModeByList/' + tl.id]: mode });
+  }
   const prev = _tlLastByGroup[rootId];
   if (prev && prev.id === tl.id && prev.mode === mode) return;
   _tlLastByGroup[rootId] = { id: tl.id, mode };
   saveUserPrefs({ ['tlLastByGroup/' + rootId]: { id: tl.id, mode } });
 }
+// Mode à prendre quand la liste affichée change (appelée par tlRender, page Tier List visible, groupe
+// chargé) ; null = rien à faire (Classique, ou mode actuel déjà bon). Demandé :
+// - liste ouverte en arrivant de l'extérieur de son groupe (autre groupe, autre page, ouverture de
+//   l'appli) : son dernier mode ; template : Classique (comme avant) ;
+// - autre liste du MÊME groupe : on garde le mode actuel (Diaporama repris sur la nouvelle liste ;
+//   impossible sur le template → Classique).
+function _tlModeForShownList(tl) {
+  if (_currentPage !== 'tierlist') return null;
+  if (!tl || tl.archived) { _tlShownList = null; return null; }
+  const rootId = _tlGroupRoot(tl).id;
+  if (_tlLoadedGroups.get(rootId) !== 'loaded') return null; // pas encore chargé : décidé au rendu suivant
+  const prev = _tlShownList;
+  _tlShownList = { id: tl.id, rootId };
+  if (prev && prev.id === tl.id) return null;
+  if (prev && prev.rootId === rootId) return _tlSlideshowTlId && !tl.isTemplate ? _tlCurrentMode() : null;
+  // Comparaison déjà ouverte sur ce groupe (lien direct de comparaison, retour d'une autre page) : gardée.
+  const cmpFirst = (_tlCompareGroupMembers || [])[0];
+  if (document.body.classList.contains('compare-tierlist-mode') && cmpFirst && _tlGroupRoot(cmpFirst)?.id === rootId) return null;
+  if (tl.isTemplate) return null;
+  // Ancien souvenir par groupe (avant tlLastModeByList) en secours.
+  const last = _tlLastByGroup[rootId];
+  const mode = _tlLastModeByList[tl.id] || (last && last.id === tl.id ? last.mode : null);
+  return (_tlIsSlideshowMode(mode) || mode === 'compare') && _tlModeAvailable(mode, tl) ? mode : null;
+}
 function _tlSetMode(mode) {
   const cur = _tlCurrentMode();
   if (mode === cur || !_tlModeAvailable(mode, tlActiveTierlist())) return;
-  if (cur === 'slideshow') _tlResetSlideshowState();
+  // Diaporama ↔ Passif : même diaporama, sans repartir de zéro (revenir en Diaporama retrouve
+  // l'élément qu'on regardait, cf _tlSlideshowNormal).
+  if (_tlIsSlideshowMode(cur) && _tlIsSlideshowMode(mode)) {
+    _tlLocalSsPassive = mode === 'passive';
+    _tlApplySsUnplacedOnlyBtn();
+    tlRender();
+    return;
+  }
+  if (_tlIsSlideshowMode(cur)) _tlResetSlideshowState();
   if (cur === 'compare') _exitCompareTierlistMode();
-  if (mode === 'slideshow') { _tlStartSlideshow(); return; } // fait le rendu
+  if (_tlIsSlideshowMode(mode)) { _tlStartSlideshow(mode === 'passive'); return; } // fait le rendu
   if (mode === 'compare') _tlStartCompare();
   tlRender();
 }
@@ -9770,7 +9866,9 @@ document.addEventListener('keydown', e => {
 });
 
 // Case "Non placés uniquement" (rangée de contrôle, tout à droite, diaporama seulement) : pref perso.
+// Mode Passif : "Non placés uniquement" (ignorée) et flèches masquées, inutiles (demandé : cf style.css).
 function _tlApplySsUnplacedOnlyBtn() {
+  document.body.classList.toggle('tl-ss-passive', _tlLocalSsPassive);
   const box = document.querySelector('#tl-ss-unplaced-only-toggle input');
   if (box) box.checked = _tlLocalSsUnplacedOnly;
 }

@@ -75,7 +75,8 @@
   /* Transparences et contours de mise en évidence */
   --dim-opacity:      0.4;   /* bouton non cliquable, Générer quand tout est généré, élément qu'on glisse, choix impossible */
   --archived-opacity: 0.5;   /* ligne archivée (dossier, bingo, template, case) */
-  --highlight-w:      3px;   /* contour de mise en évidence : dernière case cochée, élément encadré, élément choisi et tier actuel du Diaporama */
+  --highlight-w:      3px;   /* contour de mise en évidence : dernière case cochée, élément choisi et tier actuel du Diaporama */
+  --highlight-frame-w: 5px;  /* contour de l'élément encadré (cartes et élément du Diaporama), plus large que les autres (demandé) */
 
   /* Espacements (marges, écarts entre éléments) : n'utiliser QUE ces crans */
   --space-1:  2px;    /* réglages fins (lignes de listes collées, petits champs de renommage) */
@@ -663,11 +664,9 @@ input[type="radio"] { accent-color: var(--select); }
 .tl-path-menu-row.is-empty { background: none; cursor: default; }
 
 /* ── ÉTATS COMMUNS ── */
-/* Mise en évidence : contour blanc épais (dernière case cochée, élément encadré, tier actuel du
-   Diaporama — celui-ci autour du bouton, cf .tl-slideshow-tier-btn--current). */
+/* Mise en évidence : contour blanc épais (dernière case cochée, tier actuel du Diaporama — celui-ci
+   autour du bouton, cf .tl-slideshow-tier-btn--current ; élément encadré : cf .tl-img-card--highlight). */
 .bingo-cell.last-checked,
-.tl-img-card.tl-img-card--highlight,
-.tl-slideshow-item--highlight,
 .tl-slideshow-tier-btn--current {
   outline: var(--highlight-w) solid var(--text);
   outline-offset: calc(-1 * var(--highlight-w));
@@ -2685,8 +2684,9 @@ body.is-eyedropping .trash-panel-overlay { background: transparent; }
   text-align: center;
   outline: none;
 }
-/* Case "Non placés uniquement" : diaporama seulement (tout à droite) */
-body:not(.tl-slideshow-mode) #tl-ss-unplaced-only-toggle { display: none; }
+/* Case "Non placés uniquement" : diaporama seulement (tout à droite) ; masquée en Mode Passif (inutile, demandé). */
+body:not(.tl-slideshow-mode) #tl-ss-unplaced-only-toggle,
+body.tl-ss-passive #tl-ss-unplaced-only-toggle { display: none; }
 /* Zoom d'un élément : boutons d'envoi à gauche de l'image (cf _tlOpenImgZoom) */
 #tl-img-zoom-tier-btns { height: 90vh; align-self: center; }
 /* [boutons d'envoi] ← [élément + nom] → : tout à position fixe (le cadre Tiers va jusqu'aux boutons
@@ -2737,6 +2737,8 @@ body:not(.tl-slideshow-mode) #tl-ss-unplaced-only-toggle { display: none; }
 /* Déjà blanches : un peu estompées au repos, nettes au survol. */
 .tl-slideshow-arrow:not(:disabled) { opacity: 0.8; }
 .tl-slideshow-arrow:hover:not(:disabled) { opacity: 1; }
+/* Mode Passif : flèches masquées (inutiles, demandé) ; leur place est gardée pour que rien ne bouge. */
+body.tl-ss-passive .tl-slideshow-arrow { visibility: hidden; }
 /* Nom (blanc, gras, gros), sous l'élément : largeur de la zone entre les flèches, au-delà coupé par "…" */
 .tl-slideshow-nav {
   display: flex;
@@ -2932,9 +2934,22 @@ body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
   background: var(--select-soft);
 }
 .tl-img-card.dragging { cursor: grabbing; transform: scale(0.95); }
-/* Élément encadré pour tout le groupe (double-clic dans les non-placés) : contour de mise en évidence
-   (états communs). Élément encadré placé par TOUTES les listes du groupe : cadre vert (cf _tlHighlightAllPlaced) */
-.tl-img-card.tl-img-card--highlight.tl-highlight-done,
+/* Élément encadré pour tout le groupe (double-clic dans les non-placés) : contour blanc large. Sur les
+   cartes, dessiné PAR-DESSUS la carte (::after) pour que le bandeau du nom ne le couvre jamais (demandé).
+   Élément encadré placé par TOUTES les listes du groupe : cadre vert (cf _tlHighlightAllPlaced) */
+.tl-img-card.tl-img-card--highlight::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: var(--highlight-frame-w) solid var(--text);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.tl-slideshow-item--highlight {
+  outline: var(--highlight-frame-w) solid var(--text);
+  outline-offset: calc(-1 * var(--highlight-frame-w));
+}
+.tl-img-card.tl-img-card--highlight.tl-highlight-done::after { border-color: var(--add); }
 .tl-slideshow-item--highlight.tl-highlight-done { outline-color: var(--add); }
 
 .tl-img-card img {
