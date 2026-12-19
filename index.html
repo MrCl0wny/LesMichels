@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=3" />
   <link rel="icon" type="image/png" href="icons/icon-192.png?v=3" />
   <meta name="theme-color" content="#0a0e16" />
-  <link rel="stylesheet" href="style.css?v=530" />
+  <link rel="stylesheet" href="style.css?v=532" />
   <link rel="preload" href="fonts/Brygada%201918/brygada-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/Figtree/figtree-latin.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Firebase SDK (compat) -->
@@ -242,7 +242,7 @@
                       </span>
                       <!-- + Image et barre de texte sur la rangée du titre, tout à droite -->
                       <span class="tl-unplaced-header-row--top-right">
-                        <button id="tl-btn-add-image" class="btn btn--plus tl-btn-add-image" title="Ajouter des images&#10;Clic : importer des fichiers ou coller depuis le presse-papier">+ Image</button>
+                        <button id="tl-btn-add-image" class="btn btn--plus tl-btn-add-image" title="Ajouter des images&#10;Clic : importer des fichiers, coller depuis le presse-papier ou reprendre les éléments d'un autre template">+ Image</button>
                         <span id="tl-add-text-wrap" class="field tl-add-text-wrap">
                           <input type="text" id="tl-add-text-input" class="tl-add-text-input" placeholder="Texte / recherche..." title="Rechercher : filtre les éléments non placés en direct&#10;Entrée : ajoute une carte texte avec ce contenu" />
                         </span>
@@ -548,6 +548,29 @@
         <button type="button" class="field field--menu folder-tree-dropdown-btn" id="tl-modal-import-tiers-pick-dropdown-btn"><i data-lucide="scroll"></i> <span></span></button>
         <div class="modal-actions">
           <button class="btn" id="tl-modal-import-tiers-pick-confirm">Importer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal "Ajouter depuis un autre template" (menu du bouton + Image) : choix du template, recherche, éléments -->
+  <div id="tl-modal-pick-images" class="modal-overlay hidden">
+    <div class="modal-box tl-pick-images-box">
+      <div class="modal-header">
+        <h3>Ajouter depuis un autre template</h3>
+      </div>
+      <div class="modal-body">
+        <div class="tl-pick-images-tools">
+          <select id="tl-pick-images-select" class="field modal-folder-select hidden">
+            <option value="">— Choisir —</option>
+          </select>
+          <button type="button" class="field field--menu folder-tree-dropdown-btn"><i data-lucide="scroll"></i> <span></span></button>
+          <input type="text" id="tl-pick-images-search" class="field" placeholder="Rechercher..." />
+        </div>
+        <div id="tl-pick-images-grid" class="tl-pick-images-grid"></div>
+        <div class="modal-actions">
+          <button class="btn" id="tl-pick-images-all" disabled>Tout sélectionner</button>
+          <button class="btn btn--plus" id="tl-pick-images-confirm" disabled>+ Ajouter</button>
         </div>
       </div>
     </div>
@@ -1050,6 +1073,6 @@
     firebase.initializeApp(firebaseConfig);
     window._db = firebase.database();
   </script>
-  <script src="app.js?v=657"></script>
+  <script src="app.js?v=659"></script>
 </body>
 </html>

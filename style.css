@@ -3500,6 +3500,47 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 .tl-tiers-save-row > input { flex: 1; }
 #tl-tiers-source-protected-list { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-bottom: var(--space-6); }
 
+/* ── Modal « Ajouter depuis un autre template » : hauteur fixe (la fenêtre ne bouge pas selon le contenu),
+   seule la grille défile. Carte choisie = bleu clair ; déjà dans le template affiché = grisée. ── */
+.tl-pick-images-box { max-width: min(900px, 92vw); }
+.tl-pick-images-tools { display: flex; gap: var(--space-4); }
+.tl-pick-images-tools > * { flex: 1; min-width: 0; }
+.tl-pick-images-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: var(--space-3);
+  height: 55vh;
+  padding: var(--space-1);       /* place du contour des cartes choisies */
+  overflow-y: auto;
+}
+.tl-pick-images-grid > .tl-unplaced-hint { margin: auto; }
+#tl-pick-images-all { margin-right: auto; }   /* à gauche, « + Ajouter » reste à droite */
+.tl-pick-card {
+  position: relative;
+  align-self: flex-start;
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow: hidden;
+  background: var(--surface-3);
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color var(--dur);
+}
+.tl-pick-card img { display: block; height: 120px; }
+.tl-pick-card .tl-text-card-content { width: 120px; }
+.tl-pick-card .tl-img-label { cursor: inherit; }
+.tl-pick-card:hover { border-color: var(--text-muted); }
+.tl-pick-card.is-picked { border-color: var(--select); box-shadow: 0 0 0 1.5px var(--select); }
+.tl-pick-card.is-present {
+  border-color: transparent;
+  filter: grayscale(1);
+  opacity: var(--dim-opacity);
+  cursor: default;
+}
+
 /* ── Dropdown "Emplacement" arborescent (modals Nouveau Bingo / Nouveau Template). ── */
 .folder-tree-dropdown-btn {      /* .field .field--menu */
   display: flex;

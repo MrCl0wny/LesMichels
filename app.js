@@ -80,6 +80,7 @@ const MODAL_CLOSE_FNS = {
   'tl-modal-folder': () => tlModalFolder.classList.add('hidden'),
   'tl-modal-tiers-source': () => tlModalTiersSource.classList.add('hidden'),
   'tl-modal-import-tiers-pick': () => _tlCloseImportTiersPickModal(),
+  'tl-modal-pick-images': () => _tlClosePickImagesModal(),
   'tl-modal-preset-edit': () => _tlClosePresetEditModal(),
   'tl-modal-imgname': () => _tlCancelRenameImgModal(),
   'tl-modal-confirm-reset': () => _tlModalConfirmReset.classList.add('hidden'),
@@ -11030,6 +11031,7 @@ function _tlShowImportMenu(anchorEl) {
   const { addItem } = _tlMakeCtxMenu(anchorEl, null);
   addItem('import', 'Importer des fichiers', false, () => tlFileInput.click());
   addItem('square-mouse-pointer', 'Coller depuis le presse-papier', false, () => _tlPasteFromClipboard(tlActiveTierlist()));
+  addItem('images', 'Depuis un autre template', false, () => _tlOpenPickImagesModal(tlActiveTierlist()));
 }
 
 function _tlPasteFromClipboard(tl) {
@@ -12422,6 +12424,184 @@ const _tlCloseImportTiersPickModal = () => {
   document.getElementById('tl-modal-import-tiers-pick').classList.add('hidden');
   _tlImportTiersOnPick = null;
 };
+
+// ── Modal "Ajouter depuis un autre template" ─────────────────────────────────
+// Reprend des éléments (images et cartes texte) d'autres templates sans les réimporter : COPIE
+// indépendante (choix utilisateur), renommer/supprimer ici ne touche jamais le template d'origine.
+// La sélection est gardée en changeant de template : on peut piocher dans plusieurs avant d'ajouter.
+let _tlPickImagesTargetId = null;        // tierlist affichée à l'ouverture
+const _tlPickedImages = new Map();       // clé de contenu (cf _tlImgContentKey) -> élément d'origine
+
+// Même contenu = même clé (mêmes règles que le dédoublonnage de _tlNormalizeGroupData).
+function _tlImgContentKey(img) {
+  return img.type === 'text' ? 'text:' + img.name + ':' + (img.color || TL_TEXT_CARD_COLOR) : 'img:' + img.src;
+}
+
+function _tlOpenPickImagesModal(tl) {
+  if (!tl) return;
+  _tlPickImagesTargetId = tl.id;
+  _tlPickedImages.clear();
+  document.getElementById('tl-pick-images-search').value = '';
+  _tlPopulateImportTiersSelect(document.getElementById('tl-pick-images-select'), _tlGroupRoot(tl).id);
+  _tlRenderPickImages();
+  document.getElementById('tl-modal-pick-images').classList.remove('hidden');
+}
+
+function _tlClosePickImagesModal() {
+  document.getElementById('tl-modal-pick-images').classList.add('hidden');
+  document.getElementById('tl-pick-images-grid').innerHTML = ''; // libère les images affichées
+  _tlPickImagesTargetId = null;
+  _tlPickedImages.clear();
+}
+
+function _tlUpdatePickImagesBtn() {
+  const btn = document.getElementById('tl-pick-images-confirm');
+  const n = _tlPickedImages.size;
+  btn.textContent = n ? `+ Ajouter (${n})` : '+ Ajouter';
+  btn.disabled = n === 0;
+  const cards = _tlSelectablePickCards();
+  const allBtn = document.getElementById('tl-pick-images-all');
+  allBtn.textContent = cards.length && cards.every(c => _tlPickedImages.has(c._pickKey)) ? 'Tout désélectionner' : 'Tout sélectionner';
+  allBtn.disabled = cards.length === 0;
+}
+
+// Cartes affichées qu'on peut ajouter : ni déjà présentes, ni masquées par la recherche.
+function _tlSelectablePickCards() {
+  return [...document.querySelectorAll('#tl-pick-images-grid .tl-pick-card:not(.is-present):not(.hidden)')];
+}
+
+// Tout (dé)sélectionner : template affiché seulement, la sélection faite dans les autres est gardée.
+function _tlTogglePickAll() {
+  const cards = _tlSelectablePickCards();
+  const pick = !cards.every(c => _tlPickedImages.has(c._pickKey));
+  cards.forEach(c => {
+    if (pick) _tlPickedImages.set(c._pickKey, c._pickImg);
+    else _tlPickedImages.delete(c._pickKey);
+    c.classList.toggle('is-picked', pick);
+  });
+  _tlUpdatePickImagesBtn();
+}
+
+// Affiche les éléments du template choisi (chargé à la demande), triés A→Z.
+async function _tlRenderPickImages() {
+  const grid = document.getElementById('tl-pick-images-grid');
+  const select = document.getElementById('tl-pick-images-select');
+  const sourceId = select.value;
+  const targetId = _tlPickImagesTargetId;
+  const showMsg = text => {
+    grid.innerHTML = '';
+    const msg = document.createElement('div');
+    msg.className = 'tl-unplaced-hint';
+    msg.textContent = text;
+    grid.appendChild(msg);
+    _tlUpdatePickImagesBtn();
+  };
+  if (!sourceId) { showMsg('Choisis un template'); return; }
+  showMsg('Chargement…');
+  let failed = false;
+  try { await _tlEnsureGroupLoaded((_tlGroupRoot(tlState.tierlists.find(t => t.id === sourceId)) || {}).id); } catch (e) { failed = true; }
+  // Autre template choisi, ou fenêtre fermée/rouverte, pendant le chargement : affichage périmé.
+  if (select.value !== sourceId || _tlPickImagesTargetId !== targetId) return;
+  if (failed) { showMsg('Chargement impossible, réessaie.'); return; }
+  const source = tlState.tierlists.find(t => t.id === sourceId);
+  const target = tlState.tierlists.find(t => t.id === targetId);
+  const items = (source ? _tlGetGroupImages(source) : []).filter(img => img.type === 'text' || img.src)
+    .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'fr', { sensitivity: 'base' }));
+  if (!items.length || !target) { showMsg('Aucun élément dans ce template'); return; }
+  const present = new Set(_tlGetGroupImages(target).map(_tlImgContentKey));
+  grid.innerHTML = '';
+  grid.scrollTop = 0;
+  items.forEach(img => grid.appendChild(_tlBuildPickCard(img, present.has(_tlImgContentKey(img)))));
+  _tlFilterPickImages();
+}
+
+// Pas tlBuildImgCard : ses cartes sont visées par la sélection, le zoom et le glisser-déposer de la page.
+function _tlBuildPickCard(img, alreadyThere) {
+  const key = _tlImgContentKey(img);
+  const card = document.createElement('div');
+  card.className = 'tl-pick-card' + (alreadyThere ? ' is-present' : '') + (_tlPickedImages.has(key) ? ' is-picked' : '');
+  card.dataset.searchName = _searchNorm(img.name);
+  card._pickKey = key;
+  card._pickImg = img;
+  if (img.type === 'text') {
+    const text = document.createElement('div');
+    text.className = 'tl-text-card-content';
+    text.style.background = img.color || TL_TEXT_CARD_COLOR;
+    text.textContent = img.name;
+    card.appendChild(text);
+  } else {
+    const imgEl = document.createElement('img');
+    imgEl.src = img.src;
+    imgEl.draggable = false;
+    card.appendChild(imgEl);
+    if (img.name) {
+      const label = document.createElement('div');
+      label.className = 'tl-img-label';
+      label.textContent = img.name;
+      card.appendChild(label);
+    }
+  }
+  if (!alreadyThere) {
+    card.addEventListener('click', () => {
+      if (!_tlPickedImages.delete(key)) _tlPickedImages.set(key, img);
+      card.classList.toggle('is-picked', _tlPickedImages.has(key));
+      _tlUpdatePickImagesBtn();
+    });
+  }
+  return card;
+}
+
+function _tlFilterPickImages() {
+  const search = _searchNorm(document.getElementById('tl-pick-images-search').value.trim());
+  document.querySelectorAll('#tl-pick-images-grid .tl-pick-card').forEach(card =>
+    card.classList.toggle('hidden', !!search && !card.dataset.searchName.includes(search)));
+  _tlUpdatePickImagesBtn();
+}
+
+async function _tlConfirmPickImages() {
+  const targetId = _tlPickImagesTargetId;
+  const picked = [..._tlPickedImages.values()];
+  let tl = tlState.tierlists.find(t => t.id === targetId);
+  _tlClosePickImagesModal();
+  if (!tl || !picked.length) return;
+  const maxImages = await _tlEnsureCapacity(tl, picked.length);
+  tl = tlState.tierlists.find(t => t.id === targetId); // re-résoudre après l'await (cf. tlCopy/tlDelete)
+  if (!tl) return;
+  const root = _tlGroupRoot(tl);
+  if (!root.images) root.images = [];
+  const present = new Set(root.images.map(_tlImgContentKey));
+  const members = _tlGetGroupMembers(tl);
+  let added = 0, ignoredByLimit = 0;
+  picked.forEach(src => {
+    const key = _tlImgContentKey(src);
+    if (present.has(key)) return; // ajouté entre-temps par quelqu'un d'autre
+    if (root.images.length >= maxImages) { ignoredByLimit++; return; }
+    present.add(key);
+    // Nouvel id : l'élément copié est indépendant de celui du template d'origine.
+    const img = src.type === 'text'
+      ? { id: uid(), type: 'text', name: src.name, color: src.color || TL_TEXT_CARD_COLOR, updatedAt: Date.now() }
+      : { id: uid(), src: src.src, name: src.name || '', updatedAt: Date.now() };
+    if (img.src) _tlSrcCache[img.id] = img.src;
+    _tlPushUndoOp({ tierlistId: tl.id, groupRootId: root.id, type: 'addImage', imgId: img.id });
+    root.images.push(img);
+    members.forEach(member => { if (!member.unplaced.includes(img.id)) member.unplaced.push(img.id); });
+    added++;
+  });
+  if (added) {
+    tlTouchFolderChain(_tlEffectiveFolderId(tl));
+    tlSave(root.id);
+    tlRender();
+  }
+  if (ignoredByLimit) uiAlert(`${ignoredByLimit} élément${ignoredByLimit > 1 ? 's ignorés' : ' ignoré'} — limite de ${maxImages} éléments atteinte.`, 'Limite atteinte');
+}
+
+document.getElementById('tl-pick-images-select').addEventListener('change', _tlRenderPickImages);
+document.getElementById('tl-pick-images-search').addEventListener('input', _tlFilterPickImages);
+document.getElementById('tl-pick-images-search').addEventListener('keydown', e => {
+  if (e.key === 'Escape') _tlClosePickImagesModal();
+});
+document.getElementById('tl-pick-images-all').addEventListener('click', _tlTogglePickAll);
+document.getElementById('tl-pick-images-confirm').addEventListener('click', _tlConfirmPickImages);
 
 // ── Modal édition d'un preset (nom + tiers) ──────────────────────────────────
 let _tlPresetEditId = null; // null = nouveau preset
