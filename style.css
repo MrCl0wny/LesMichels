@@ -68,7 +68,10 @@
   --btn-h-sm:  28px;    /* petit bouton (.btn--sm) */
   --btn-h-xs:  22px;    /* tout petit bouton (.btn--xs : listes d'un template, tri des menus Chemin) */
   --btn-h-inset: calc(var(--btn-h) - 2 * var(--space-1) - 2px); /* bouton dans un cadre de hauteur normale (− / + de la taille des grilles) : cadre moins sa marge et son contour */
-  --btn-h-lg:  48px;    /* gros bouton (.btn--lg : Chemin, Liste, soirée en cours, Dossiers / + Dossier…) et bouton du logo */
+  --btn-h-lg:  48px;    /* gros bouton (.btn--lg : Chemin, soirée en cours, Dossiers / + Dossier…) et bouton du logo */
+  --path-w:      360px; /* largeur du gros bouton Chemin et de son menu (Bingo, Tier List) */
+  --path-menu-h: 480px; /* hauteur du menu Chemin quand les archives sont affichées */
+  --pick-menu-h: 320px; /* hauteur des menus de choix d'un emplacement (Emplacement, Stats, cible des presets) */
   --field-h:    var(--btn-h);      /* champ normal : hauteur d'un bouton normal */
   --field-h-sm: var(--btn-h-sm);   /* petit champ (.field--sm : code couleur, filtre Tag) */
 
@@ -525,8 +528,7 @@ input[type="radio"] { accent-color: var(--select); }
 .ctx-menu-item,
 .tl-dropdown-item,
 .tl-path-menu-row,
-.tl-preset-dropdown-item,
-.folder-tree-dropdown-panel .fp-folder-row {
+.tl-preset-dropdown-item {
   padding: var(--space-3) var(--space-4);
   background: none;
   border: none;
@@ -539,10 +541,12 @@ input[type="radio"] { accent-color: var(--select); }
 .ctx-menu-item:hover,
 .tl-dropdown-item:hover,
 .tl-path-menu-row:hover,
-.tl-preset-dropdown-item:hover,
-.folder-tree-dropdown-panel .fp-folder-row:hover { background: var(--surface-3); }
-/* Ligne cochée d'un menu à cases (épisodes des Stats, grilles…), liste affichée (menu Liste) ou bingo
-   sélectionné dans le menu Chemin (affiché par « Choisir ce chemin »). */
+.tl-preset-dropdown-item:hover { background: var(--surface-3); }
+/* Ligne cochée d'un menu à cases (épisodes des Stats, grilles…), bingo, template ou liste
+   affiché (menus Chemin et Sélectionner tier list). */
+.path-menu .fp-tpl-list-btn.active,
+.fp-item-btns .is-shown,
+.ctx-menu-item.is-shown,
 .tl-dropdown-item.active,
 .tl-path-menu-row.selected { background: var(--select-soft); }
 .ctx-menu-item.ctx-add { color: var(--add); }
@@ -605,6 +609,7 @@ input[type="radio"] { accent-color: var(--select); }
 /* Ligne archivée : transparente (même réglage partout). */
 .fp-folder-row.is-archived,
 .tl-path-menu-row.is-archived,
+.fp-item-btns .is-archived,
 .element-item.archived { opacity: var(--archived-opacity); }
 
 /* ── TEXTES ── */
@@ -654,7 +659,6 @@ input[type="radio"] { accent-color: var(--select); }
 .tl-unplaced-hint,
 .tl-slideshow-empty,
 .tl-slideshow-dropzone,
-.folder-tree-dropdown-empty,
 .tl-path-menu-row.is-empty,
 .bingo-cell.empty {
   font-size: var(--fs-sm);
@@ -834,9 +838,13 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 .bingo-hero-path [data-lucide], .bingo-hero-path svg { flex-shrink: 0; }
 .bingo-hero-path span { overflow: hidden; text-overflow: ellipsis; }
 .bingo-hero-path span:empty { display: none; } /* Racine : icône seule, sans espace vide */
-/* Page Tier List : même rangée, mais 2 gros boutons (Chemin, Liste) à se partager. */
-#tl-hero .bingo-hero-path { max-width: 32vw; }
-/* Barre de texte "Nouvelle liste" du menu soirée en cours (_tlOpenCeChoiceMenu). */
+/* Bouton Chemin : largeur fixe (demandé) ; le chemin passe sur 2 lignes puis sa police est réduite (cf
+   _fitPathBtnLabel). */
+#btn-path-dropdown,
+#tl-btn-path-dropdown { width: var(--path-w); flex-shrink: 0; justify-content: center; }
+#path-dropdown-label,
+#tl-path-dropdown-label { min-width: 0; line-height: 1.1; text-align: center; white-space: normal; }
+/* Barre de texte "Nouvelle liste" du menu d'un template, page Dossiers (_tlOpenCeChoiceMenu). */
 .tl-ce-new-input {
   display: block;
   width: calc(100% - 16px);
@@ -1074,8 +1082,6 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 .element-preset-row.active,
 .element-preset-row.selected { border-color: var(--select); background: var(--select-soft); }
 .fp-folder-icon { font-size: var(--fs-xs); flex-shrink: 0; }
-/* Ligne tierlist/template en vue liste — icône teintée en bleu. */
-.fp-list-item .fp-folder-icon { color: var(--text); } /* icônes bingo / template du cadre Dossiers : blanches */
 .fp-folder-name {
   flex: 1;
   white-space: nowrap;
@@ -1083,10 +1089,23 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   text-overflow: ellipsis;
 }
 .element-preset-row.active .fp-folder-name { color: var(--select); }
-/* Ligne template (cadre Dossiers Tier List) : nom à sa largeur, puis un bouton par liste + "+ Tier list"
-   vert (cf _tlBuildTemplateListsBar), qui passent à la ligne s'ils sont trop nombreux. */
-.fp-tpl-row .fp-folder-name { flex: 0 1 auto; max-width: 45%; }
+/* Listes d'un template (cf _tlBuildTemplateListsBar) : passent à la ligne si elles sont trop nombreuses. */
 .fp-tpl-lists { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+/* Dossiers et bingos d'un niveau (cadres Dossiers, menus Chemin) : boutons de taille normale côte à côte
+   (cf _buildItemBtns). Nom trop long : coupé par « … » au lieu de dépasser. */
+.fp-item-btns { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-5); }
+.path-menu .fp-item-btns { padding: var(--space-3) var(--space-4); }
+.fp-item-btns .btn { max-width: 100%; }
+.fp-item-btns .btn [data-lucide] { flex-shrink: 0; }
+.fp-item-btns .btn span { overflow: hidden; text-overflow: ellipsis; }
+/* Bouton d'un template, contenant les boutons de ses listes (cf _tlBuildTemplateBtns) : grandit si elles
+   passent à la ligne ; survoler une liste n'éclaire pas le template. */
+.fp-tpl-btn { height: auto; min-height: var(--btn-h); padding-top: var(--space-1); padding-bottom: var(--space-1); user-select: none; }
+.btn.fp-tpl-btn:not(.is-shown):has(.btn:hover) { background: var(--b-bg); border-color: var(--b-border); }
+.fp-tpl-btn-name { flex-shrink: 0; max-width: 200px; }
+.fp-tpl-btn .fp-tpl-lists { flex: 0 1 auto; margin-left: var(--space-3); }
+.fp-tpl-btn .fp-tpl-lists .btn,
+.path-menu .fp-tpl-lists .btn { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 
 /* Vue icônes du panneau Dossiers (façon Explorateur de fichiers) */
 .fp-icons-breadcrumb {
@@ -1523,7 +1542,7 @@ textarea.element-edit-input {
 .tl-display-panel:not(.hidden),
 .tl-list-options-frame { display: flex; }
 .tl-display-panel .tl-toggle-label { align-items: flex-start; }
-/* Rangée unique du panneau Tier List : [Affichage + Annuler + Rechercher] à gauche / Mode centré /
+/* Rangée unique du panneau Tier List : [Affichage + Annuler + Rechercher] à gauche / Mode + Sélectionner tier list centrés /
    [Non placés] à droite — 3 zones flex:1 égales pour que le centre le soit vraiment. */
 .tl-ctrl-row-toolbar .ctrl-row-toolbar-left,
 .tl-ctrl-row-toolbar .ctrl-row-toolbar-center,
@@ -1534,9 +1553,13 @@ textarea.element-edit-input {
 /* Réglages du mode Comparaison (Listes/Taille/Noms/Rangée unique), seulement dans ce mode. */
 .tl-compare-only { display: none; }
 body.compare-tierlist-mode .tl-compare-only { display: flex; }
-/* Bouton Mode : chevron après le libellé (menu déroulant). */
+/* Boutons Mode et Sélectionner tier list : chevron après le libellé (menu déroulant). */
+#tl-btn-select-list,
 #tl-btn-mode { gap: var(--space-3); }
-#tl-btn-mode .tl-mode-chevron { width: 14px; height: 14px; margin-left: -2px; }
+#tl-btn-select-list [data-lucide] { flex-shrink: 0; }
+/* Nom de liste très long : coupé par « … ». */
+#tl-select-list-label { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+.tl-mode-chevron { width: 14px; height: 14px; margin-left: -2px; }
 /* Menu Mode : mode impossible ici = transparent (cf états communs), non cliquable. */
 .ctx-menu-item.tl-mode-unavailable { pointer-events: none; }
 
@@ -1882,14 +1905,19 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
 /* Menu "Chemin" (Bingo + Tier List) : hauteur bornée par JS (cf _positionPathMenu, le haut ne
    bouge jamais) — le débordement se gère par scroll interne, jamais en repoussant le haut. */
 .path-menu { overflow-y: auto; }
+/* Menu du gros bouton Chemin : taille fixe (demandé), même largeur que le bouton ; une hauteur fixe archives
+   masquées (3 lignes « à venir » + bouton), une autre archives affichées (scroll interne). */
+.path-menu--main { width: var(--path-w); max-width: calc(100vw - 2 * var(--space-4)); overflow-x: hidden; }
+.path-menu--main.tree-shown { height: var(--path-menu-h); }
+.path-menu--main .fp-icons-crumb { white-space: normal; }
 .ctx-menu-item {                 /* modèle : ligne de menu */
   display: block;
   width: 100%;
   text-align: left;
 }
 
-/* ── Ligne composite des dropdowns Template/Tier lists : nom cliquable (switch) +
-   bouton ⋮ (renommer/dupliquer/archiver/supprimer…), en pleine largeur. Modèle : ligne de menu. */
+/* ── Ligne des menus à cases (épisodes des Stats, grilles, listes comparées), en pleine largeur.
+   Modèle : ligne de menu. */
 .tl-dropdown-item {
   width: 100%;
   justify-content: space-between;
@@ -1912,17 +1940,19 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   width: fit-content;
   margin: 0 var(--space-4) var(--space-2) auto;
 }
-/* Rangée du haut du menu Chemin Bingo, et "Trier par" + bouton de tri en haut des menus Chemin
-   (cf _ensurePathMenuSortBtn) : à droite. */
-.path-menu-top-row,
+/* "Trier par" + bouton de tri des menus Chemin (cf _ensurePathMenuSortBtn) : à droite. */
 .path-menu-sort { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-3); margin: 0 var(--space-4) var(--space-2); }
-.path-menu-top-row .path-menu-sort-btn { margin: 0; }
-.path-menu-sort .path-menu-sort-btn,
-.path-menu-top-row .path-menu-sort { margin: 0; }
-/* Bingos/Templates à venir des menus Chemin : entre séparateurs, 3 lignes visibles max puis scroll */
+.path-menu-sort .path-menu-sort-btn { margin: 0; }
+/* Afficher/Masquer archives (cf _renderPathMenuTop) : toute la largeur du menu. */
+.path-menu-tree-toggle { display: flex; width: 100%; justify-content: center; }
+.path-menu-tree-toggle + .path-menu-sort { margin-top: var(--space-3); }
+/* Bingos/Templates à venir des menus Chemin : séparateur dessous, hauteur fixe de 3 lignes puis scroll */
 .path-menu-sep { height: 1px; background: var(--border); margin: var(--space-2) 0; }
-.path-menu-recent-list { max-height: calc(3 * 28px); overflow-y: auto; }
+.path-menu-recent-list { height: calc(3 * 28px); overflow-y: auto; }
 .path-menu-recent-list .tl-path-menu-row { height: 28px; padding-top: 0; padding-bottom: 0; }
+/* Template avec ses listes à côté de son nom : la ligne grandit si les boutons passent à la ligne. */
+.tl-path-menu-row.has-lists .tl-path-menu-name { flex: 0 1 auto; max-width: 60%; }
+.path-menu-recent-list .tl-path-menu-row.has-lists { height: auto; min-height: 28px; padding-top: var(--space-1); padding-bottom: var(--space-1); }
 .path-menu-recent-list .tl-path-menu-icon { display: flex; align-items: center; } /* icône centrée sur le chemin */
 .path-menu-recent-list .tl-path-menu-icon [data-lucide] { transform: translateY(-1px); } /* cf .fp-recent-icon */
 .tl-path-menu-icon { font-size: var(--fs-sm); flex-shrink: 0; }
@@ -3471,7 +3501,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 .tl-tiers-save-row { display: flex; gap: var(--space-3); }
 .tl-tiers-import-row { margin-bottom: var(--space-6); }
 .tl-tiers-preset-row { margin-bottom: var(--space-4); }
-.tl-tiers-import-row > select,
+.tl-tiers-import-row > .folder-tree-dropdown-btn { flex: 1; min-width: 0; }
 .tl-tiers-preset-row > .tl-preset-dropdown,
 .tl-tiers-save-row > input { flex: 1; }
 #tl-tiers-source-protected-list { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-bottom: var(--space-6); }
@@ -3504,25 +3534,21 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
    que celui du cadre Dossiers, sans marge latérale en trop dans un menu. */
 .menu-breadcrumb { padding: var(--space-2) var(--space-3) var(--space-3); }
 .path-menu .menu-breadcrumb { margin: 0 var(--space-2); }
-/* Menus Emplacement : "Aucun sous-dossier" compact + bouton "Choisir ce dossier" en bas. */
-.folder-tree-dropdown-empty { padding: var(--space-5) var(--space-4); }
-.folder-tree-dropdown-choose {   /* .btn */
-  flex-shrink: 0;
-  margin-top: var(--space-3);
-  justify-content: center;
-}
-/* Même bouton dans les menus en bloc (pas en colonne flex) : Emplacement des Stats, « Choisir ce chemin »
-   des menus Chemin : toute la largeur. */
-.path-menu .folder-tree-dropdown-choose { display: flex; width: 100%; }
-/* Menu Emplacement / Dossier cible (modèle : menu ; ses lignes de dossiers : lignes de menu). */
+/* Menus de choix d'un emplacement (cf _renderPickMenu) : taille fixe ; seule la partie centrale (boutons du
+   niveau ouvert) défile, tri / fil d'Ariane en haut et boutons du bas toujours visibles. */
+.pick-menu { width: var(--path-w); max-width: calc(100vw - 2 * var(--space-4)); }
+.pick-menu:not(.hidden) { display: flex; flex-direction: column; height: var(--pick-menu-h); overflow: hidden; }
+.pick-menu > * { flex-shrink: 0; }
+.pick-menu .fp-icons-crumb { white-space: normal; }
+.pick-menu > .pick-menu-level { flex: 1; min-height: 0; overflow-y: auto; }
+.pick-menu-footer { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); }
+.pick-menu-footer .btn { justify-content: center; }
+/* Menu dont les choix sont des boutons (Déplacer un preset de cases). */
+.ctx-menu--btns { max-width: var(--path-w); }
+/* Menu Emplacement (modèle : menu) : largeur du champ, posée par JS. */
 .folder-tree-dropdown-panel {
   position: fixed;
   z-index: var(--z-dropdown);
-  max-height: 320px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
 }
 
 .modal-numbering-checks {
