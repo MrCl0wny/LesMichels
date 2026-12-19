@@ -1161,44 +1161,6 @@ function _tlGoToTierlistFromAnyPage(id) {
   if (window._switchPage) window._switchPage('tierlist');
 }
 
-// Menu au clic sur un template de la page Dossiers (cadre Dossiers, "Templates à venir"), sous la ligne
-// cliquée : le template ("(Template)", son nom est déjà sur la ligne), ses listes, puis une barre de texte
-// pour créer une nouvelle liste (Entrée = créer et l'ouvrir). Re-clic sur la même ligne = fermer.
-// Pas dans le menu Chemin, où le clic affiche directement le template.
-function _tlOpenCeChoiceMenu(anchorBtn, root) {
-  if (_tlActiveCtxMenu && _tlActiveCtxMenu._ceAnchor === anchorBtn && _tlActiveCtxMenu.isConnected) {
-    _tlActiveCtxMenu._close();
-    return;
-  }
-  const { menu, addItem, addSep, close } = _tlMakeCtxMenu(anchorBtn, null);
-  menu._ceAnchor = anchorBtn;
-  addItem('scroll', '(Template)', false, () => _tlGoToTierlistFromAnyPage(root.id));
-  const members = tlState.tierlists.filter(t => !t.archived && t.templateId === root.id);
-  members.forEach(m => addItem('scroll-text', m.name, false, () => _tlGoToTierlistFromAnyPage(m.id)));
-  addSep();
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.className = 'field tl-ce-new-input';
-  input.placeholder = 'Nouvelle tier list…';
-  // Clic dans la barre : ne doit pas remonter au document (qui fermerait le menu).
-  input.addEventListener('click', ev => ev.stopPropagation());
-  input.addEventListener('keydown', async ev => {
-    if (ev.key !== 'Enter') return;
-    const name = input.value.trim();
-    if (!name) return;
-    close();
-    // Le template doit être chargé en entier (tiers, non placés) avant d'en générer une liste.
-    await _tlEnsureGroupLoaded(root.id);
-    const created = _tlCreateFromTemplate(root.id, name);
-    if (!created) return;
-    tlSave(root.id);
-    _tlGoToTierlistFromAnyPage(created.id);
-  });
-  menu.appendChild(input);
-  _positionMenuBelow(menu, anchorBtn);
-  setTimeout(() => input.focus(), 0);
-}
-
 // Un bingo / template archivé ne peut pas devenir soirée en cours (seulement être retiré).
 function setCurrentEventFolder(id) {
   if (state.currentEventFolderId === id) {
@@ -10082,12 +10044,17 @@ function _tlRenderRecentFolderPaths() {
     ctxBtn.title = 'Options';
     row.appendChild(icon);
     row.appendChild(path);
+    // Ses listes en petits boutons à côté du chemin, s'il en a : accès direct (demandé).
+    if (_tlListsOfTemplate(tpl.id).length) {
+      row.classList.add('has-lists');
+      row.appendChild(_tlBuildTemplateListsBar(tpl, null, false));
+    }
     row.appendChild(ctxBtn);
-    // Clic : demander où aller (template, une de ses listes, nouvelle liste), comme la soirée en cours.
+    // Clic (hors boutons des listes) : ouvre le template, sans menu de choix (demandé).
     row.addEventListener('click', e => {
       if (e.target === ctxBtn || ctxBtn.contains(e.target)) return;
       e.stopPropagation();
-      _tlOpenCeChoiceMenu(row, tpl);
+      _tlGoToTierlistFromAnyPage(tpl.id);
     });
     // Même menu d'options que les lignes template de la liste Dossiers.
     const openMenu = e => { e.stopPropagation(); tlOpenManageModal(tpl.id, row, 'folders'); };
@@ -10135,7 +10102,7 @@ function _tlRenderFoldersBreadcrumb(onNavigate) {
 
 // Templates d'un niveau en boutons côte à côte (cadre Dossiers et menu Chemin, demandé), comme les
 // dossiers (cf _buildItemBtns) ; les petits boutons de leurs listes sont À L'INTÉRIEUR du bouton du template.
-// D'où un <div> : un <button> ne peut pas en contenir d'autres. Clic = onOpen(template, bouton), clic droit =
+// D'où un <div> : un <button> ne peut pas en contenir d'autres. Clic = onOpen(template), clic droit =
 // ses options. closeMenu : dans le menu Chemin seulement (cf _tlBuildTemplateListsBar).
 function _tlBuildTemplateBtns(tls, onOpen, closeMenu = null) {
   const bar = document.createElement('div');
@@ -10151,7 +10118,7 @@ function _tlBuildTemplateBtns(tls, onOpen, closeMenu = null) {
     btn.appendChild(name);
     // Menu Chemin : pas de « + Tier list », donc rien à ajouter sans liste.
     if (tl.isTemplate && (!closeMenu || _tlListsOfTemplate(tl.id).length)) btn.appendChild(_tlBuildTemplateListsBar(tl, closeMenu));
-    btn.addEventListener('click', e => { e.stopPropagation(); onOpen(tl, btn); });
+    btn.addEventListener('click', e => { e.stopPropagation(); onOpen(tl); });
     btn.addEventListener('contextmenu', e => {
       e.preventDefault();
       e.stopPropagation();
@@ -10166,7 +10133,8 @@ function _tlBuildTemplateBtns(tls, onOpen, closeMenu = null) {
 // arrêtés : sinon ils déclencheraient aussi le clic du template qui les contient.
 // Dans le menu Chemin (closeMenu fourni) : le menu se ferme d'abord, clic droit = options de la liste, et
 // pas de "+ Tier list".
-function _tlBuildTemplateListsBar(tpl, closeMenu = null) {
+// withAdd false (Templates à venir) : pas de "+ Tier list" non plus.
+function _tlBuildTemplateListsBar(tpl, closeMenu = null, withAdd = !closeMenu) {
   const bar = document.createElement('div');
   bar.className = 'fp-tpl-lists';
   tlState.tierlists.filter(t => !t.archived && t.templateId === tpl.id).forEach(m => {
@@ -10189,7 +10157,7 @@ function _tlBuildTemplateListsBar(tpl, closeMenu = null) {
     });
     bar.appendChild(btn);
   });
-  if (closeMenu) return bar;
+  if (!withAdd) return bar;
   const add = document.createElement('button');
   add.type = 'button';
   add.className = 'btn btn--plus btn--xs fp-tpl-list-btn fp-tpl-list-add';
@@ -10237,12 +10205,8 @@ function tlRenderList() {
   if (subFolders.length) tlList.appendChild(_buildItemBtns(subFolders, 'folder',
     f => { _tlFoldersNavFolderId = f.id; tlRenderList(); },
     (f, ev, btn) => tlOpenFolderManageModal(f.id, btn)));
-  // Template : demander où aller (template, une de ses listes, nouvelle liste).
-  if (levelTierlists.length) tlList.appendChild(_tlBuildTemplateBtns(levelTierlists, async (tl, btn) => {
-    if (tl.isTemplate) { _tlOpenCeChoiceMenu(btn, tl); return; }
-    await tlSwitch(tl.id, false);
-    _switchPage('tierlist');
-  }));
+  // Clic (hors boutons des listes) : ouvre le template, sans menu de choix (demandé).
+  if (levelTierlists.length) tlList.appendChild(_tlBuildTemplateBtns(levelTierlists, tl => _tlGoToTierlistFromAnyPage(tl.id)));
   if (window.lucide) lucide.createIcons({ root: tlList });
 }
 

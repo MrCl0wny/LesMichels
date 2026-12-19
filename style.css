@@ -844,14 +844,6 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 #tl-btn-path-dropdown { width: var(--path-w); flex-shrink: 0; justify-content: center; }
 #path-dropdown-label,
 #tl-path-dropdown-label { min-width: 0; line-height: 1.1; text-align: center; white-space: normal; }
-/* Barre de texte "Nouvelle liste" du menu d'un template, page Dossiers (_tlOpenCeChoiceMenu). */
-.tl-ce-new-input {
-  display: block;
-  width: calc(100% - 16px);
-  margin: var(--space-2) var(--space-4) var(--space-4);
-  box-sizing: border-box;
-}
-
 /* ── Colonne de gauche Bingo : cadre Stats/Idées/Création, panneau Création dessous ── */
 .bingo-left-col {
   display: flex;
@@ -1104,8 +1096,7 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 .btn.fp-tpl-btn:not(.is-shown):has(.btn:hover) { background: var(--b-bg); border-color: var(--b-border); }
 .fp-tpl-btn-name { flex-shrink: 0; max-width: 200px; }
 .fp-tpl-btn .fp-tpl-lists { flex: 0 1 auto; margin-left: var(--space-3); }
-.fp-tpl-btn .fp-tpl-lists .btn,
-.path-menu .fp-tpl-lists .btn { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.fp-tpl-lists .btn { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 
 /* Vue icônes du panneau Dossiers (façon Explorateur de fichiers) */
 .fp-icons-breadcrumb {
@@ -1171,6 +1162,9 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   user-select: none;
   flex-shrink: 0;
 }
+/* Template à venir avec ses listes à côté du chemin : la ligne grandit si les boutons passent à la ligne. */
+.fp-recent-row.has-lists { height: auto; min-height: 30px; padding-top: var(--space-1); padding-bottom: var(--space-1); }
+.fp-recent-row.has-lists .fp-recent-path { flex: 0 1 auto; max-width: 60%; }
 /* display:flex : l'icône centrée en hauteur sur le chemin (en inline, elle suivait la ligne de base du texte). */
 .fp-recent-row .fp-recent-icon { font-size: var(--fs-xs); flex-shrink: 0; color: inherit; display: flex; align-items: center; }
 /* translateY(-1px) : le texte du chemin (majuscules/chiffres) a son centre visuel ~1px au-dessus du centre de la ligne. */
