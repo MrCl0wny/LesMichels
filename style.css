@@ -64,16 +64,13 @@
   --checkbox-size: 15px;           /* cases à cocher des noms proposés à la création (bingo, grille, template) */
 
   /* Hauteur des boutons (cf composant .btn) et des champs (cf composant .field) */
-  --btn-h:     32px;    /* bouton normal */
-  --btn-h-sm:  28px;    /* petit bouton (.btn--sm) */
-  --btn-h-xs:  22px;    /* tout petit bouton (.btn--xs : listes d'un template, tri des menus Chemin) */
-  --btn-h-inset: calc(var(--btn-h) - 2 * var(--space-1) - 2px); /* bouton dans un cadre de hauteur normale (− / + de la taille des grilles) : cadre moins sa marge et son contour */
+  --btn-h:     32px;    /* bouton normal, rangée d'onglets, pastille de choix */
+  --btn-h-xs:  22px;    /* tout petit bouton (.btn--xs : listes d'un template, − / + de la taille des grilles) */
   --btn-h-lg:  48px;    /* gros bouton (.btn--lg : Chemin, soirée en cours, Dossiers / + Dossier…) et bouton du logo */
   --path-w:      360px; /* largeur du gros bouton Chemin et de son menu (Bingo, Tier List) */
-  --path-menu-h: 480px; /* hauteur du menu Chemin quand les archives sont affichées */
+  --path-menu-h: 480px; /* hauteur du menu Chemin */
   --pick-menu-h: 320px; /* hauteur des menus de choix d'un emplacement (Emplacement, Stats, cible des presets) */
   --field-h:    var(--btn-h);      /* champ normal : hauteur d'un bouton normal */
-  --field-h-sm: var(--btn-h-sm);   /* petit champ (.field--sm : code couleur, filtre Tag) */
 
   /* Transparences et contours de mise en évidence */
   --dim-opacity:      0.4;   /* bouton non cliquable, Générer quand tout est généré, élément qu'on glisse, choix impossible */
@@ -240,7 +237,6 @@ button, input, select, textarea { font-family: inherit; }
 [data-lucide="folder-closed"] { stroke: var(--select-deep); fill: var(--select-deep); }
 /* Tailles des icônes : cf section ICÔNES du :root (exceptions : flèches du Diaporama, étoile du titre
    des grilles). margin-right: 0 = icône seule dans son bouton (pas d'écart avec un texte). */
-.path-menu-sort-btn [data-lucide],
 .grid-tab-ctx-btn [data-lucide],
 .grid-tab-main-btn [data-lucide],
 .tl-btn-add-image [data-lucide],
@@ -313,7 +309,7 @@ body {
    - une couleur : btn--plus (--add, « + … »), btn--folder (--select, « + Dossier »), btn--accent (« mis en
      valeur », --accent : soirée en cours, Création, Générer), btn--danger (--danger : Supprimer, Vider,
      Reset, et leurs confirmations). Sans couleur = neutre (gris sombre + fin contour).
-   - une taille : btn--sm (petit), btn--xs (tout petit), btn--lg (gros boutons du haut). Sans taille = normal.
+   - une taille : btn--xs (tout petit), btn--lg (gros boutons du haut). Sans taille = normal.
    - btn--square : carré, pour une icône seule.
    Ne sont pas des .btn (ce ne sont pas des boutons à l'écran) : lignes de menus, onglets, pastilles de
    choix (Préférences), champs à menu (.field--menu), petites icônes seules (⋮, étoile, croix), boutons
@@ -354,7 +350,6 @@ body {
 }
 
 /* Tailles */
-.btn--sm { --b-h: var(--btn-h-sm); }
 .btn--xs { --b-h: var(--btn-h-xs); padding: 0 var(--space-4); font-size: var(--fs-2xs); }
 .btn--lg { --b-h: var(--btn-h-lg); padding: 0 var(--space-5); font-size: var(--fs-lg); }
 .btn--square { width: var(--b-h); padding: 0; justify-content: center; flex-shrink: 0; }
@@ -438,8 +433,7 @@ body {
 
 /* ── CHAMP : class="field" — champ de texte, liste, ou cadre qui contient un champ (barre « + Image »).
    field--menu en plus : bouton qui ouvre un menu de choix (Emplacement, preset de tiers).
-   field--sm en plus : petit champ (code couleur, filtre Tag).
-   Hauteur d'un bouton (normal ou petit), même taille de texte partout ; fond sombre + fin contour ;
+   Hauteur d'un bouton normal, même taille de texte partout ; fond sombre + fin contour ;
    contour BLEU CLAIR quand le champ est actif (on écrit dedans, menu ouvert ou survolé).
    background-color (jamais background) : garde la petite flèche des listes.
    Les renommages sur place ont leur propre modèle (plus bas). ── */
@@ -460,7 +454,6 @@ body {
 .field--menu.open {
   border-color: var(--select);
 }
-.field--sm { --f-h: var(--field-h-sm); }
 .field::placeholder,
 .field input::placeholder { color: var(--text-muted); }
 /* Coché / choisi (cases à cocher, boutons ronds) : bleu clair, comme tout ce qui est choisi. */
@@ -485,10 +478,12 @@ input[type="radio"] { accent-color: var(--select); }
 }
 
 /* ── ONGLETS : rangée de choix collés (onglets du panneau Cases, bascule OKLCH | RVB). Rangée au look
-   d'un champ ; onglet choisi = fond plus clair et texte clair. ── */
+   et à la hauteur d'un champ ; onglet choisi = fond plus clair et texte clair. ── */
 .elements-tabs,
 .color-picker-modes {
   display: flex;
+  flex-shrink: 0;
+  height: var(--btn-h);
   padding: var(--space-1);
   background: var(--surface-2);
   border: 1px solid var(--border);
@@ -496,7 +491,7 @@ input[type="radio"] { accent-color: var(--select); }
 }
 .tab-btn,
 .color-picker-mode {
-  padding: var(--space-2) var(--space-3);
+  padding: 0 var(--space-3);
   background: none;
   border: none;
   border-radius: var(--radius-sm);
@@ -627,9 +622,8 @@ input[type="radio"] { accent-color: var(--select); }
   letter-spacing: var(--caps-tracking);
   color: var(--text-muted);
 }
-/* Petites étiquettes grises : « Trier par », titres de champs, légendes des curseurs, « Tout »,
+/* Petites étiquettes grises : titres de champs, légendes des curseurs, « Tout »,
    compteurs, textes des confirmations en ligne… */
-.sort-label,
 .folders-panel-sort,
 .cases-panel-folder-name,
 .cases-select-all,
@@ -973,15 +967,13 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   align-items: center;
   gap: var(--space-4);
 }
-.folders-sort-select {           /* .field .field--sm (filtre Tag du panneau Cases) */
+.folders-sort-select {           /* .field (filtre Tag du panneau Cases) */
   flex: 1;
   min-width: 0;
   cursor: pointer;
 }
-/* "Trier par" devant chaque bouton de tri (cf _setSortBtn / _openSortMenu). */
-.sort-label { white-space: nowrap; }
-/* Bouton de tri (pages Dossiers, Preset cases) : icône + libellé du tri choisi, ouvre un menu. */
-.sort-btn {               /* .btn .btn--sm */
+/* Bouton de tri (cf _setSortBtn / _openSortMenu) : icône + « Tri : … », ouvre un menu. */
+.sort-btn {               /* .btn */
   gap: var(--space-2);
   flex: none;
 }
@@ -1111,6 +1103,19 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   color: var(--text-muted);
 }
 .fp-icons-breadcrumb.hidden { display: none; }
+/* Fil d'Ariane + bouton de tri sur la même rangée (demandé ; page Dossiers, Preset cases, menus Chemin et choix
+   d'un emplacement) : le trait passe sous toute la rangée ; chemin long : il passe à la ligne. */
+.crumb-row {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.crumb-row .fp-icons-breadcrumb { flex: 1; min-width: 0; border-bottom: none; }
+.crumb-row .fp-icons-crumb { white-space: normal; }
+.crumb-row .sort-btn { margin: var(--space-2) 0; }
+.fp-tree-frame .crumb-row { padding-right: var(--space-5); }
 .fp-icons-crumb {
   cursor: pointer;
   padding: var(--space-1) var(--space-1);
@@ -1782,7 +1787,6 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   padding: var(--space-1) var(--space-3);
   height: var(--btn-h);          /* hauteur d'un bouton normal (demandé) */
 }
-.subgrid-size-control .btn { --b-h: var(--btn-h-inset); } /* − / + réduits pour tenir dans le cadre */
 
 .subgrid-size-display {
   font-size: var(--fs-xs);
@@ -1899,11 +1903,12 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
 /* Menu "Chemin" (Bingo + Tier List) : hauteur bornée par JS (cf _positionPathMenu, le haut ne
    bouge jamais) — le débordement se gère par scroll interne, jamais en repoussant le haut. */
 .path-menu { overflow-y: auto; }
-/* Menu du gros bouton Chemin : taille fixe (demandé), même largeur que le bouton ; une hauteur fixe archives
-   masquées (3 lignes « à venir » + bouton), une autre archives affichées (scroll interne). */
-.path-menu--main { width: var(--path-w); max-width: calc(100vw - 2 * var(--space-4)); overflow-x: hidden; }
-.path-menu--main.tree-shown { height: var(--path-menu-h); }
-.path-menu--main .fp-icons-crumb { white-space: normal; }
+/* Menu du gros bouton Chemin : taille fixe (demandé), même largeur que le bouton. */
+.path-menu--main { display: flex; flex-direction: column; width: var(--path-w); height: var(--path-menu-h); max-width: calc(100vw - 2 * var(--space-4)); overflow-x: hidden; }
+/* Onglets Bingo / Tier List (modèle : onglets) toujours visibles en haut, seul le contenu défile (cf _openPathMenu). */
+.path-menu-tabs { flex-shrink: 0; margin-bottom: var(--space-3); }
+.path-menu-tabs .tab-btn { flex: 1 1 0; }
+.path-menu-body { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; }
 .ctx-menu-item {                 /* modèle : ligne de menu */
   display: block;
   width: 100%;
@@ -1927,21 +1932,11 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   white-space: nowrap;
 }
 /* Ligne « Aucun dossier ici » / « Aucun bingo » d'un menu vide (non cliquable) : texte « vide ». */
-/* Petit bouton de tri en haut du menu Chemin (cf _ensurePathMenuSortBtn). */
-.path-menu-sort-btn {            /* .btn .btn--xs */
-  display: flex;
-  gap: var(--space-2);
-  width: fit-content;
-  margin: 0 var(--space-4) var(--space-2) auto;
-}
-/* "Trier par" + bouton de tri des menus Chemin (cf _ensurePathMenuSortBtn) : à droite. */
-.path-menu-sort { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-3); margin: 0 var(--space-4) var(--space-2); }
-.path-menu-sort .path-menu-sort-btn { margin: 0; }
-/* Afficher/Masquer archives (cf _renderPathMenuTop) : toute la largeur du menu. */
-.path-menu-tree-toggle { display: flex; width: 100%; justify-content: center; }
-.path-menu-tree-toggle + .path-menu-sort { margin-top: var(--space-3); }
-/* Bingos/Templates à venir des menus Chemin : séparateur dessous, hauteur fixe de 3 lignes puis scroll */
+/* Séparateur des menus (cf addSep). */
 .path-menu-sep { height: 1px; background: var(--border); margin: var(--space-2) 0; }
+/* Bingos/Templates à venir du menu Chemin : cadre de la page Dossiers (.fp-recent), sur un fond différent de
+   celui du menu pour bien le distinguer (demandé) ; hauteur fixe de 3 lignes puis scroll. */
+.path-menu-recent { padding: var(--space-3); margin-bottom: var(--space-3); background: var(--surface); }
 .path-menu-recent-list { height: calc(3 * 28px); overflow-y: auto; }
 .path-menu-recent-list .tl-path-menu-row { height: 28px; padding-top: 0; padding-bottom: 0; }
 /* Template avec ses listes à côté de son nom : la ligne grandit si les boutons passent à la ligne. */
@@ -2220,7 +2215,6 @@ body.is-eyedropping .trash-panel-overlay { background: transparent; }
   gap: var(--space-3);
   justify-content: flex-end;
 }
-.element-preset-delete-confirm .btn { --b-h: var(--btn-h-sm); }
 .element-presets-pane .elements-list {
   flex: 1;
   min-height: 0;
@@ -2369,13 +2363,14 @@ body.is-eyedropping .trash-panel-overlay { background: transparent; }
   flex-wrap: wrap;
   gap: var(--space-3);
 }
-.prefs-chip {
-  padding: var(--space-3) var(--space-5);
+.prefs-chip {              /* hauteur et texte d'un bouton normal (demandé) */
+  height: var(--btn-h);
+  padding: 0 var(--space-5);
   border-radius: var(--radius-full);
   background: var(--surface-2);
   border: 1px solid var(--border);
   color: inherit;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   cursor: pointer;
   transition: border-color var(--dur), color var(--dur), background var(--dur);
 }
@@ -3135,7 +3130,7 @@ body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
   gap: var(--space-4);
   margin-left: auto;
 }
-/* 2e rangée : Trier par à gauche, Taille + Noms plaqués à droite. */
+/* 2e rangée : bouton de tri à gauche, Taille + Noms plaqués à droite. */
 .tl-unplaced-header-row--tools { justify-content: flex-start; }
 .tl-unplaced-header-row--tools .tl-toggle-label { margin-left: auto; }
 .tl-unplaced-header-row--top-spacer { display: none; }
@@ -3414,7 +3409,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 }
 .color-picker-modes { flex-shrink: 0; }   /* modèle : onglets */
 .color-picker-eyedropper { flex-shrink: 0; }
-.color-picker-code {             /* .field .field--sm */
+.color-picker-code {             /* .field */
   flex: 1;
   min-width: 0;
 }
@@ -3568,13 +3563,12 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 /* Fil d'Ariane "Racine \ …" en haut des menus de choix de dossier (cf _menuBreadcrumbEl) : même rendu
    que celui du cadre Dossiers, sans marge latérale en trop dans un menu. */
 .menu-breadcrumb { padding: var(--space-2) var(--space-3) var(--space-3); }
-.path-menu .menu-breadcrumb { margin: 0 var(--space-2); }
+.path-menu .crumb-row { margin: 0 var(--space-2); }
 /* Menus de choix d'un emplacement (cf _renderPickMenu) : taille fixe ; seule la partie centrale (boutons du
    niveau ouvert) défile, tri / fil d'Ariane en haut et boutons du bas toujours visibles. */
 .pick-menu { width: var(--path-w); max-width: calc(100vw - 2 * var(--space-4)); }
 .pick-menu:not(.hidden) { display: flex; flex-direction: column; height: var(--pick-menu-h); overflow: hidden; }
 .pick-menu > * { flex-shrink: 0; }
-.pick-menu .fp-icons-crumb { white-space: normal; }
 .pick-menu > .pick-menu-level { flex: 1; min-height: 0; overflow-y: auto; }
 .pick-menu-footer { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); }
 .pick-menu-footer .btn { justify-content: center; }

@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=3" />
   <link rel="icon" type="image/png" href="icons/icon-192.png?v=3" />
   <meta name="theme-color" content="#0a0e16" />
-  <link rel="stylesheet" href="style.css?v=532" />
+  <link rel="stylesheet" href="style.css?v=537" />
   <link rel="preload" href="fonts/Brygada%201918/brygada-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/Figtree/figtree-latin.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Firebase SDK (compat) -->
@@ -75,17 +75,16 @@
           </div>
           <div class="folders-panel-scroll">
             <div id="folders-panel-recent" class="fp-recent"></div>
-            <div class="folders-panel-sort">
-              <span class="sort-label">Trier par</span>
-              <button type="button" id="folders-sort-btn" class="btn btn--sm sort-btn"></button>
-            </div>
             <div class="fp-tree-frame">
               <div class="fp-tree-frame-header">
                 <div class="fp-tree-frame-title" id="fp-tree-frame-title">Dossiers</div>
                 <button class="btn btn--folder btn-new-folder-in-grids" id="btn-new-folder-in-grids" title="Nouveau dossier"><span>+ Dossier</span></button>
                 <button class="btn btn--plus fp-tree-frame-btn-new" id="btn-new-bingo-folder-small" title="Nouveau Bingo">+ Bingo</button>
               </div>
-              <div id="fp-icons-breadcrumb" class="fp-icons-breadcrumb"></div>
+              <div class="crumb-row">
+                <div id="fp-icons-breadcrumb" class="fp-icons-breadcrumb"></div>
+                <button type="button" id="folders-sort-btn" class="btn sort-btn"></button>
+              </div>
               <div id="folders-panel-tree" class="folders-panel-tree"></div>
             </div>
           </div>
@@ -100,17 +99,16 @@
           </div>
           <div class="folders-panel-scroll">
             <div id="tl-folders-panel-recent" class="fp-recent"></div>
-            <div class="folders-panel-sort">
-              <span class="sort-label">Trier par</span>
-              <button type="button" id="tl-folders-sort-btn" class="btn btn--sm sort-btn"></button>
-            </div>
             <div class="fp-tree-frame">
               <div class="fp-tree-frame-header">
                 <div class="fp-tree-frame-title">Dossiers</div>
                 <button id="tl-btn-new-folder" class="btn btn--folder tl-btn-new-folder" title="Créer un nouveau dossier">+ Dossier</button>
                 <button class="btn btn--plus fp-tree-frame-btn-new" id="tl-btn-new-template-small" title="Créer un nouveau template">+ Template</button>
               </div>
-              <div id="tl-icons-breadcrumb" class="fp-icons-breadcrumb"></div>
+              <div class="crumb-row">
+                <div id="tl-icons-breadcrumb" class="fp-icons-breadcrumb"></div>
+                <button type="button" id="tl-folders-sort-btn" class="btn sort-btn"></button>
+              </div>
               <div id="tl-list" class="tl-list folders-panel-tree"></div>
             </div>
           </div>
@@ -249,10 +247,9 @@
                         <button type="button" id="tl-btn-export-images" class="btn hidden" title="Exporter toutes les images du template (fichier .zip)"><i data-lucide="images"></i> Exporter images</button>
                       </span>
                     </div>
-                    <!-- Rangée du dessous, depuis la gauche : Trier par, Taille (Noms : commun avec les tiers, panneau Affichage) -->
+                    <!-- Rangée du dessous, depuis la gauche : Tri, Taille (Noms : commun avec les tiers, panneau Affichage) -->
                     <div class="tl-unplaced-header-row tl-unplaced-header-row--tools">
-                      <span class="sort-label">Trier par</span>
-                      <button id="tl-unplaced-sort-btn" class="btn tl-unplaced-sort-btn" title="Trier les éléments non placés"><i data-lucide="hand"></i> Manuel</button>
+                      <button id="tl-unplaced-sort-btn" class="btn tl-unplaced-sort-btn" title="Trier les éléments non placés"><i data-lucide="hand"></i> Tri : Manuel</button>
                       <label class="tl-toggle-label" title="Régler la taille des images du cadre Éléments non placés (100–200 px)">
                         <span class="tl-toggle-label-head">Taille <input type="number" id="tl-unplaced-img-size-value-input" min="100" max="200" value="100" class="field tl-split-value-input" /></span>
                         <div class="tl-toggle-label-slider-row">
@@ -305,10 +302,6 @@
       <div class="bingo-hero" id="bingo-hero">
         <button class="btn btn--lg bingo-hero-path" id="btn-path-dropdown" title="Aller à un dossier&#10;Clic droit : options du dossier affiché"><i data-lucide="folder"></i> <span id="path-dropdown-label"></span></button>
       </div>
-
-      <!-- Menu déroulant Chemin (mode normal) : arborescence pliable/dépliable des dossiers,
-           même comportement que le bouton Chemin de la partie Tier List. -->
-      <div id="path-dropdown-menu" class="ctx-menu path-menu path-menu--main hidden"></div>
 
       <div class="bingo-layout" id="bingo-layout">
 
@@ -731,9 +724,9 @@
         <div class="creation-tools-row" id="bingo-creation-group">
           <button class="btn tl-shrink-0" id="btn-grids-dropdown" title="Gérer les grilles : affichage, favorite, renommer, supprimer, ajouter"><i data-lucide="grid-3x3"></i> Grilles</button>
           <div class="subgrid-size-control" id="global-size-control" title="Redimensionner toutes les grilles affichées">
-            <button class="btn btn--sm btn--square" id="btn-size-minus" title="Réduire les grilles"><i data-lucide="minus"></i></button>
+            <button class="btn btn--xs btn--square" id="btn-size-minus" title="Réduire les grilles"><i data-lucide="minus"></i></button>
             <span id="grid-size-display" class="subgrid-size-display">4×4</span>
-            <button class="btn btn--sm btn--square" id="btn-size-plus" title="Agrandir les grilles"><i data-lucide="plus"></i></button>
+            <button class="btn btn--xs btn--square" id="btn-size-plus" title="Agrandir les grilles"><i data-lucide="plus"></i></button>
           </div>
           <button class="btn btn--accent tl-shrink-0" id="btn-generate" title="Générer aléatoirement toutes les grilles affichées"><i data-lucide="dices"></i> Générer</button>
         </div>
@@ -769,7 +762,7 @@
           <label class="cases-select-all"><input type="checkbox" id="cases-select-all" class="cases-sel-check"> Tout</label>
           <div class="folders-panel-sort">
             <label for="elements-filter-tag-select">Tag</label>
-            <select id="elements-filter-tag-select" class="field field--sm folders-sort-select">
+            <select id="elements-filter-tag-select" class="field folders-sort-select">
               <option value="">Tous</option>
             </select>
           </div>
@@ -816,11 +809,10 @@
           <button class="btn btn--folder" id="btn-new-element-preset-folder">+ Dossier</button>
           <button class="btn btn--plus" id="btn-new-element-preset">+ Preset</button>
         </div>
-        <div class="folders-panel-sort element-presets-row">
-          <span class="sort-label">Trier par</span>
-          <button type="button" id="element-presets-sort-btn" class="btn btn--sm sort-btn"></button>
+        <div class="crumb-row">
+          <div id="element-presets-breadcrumb" class="fp-icons-breadcrumb"></div>
+          <button type="button" id="element-presets-sort-btn" class="btn sort-btn"></button>
         </div>
-        <div id="element-presets-breadcrumb" class="fp-icons-breadcrumb"></div>
         <div id="element-presets-general" class="element-presets-general"></div>
         <div id="element-presets-list" class="element-presets-list"></div>
       </div>
@@ -831,10 +823,7 @@
         <input type="text" id="element-preset-edit-name" class="field modal-text-input" placeholder="Nom du preset..." maxlength="40" />
         <div class="element-presets-row element-presets-pane-tools element-preset-edit-only">
           <button class="btn btn--plus" id="btn-element-preset-from-target" title="Ajouter les cases du dossier cible">+ Depuis la cible</button>
-          <div class="folders-panel-sort">
-            <span class="sort-label">Trier par</span>
-            <button type="button" id="element-preset-cases-sort-btn" class="btn btn--sm sort-btn"></button>
-          </div>
+          <button type="button" id="element-preset-cases-sort-btn" class="btn sort-btn"></button>
         </div>
         <div class="add-element-form element-preset-edit-only">
           <input class="field" type="text" id="element-preset-edit-input" placeholder="Ajouter ou rechercher une case..." maxlength="80" />
@@ -1073,6 +1062,6 @@
     firebase.initializeApp(firebaseConfig);
     window._db = firebase.database();
   </script>
-  <script src="app.js?v=659"></script>
+  <script src="app.js?v=663"></script>
 </body>
 </html>
