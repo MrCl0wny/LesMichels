@@ -902,13 +902,13 @@
       </div>
       <div class="modal-body">
         <div class="prefs-section">
-          <div class="prefs-section-title"><i data-lucide="star"></i> Grille favorite par défaut</div>          <div class="prefs-chips">
-            <button type="button" class="prefs-chip" data-value="">Aucune</button>
+          <div class="prefs-section-title"><i data-lucide="star"></i> Favori par défaut (grilles et tier lists)</div>          <div class="prefs-chips">
+            <button type="button" class="prefs-chip" data-value="">Aucun</button>
             <button type="button" class="prefs-chip" data-value="Jérôme">Jérôme</button>
             <button type="button" class="prefs-chip" data-value="Adrien">Adrien</button>
             <button type="button" class="prefs-chip" data-value="Damien">Damien</button>
           </div>
-          <input type="text" id="prefs-fav-title-input" class="field modal-text-input" placeholder="Ou saisir un autre titre..." maxlength="60" />
+          <input type="text" id="prefs-fav-title-input" class="field modal-text-input" placeholder="Ou saisir un autre nom..." maxlength="60" />
         </div>
       </div>
     </div>
@@ -1062,6 +1062,6 @@
     firebase.initializeApp(firebaseConfig);
     window._db = firebase.database();
   </script>
-  <script src="app.js?v=663"></script>
+  <script src="app.js?v=664"></script>
 </body>
 </html>

@@ -347,6 +347,8 @@ function setupAuth() {
       _selectedGridsByFolder = {};
       _mainGridByFolder = {};
       _localFavGridTitle = '';
+      _tlLastByGroup = {};
+      _tlLastModeByList = {};
       _selectedGridIds = [];
       _tlLocalShowLabels       = null;
       _tlLocalImgSize          = null;
@@ -649,7 +651,8 @@ function loadLocalSelectedGridsForFolder(folderId) {
 let _mainGridByFolder = {};
 
 // Préférences "grille favorite" (= grille principale) — modal Préférences :
-// _localFavGridTitle : titre de grille mis en favori par défaut dans chaque bingo ('' = aucun).
+// _localFavGridTitle : titre de grille mis en favori par défaut dans chaque bingo ('' = aucun) ; sert
+// aussi à choisir la liste ouverte à la première visite d'un groupe Tier List (cf _tlFirstVisitId).
 // La favorite est toujours à gauche des autres grilles (imposé à tous, sans réglage).
 // Un choix explicite (étoile) dans un dossier prime toujours sur le titre par défaut ; retirer l'étoile
 // stocke _MAIN_GRID_NONE (et non une suppression), sinon le titre par défaut la remettrait aussitôt.
@@ -1069,7 +1072,8 @@ function renderCurrentEventButton() {
 }
 
 // Va sur la soirée en cours (gros bouton en haut à gauche). Soirée Tier List : directement la dernière page
-// de ce groupe (template ou liste) visitée par l'utilisateur, sinon le template ; jamais de choix (demandé).
+// de ce groupe (template ou liste) visitée par l'utilisateur, sinon sa liste favorite (cf _tlFirstVisitId),
+// sinon le template ; jamais de choix (demandé).
 function _goToCurrentEvent() {
   if (state.currentEventTierlistId) {
     const ceTl = tlState.tierlists.find(t => t.id === state.currentEventTierlistId && !t.archived);
@@ -1152,7 +1156,9 @@ document.getElementById('header-current-event')?.addEventListener('click', _goTo
 
 // Ouvre une liste (ou un template) Tier List depuis n'importe quelle page : liste active posée AVANT le
 // changement de page, pour que _switchPage charge son groupe puis fasse le rendu (_tlLoadActivePageContent).
+// Template d'un groupe jamais visité : ouvre plutôt la liste favorite (cf _tlFirstVisitId).
 function _tlGoToTierlistFromAnyPage(id) {
+  id = _tlFirstVisitId(id);
   const tl = tlState.tierlists.find(t => t.id === id);
   const root = tl ? _tlGroupRoot(tl) : null;
   if (root && root.folderId) _tlExpandFolderAncestors(root.folderId);
@@ -9696,6 +9702,16 @@ function _tlLastShownInGroup(rootId) {
   const last = _tlLastByGroup[rootId];
   return (last && tlState.tierlists.find(t => t.id === last.id && !t.archived && _tlGroupRoot(t).id === rootId)) || null;
 }
+// Première visite d'un groupe (demandé) : au lieu du template, la liste qui porte le nom du favori par
+// défaut des Préférences (cf _localFavGridTitle), s'il y en a une. Groupe déjà visité ou affiché, ou id
+// d'une liste : id inchangé.
+function _tlFirstVisitId(id) {
+  const wanted = _normalizeGridTitle(_localFavGridTitle);
+  const tpl = tlState.tierlists.find(t => t.id === id);
+  if (!wanted || !tpl || !tpl.isTemplate || _tlLastByGroup[id] || _tlShownList?.rootId === id) return id;
+  const fav = _tlListsOfTemplate(id).find(t => _normalizeGridTitle(t.name) === wanted);
+  return fav ? fav.id : id;
+}
 // Mode à prendre quand la liste affichée change (appelée par tlRender, page Tier List visible, groupe
 // chargé) ; null = rien à faire (Classique, ou mode actuel déjà bon). Demandé :
 // - liste ouverte en arrivant de l'extérieur de son groupe (autre groupe, autre page, ouverture de
@@ -14690,15 +14706,15 @@ function _tlSelectInitialTierlistIfNeeded() {
     const still = tlState.tierlists.find(t => t.id === _tlLocalActiveTierlistId && !t.archived);
     if (!still) {
       const first = tlState.tierlists.find(t => !t.archived);
-      _tlLocalActiveTierlistId = first ? first.id : null;
+      _tlLocalActiveTierlistId = first ? _tlFirstVisitId(first.id) : null;
       if (_tlLocalActiveTierlistId) saveUserPrefs({ tlActiveTierlistId: _tlLocalActiveTierlistId });
     }
   } else if (!_tlLocalNoSelection && !_tlLocalActiveTierlistId) {
     // Première connexion / première fois : sélectionner la première tierlist dispo
     const first = tlState.tierlists.find(t => !t.archived);
     if (first) {
-      _tlLocalActiveTierlistId = first.id;
-      saveUserPrefs({ tlActiveTierlistId: first.id, tlNoSelection: false });
+      _tlLocalActiveTierlistId = _tlFirstVisitId(first.id);
+      saveUserPrefs({ tlActiveTierlistId: _tlLocalActiveTierlistId, tlNoSelection: false });
     }
   }
 }
@@ -14817,16 +14833,6 @@ async function _homeGoToBingoFolder(folderId) {
   saveUserPrefs({ activePage: 'bingo' });
 }
 
-function _homeGoToTlTierlist(tl) {
-  const root = typeof _tlGroupRoot === 'function' ? _tlGroupRoot(tl) : tl;
-  if (tl.folderId) _tlExpandFolderAncestors(tl.folderId);
-  _tlLocalActiveTierlistId = root.id;
-  _tlLocalNoSelection = false;
-  saveUserPrefs({ activePage: 'tierlist', tlActiveTierlistId: root.id, tlNoSelection: false });
-  // Liste active posée AVANT le changement de page : _switchPage charge son groupe puis fait le rendu (un seul).
-  window._switchPage('tierlist');
-}
-
 // Ouverture de l'appli : aller directement sur la soirée en cours s'il y en a une (sinon on reste sur
 // Dossiers), une seule fois par chargement. Attend les prefs (qui fixent le bingo/la liste actifs) et
 // l'index Bingo (qui porte la soirée en cours), plus l'index Tier List si la soirée est une liste —
@@ -14843,18 +14849,20 @@ function _openCurrentEventAtStartupIfNeeded() {
     ? tlState.tierlists.find(t => t.id === state.currentEventTierlistId && !t.archived) : null;
   if (tl && !_tlGroupRoot(tl).softArchived) {   // archivée : pas une soirée en cours
     // Liste active posée AVANT le changement de page, pour que son contenu soit chargé par _switchPage :
-    // la dernière liste affichée de ce groupe (si elle existe encore), sinon le template.
+    // la dernière liste affichée de ce groupe (si elle existe encore), sinon sa liste favorite (première
+    // visite, cf _tlFirstVisitId), sinon le template.
     const rootId = _tlGroupRoot(tl).id;
     const last = _tlLastByGroup[rootId];
     const lastTl = _tlLastShownInGroup(rootId);
     _tlLocalActiveTierlistId = rootId;
     _tlLocalNoSelection = false;
-    if (lastTl) _tlGoToTierlistFromAnyPage(lastTl.id);
-    else _homeGoToTlTierlist(tl);
+    _tlGoToTierlistFromAnyPage(lastTl ? lastTl.id : rootId);
     _tlEnsureGroupLoaded(rootId).catch(() => {}).then(() => {
       _tlLastByGroupReady = true;
       // Puis son dernier mode (Comparaison/Diaporama), s'il est encore possible (cf _tlSetMode).
       if (lastTl && last.mode && last.mode !== 'classic' && _tlLocalActiveTierlistId === lastTl.id) _tlSetMode(last.mode);
+      // Déjà affichée avant que le souvenir soit actif : retenir la visite (sinon encore « première visite »).
+      if (!lastTl) _tlRememberLastInGroup(tlActiveTierlist());
       _revealApp();
     });
     return;
