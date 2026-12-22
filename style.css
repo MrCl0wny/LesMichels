@@ -117,7 +117,7 @@
   --accent:     oklch(75% 0.18 55);        /* boutons vifs : soirée en cours, Création, Générer */
   --add:        oklch(70% 0.14 150);       /* boutons et lignes de menu « + … », élément encadré placé dans toutes les listes (Tier List) */
   --danger:     oklch(43% 0.18 30);        /* supprimer, erreurs */
-  --checked:    oklch(60% 0.14 150);       /* cases cochées et cases d'une ligne de bingo (voile plus dense) */
+  --checked:    oklch(60% 0.14 150);       /* cases cochées et cases d'une ligne de bingo (voile plus dense), compteur « BINGO x n ! » */
   --logo:       oklch(75% 0.18 55);        /* "Michels" du logo */
 
   /* Dosages, communs à toutes les couleurs vives */
@@ -185,6 +185,9 @@
   /* ══════════ ANIMATIONS ══════════ */
   --dur:        0s;                  /* durée unique de toutes les animations : 0 = tout instantané (choix de l'utilisateur, 0.15s ressenti comme de la latence) */
   --transition: var(--dur) ease;     /* « tout ce qui change » */
+  --pulse-dur:    1.2s;              /* pulsation des boutons vifs cliquables : durée d'un battement */
+  --pulse-bright: 1.3;               /* pulsation des boutons vifs cliquables : éclaircissement au plus fort */
+  --pulse-halo:   14px;              /* pulsation des boutons vifs cliquables : taille du halo au plus fort */
 
   /* ══════════ COUCHES (qui passe devant qui, du plus bas au plus haut) ══════════
      Les 4 premières ne comptent qu'à l'intérieur de leur élément (carte, cadre, fenêtre). */
@@ -240,7 +243,6 @@ button, input, select, textarea { font-family: inherit; }
 .grid-tab-ctx-btn [data-lucide],
 .grid-tab-main-btn [data-lucide],
 .tl-btn-add-image [data-lucide],
-.tree-arrow [data-lucide],
 .sort-btn [data-lucide],
 .tl-unplaced-sort-btn [data-lucide],
 .fp-folder-ctx-btn [data-lucide],
@@ -261,7 +263,6 @@ button, input, select, textarea { font-family: inherit; }
 /* Icônes dans un bouton qui n'est pas en flex : centrées sur la hauteur du texte. */
 .grid-tab-ctx-btn [data-lucide],
 .grid-tab-main-btn [data-lucide],
-.tree-arrow [data-lucide],
 .fp-folder-ctx-btn [data-lucide],
 .elem-menu-btn [data-lucide],
 .grid-tab-del-btn [data-lucide],
@@ -370,13 +371,12 @@ body {
   --b-bg: var(--danger-deep);  --b-border: var(--danger-deep);
   --b-bg-hover: var(--danger-deep);  --b-border-hover: var(--danger-deep);
 }
-/* Bouton vif (fond plein --accent-deep et contour --accent, sans halo : plus voyant que les autres boutons
+/* Bouton vif (fond plein --accent-deep et contour --accent, halo seulement dans la pulsation ci-dessous : plus voyant que les autres boutons
    pleins, texte blanc lisible). Création le prend selon son état (classes
-   posées par app.js, cf updateCreationButton / _setBingoCreationOpen) : à ouvrir (grille à générer) ou
-   ouvert — jamais quand on ne peut pas le quitter (désactivé, il reste alors neutre et transparent). */
+   posées par app.js, cf updateCreationButton / _setBingoCreationOpen) : seulement à ouvrir (grille à
+   générer) ; neutre quand le modal Création est ouvert (demandé) ou que le bouton est désactivé. */
 .btn--accent,
-#btn-bingo-creation.btn-creation-needed:not(:disabled),
-#btn-bingo-creation[aria-expanded="true"]:not(:disabled) {
+#btn-bingo-creation.btn-creation-needed:not(:disabled):not([aria-expanded="true"]) {
   --b-bg: var(--accent-deep);  --b-border: var(--accent);
   --b-bg-hover: var(--accent-deep);  --b-border-hover: var(--accent);
 }
@@ -385,8 +385,19 @@ body {
 .btn--folder:hover:not(:disabled),
 .btn--danger:hover:not(:disabled),
 .btn--accent:hover:not(:disabled),
-#btn-bingo-creation.btn-creation-needed:hover:not(:disabled),
-#btn-bingo-creation[aria-expanded="true"]:hover:not(:disabled) { filter: brightness(1.1); }
+#btn-bingo-creation.btn-creation-needed:hover:not(:disabled):not([aria-expanded="true"]) { filter: brightness(1.1); }
+/* Boutons vifs cliquables : pulsation de la luminosité + halo de leur couleur (demandé ; rien ne bouge
+   ni ne grossit). Arrêtée au survol (l'éclaircissement du survol reprend la main). Générer : seulement
+   quand les grilles affichées sont à générer (.btn-generate-needed), pas quand tout est déjà généré. */
+@keyframes btn-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  50% { filter: brightness(var(--pulse-bright)); box-shadow: 0 0 var(--pulse-halo) calc(var(--pulse-halo) / 4) var(--accent); }
+}
+.btn--accent:not(:disabled):not(.btn-disabled),
+#btn-bingo-creation.btn-creation-needed:not(:disabled):not([aria-expanded="true"]) { animation: btn-pulse var(--pulse-dur) ease-in-out infinite; }
+.btn--accent:hover:not(:disabled):not(.btn-disabled),
+#btn-bingo-creation.btn-creation-needed:hover:not(:disabled):not([aria-expanded="true"]),
+#btn-generate:not(.btn-generate-needed) { animation: none; }
 
 /* ── PETIT BOUTON D'ICÔNE SEULE (⋮, croix, étoile) : class="icon-btn" ou l'une des classes ci-dessous.
    Sans fond, gris discret ; survol = gris plus clair + fond plus clair. Croix de suppression : rouge au
@@ -581,9 +592,7 @@ input[type="radio"] { accent-color: var(--select); }
    Dans un menu (Emplacement), elle prend le modèle des lignes de menu (cf MENU). ── */
 .fp-folder-row,
 .fp-recent-row,
-.element-item,
-.tree-node-row,
-.tree-leaf-row {
+.element-item {
   padding: var(--space-3) var(--space-5);
   background: none;
   border: 1px solid transparent;
@@ -592,15 +601,11 @@ input[type="radio"] { accent-color: var(--select); }
 }
 .fp-folder-row:hover,
 .fp-recent-row:hover,
-.element-item:hover,
-.tree-node-row:hover,
-.tree-leaf-row:hover { background: var(--surface-3); }
+.element-item:hover { background: var(--surface-3); }
 /* Texte d'une ligne (listes et menus). */
 .fp-folder-name,
 .fp-recent-path,
-.element-text,
-.tree-node-label,
-.tree-leaf-label { font-size: var(--fs-sm); color: var(--text); }
+.element-text { font-size: var(--fs-sm); color: var(--text); }
 /* Ligne archivée : transparente (même réglage partout). */
 .fp-folder-row.is-archived,
 .tl-path-menu-row.is-archived,
@@ -615,8 +620,7 @@ input[type="radio"] { accent-color: var(--select); }
 .tl-unplaced-label,
 .tl-unplaced-count,
 .tl-color-picker-label,
-.modal-header h3,
-.trash-panel .folders-panel-title {
+.modal-header h3 {
   font-size: var(--fs-2xs);
   text-transform: uppercase;
   letter-spacing: var(--caps-tracking);
@@ -643,7 +647,6 @@ input[type="radio"] { accent-color: var(--select); }
 /* Textes « vide » (« Aucun dossier ici », « Vide. », « Aucune case trouvée »…) : gris, en italique,
    taille du texte des lignes. */
 .fp-empty,
-.archived-empty,
 .element-presets-empty,
 .bingo-stats-empty,
 .no-grid-msg,
@@ -867,8 +870,8 @@ body.app-loading .page-profile-btn { visibility: hidden; }
 }
 /* Couleurs du bouton Création (neutre / mis en valeur) : cf .btn--accent (composants communs, début de fichier). */
 
-/* Outils des grilles du modal Création (Grilles, Taille, Générer) : une rangée centrée, au-dessus de
-   la barre d'ajout/recherche de case. */
+/* Outils du modal Création (Grilles, Taille, Presets cases) : une rangée centrée, au-dessus de
+   la barre d'ajout/recherche de case. Générer est dans la rangée du titre, tout à droite. */
 .creation-tools-row {
   display: flex;
   align-items: center;
@@ -977,6 +980,10 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   gap: var(--space-2);
   flex: none;
 }
+/* Tous les libellés de tri superposés, seul celui du mode choisi visible : largeur fixe = le plus long (demandé). */
+.sort-btn-labels { display: inline-grid; }
+.sort-btn-label { grid-area: 1 / 1; }
+.sort-btn-label:not(.is-current) { visibility: hidden; }
 
 /* Cadre englobant l'arbre de dossiers, avec titre — lui seul scrolle en interne, pour que Récents
    et le tri restent toujours visibles en haut du panneau même avec beaucoup de dossiers. */
@@ -1033,10 +1040,9 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   grid-template-columns: 1fr 1fr;
   gap: var(--space-6);
 }
-/* Preset / Archives / Corbeille : dans le header de chaque colonne (Bingo, Tier List). Neutres
+/* Presets : dans le header de chaque colonne (Bingo, Tier List). Neutres
    (sans couleur) pour ne pas détourner l'attention du bouton soirée en cours. */
-.folders-page-btn-presets,
-.folders-page-btn-trash {
+.folders-page-btn-presets {
   flex-shrink: 0;
   gap: var(--space-3);
 }
@@ -1346,20 +1352,19 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
   min-width: 0;
 }
 
+/* Presets cases : dans la rangée Grilles · Taille · Presets cases du modal Création. */
 #btn-presets-elements-panel {    /* .btn */
-  flex: 1;
+  flex: none;
   gap: var(--space-3);
 }
-/* Activer / Archiver / Supprimer (cases cochées) : même rangée que Preset, texte seul, le plus
-   étroits possible (la rangée fixe la largeur minimale du panneau Cases). */
-/* Même taille que Preset (bouton normal, demandé) — largeur selon le texte. */
+/* Activer / Archiver / Supprimer (cases cochées) : texte seul, le plus étroits possible (la rangée
+   fixe la largeur minimale du panneau Cases). */
+/* Même taille que Presets cases (bouton normal, demandé) — largeur selon le texte. */
 .cases-bulk-btn {                /* .btn */
   flex: none;
   gap: var(--space-3);
 }
 .cases-bulk-btn [data-lucide] { flex-shrink: 0; }
-/* Preset : dans la rangée du titre du modal Création, tout à droite. */
-.modal-header #btn-presets-elements-panel { flex: none; }
 .cases-bulk-row { justify-content: center; }
 
 .cases-bulk-confirm { margin: -6px 0 var(--space-6); }
@@ -1744,6 +1749,16 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
 }
 .grid-view-title-row > .grid-view-title-input { grid-column: 2; grid-row: 1; }
 .grid-view-title-row > .grid-title-main-btn { grid-column: 3; grid-row: 1; }
+/* « BINGO x n ! » : nombre de lignes complétées, en haut à droite de la grille. */
+.grid-view-title-row > .grid-view-line-count {
+  grid-column: 4;
+  grid-row: 1;
+  justify-self: end;
+  white-space: nowrap;
+  font-family: var(--font-title);
+  font-size: clamp(0.75rem, 4.5cqi, 1.1rem);
+  color: var(--checked);
+}
 
 .grid-view-title-input {
   font-family: var(--font-title);
@@ -1962,8 +1977,7 @@ body.compare-tierlist-mode .tl-compare-only { display: flex; }
   justify-content: center;
 }
 /* Pipette du sélecteur de couleur en cours : plus aucun voile sombre (vraie couleur de la page). */
-body.is-eyedropping .modal-overlay,
-body.is-eyedropping .trash-panel-overlay { background: transparent; }
+body.is-eyedropping .modal-overlay { background: transparent; }
 
 .modal-box {                     /* modèle : panneau */
   padding: var(--space-7);
@@ -1978,8 +1992,7 @@ body.is-eyedropping .trash-panel-overlay { background: transparent; }
   justify-content: space-between;
   margin-bottom: var(--space-6);
 }
-.modal-header h3,
-.trash-panel .folders-panel-title { font-family: var(--font-title); font-size: var(--fs-md); }   /* modèle : petit titre en MAJUSCULES, en plus gros (Corbeille comprise) */
+.modal-header h3 { font-family: var(--font-title); font-size: var(--fs-md); }   /* modèle : petit titre en MAJUSCULES, en plus gros */
 
 .modal-items-list {
   display: flex;
@@ -1988,7 +2001,6 @@ body.is-eyedropping .trash-panel-overlay { background: transparent; }
   max-height: 360px;
   overflow-y: auto;
 }
-.trash-panel .modal-items-list { gap: 0; }   /* Corbeille : lignes collées (cf LIGNE DE LISTE) */
 
 .modal-item-row {
   display: flex;
@@ -2053,11 +2065,6 @@ body.is-eyedropping .trash-panel-overlay { background: transparent; }
 /* Nom d'un tier (clic = renommer) et son champ de renommage : prennent toute la place libre. */
 .tl-preset-edit-row .tl-preset-row-name { flex: 1; cursor: text; }
 .tl-preset-edit-row .modal-text-input { flex: 1; }
-
-.archived-empty {
-  text-align: center;
-  padding: var(--space-7) 0;
-}
 
 /* ── Modal nouveau thème ── */
 .modal-box-sm {
@@ -3564,6 +3571,16 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
    que celui du cadre Dossiers, sans marge latérale en trop dans un menu. */
 .menu-breadcrumb { padding: var(--space-2) var(--space-3) var(--space-3); }
 .path-menu .crumb-row { margin: 0 var(--space-2); }
+/* Menu Chemin : rangée au-dessus du fil d'Ariane, à droite : tri, « + Dossier », « + Bingo »/« + Template »
+   (comme la rangée du titre du cadre Dossiers, cf .fp-tree-frame-header). */
+.menu-tools-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  margin: 0 var(--space-2) var(--space-2);
+}
+.menu-tools-row .btn { flex-shrink: 0; }
 /* Menus de choix d'un emplacement (cf _renderPickMenu) : taille fixe ; seule la partie centrale (boutons du
    niveau ouvert) défile, tri / fil d'Ariane en haut et boutons du bas toujours visibles. */
 .pick-menu { width: var(--path-w); max-width: calc(100vw - 2 * var(--space-4)); }
@@ -3672,37 +3689,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   text-align: left;
 }
 
-/* ── Archives & Corbeille : modaux fixes centrés (même base que .folders-panel pour le contenu
-   interne, mais comportement de modal classique — pas de drawer déplaçable, overlay derrière). ── */
-.trash-panel {
-  width: 360px;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-}
-.trash-panel-overlay {
-  position: fixed;
-  inset: 0;
-  background: var(--shade);
-  z-index: var(--z-modal);
-  visibility: hidden;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--transition), visibility var(--transition);
-}
-.trash-panel-overlay.open {
-  visibility: visible;
-  opacity: 1;
-  pointer-events: auto;
-}
-.modal-trash-actions-top {
-  margin: var(--space-6) 0;
-  display: flex;
-  justify-content: flex-end;
-}
-
-/* Confirmation "Vider la corbeille" inline (remplace le bouton sur place) — jamais un modal par-dessus
-   le drawer Corbeille, qui empilait deux fonds assombris au même endroit. */
+/* Confirmation en ligne (suppression des cases du modal Création) : texte puis boutons, à droite. */
 .trash-empty-confirm-inline {
   display: flex;
   flex-direction: column;
@@ -3714,62 +3701,4 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 .trash-empty-confirm-inline-actions {
   display: flex;
   gap: var(--space-4);
-}
-
-/* ── Arborescence Archives / Corbeille ── */
-
-.tree-node-row {                 /* modèle : ligne en carte */
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  cursor: default;
-}
-
-.tree-arrow {
-  font-size: var(--fs-2xs);
-  color: var(--text-muted);
-  cursor: pointer;
-  user-select: none;
-  transition: transform var(--dur);
-  flex-shrink: 0;
-  width: 16px;
-  display: inline-block;
-  text-align: center;
-}
-.tree-arrow.collapsed { transform: rotate(-90deg); }
-
-.tree-node-label {
-  flex: 1;
-  cursor: pointer;
-  user-select: none;
-}
-
-.tree-children {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-.tree-children.tree-hidden { display: none; }
-
-.tree-leaf-row {                 /* modèle : ligne en carte */
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.tree-leaf-icon {
-  font-size: var(--fs-2xs);
-  color: var(--text-muted);
-  flex-shrink: 0;
-  width: 10px;
-  text-align: center;
-}
-
-.tree-leaf-label { flex: 1; }
-
-.tree-leaf-actions {
-  display: flex;
-  gap: var(--space-3);
-  flex-shrink: 0;
-  margin-left: auto;
 }

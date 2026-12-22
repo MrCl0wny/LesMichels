@@ -61,6 +61,9 @@ document.addEventListener('DOMContentLoaded', () => {
   if (window.lucide) lucide.createIcons();
 });
 
+// Ajoutée à toute demande de confirmation d'une suppression : plus de corbeille, rien ne se récupère (demandé).
+const DELETE_IS_FINAL = 'Cette suppression est définitive.';
+
 // ──────────────────────────────────────────────
 // Clic en dehors du contenu d'un modal (sur l'overlay lui-même) = fermeture, pour tous les modaux
 // (délégation globale plutôt qu'un handler par modal). Les boutons croix/Annuler ont été retirés du
@@ -1334,14 +1337,9 @@ async function switchFolder(id) {
   renderGrid();
 }
 
-// async : le snapshot poussé en corbeille (trashPush) doit contenir le contenu lourd complet du
-// dossier ET de tous ses descendants bingo — sans ça une restauration ultérieure perdrait
-// elements/grids si le dossier n'était pas déjà chargé en mémoire.
+// Suppression DÉFINITIVE (plus de corbeille, demandé) : le dossier et tout son contenu disparaissent de
+// l'index. async : chargement du nouveau dossier actif si c'était lui qui était affiché.
 async function deleteFolder(id) {
-  const folder = findFolderById(state.folders, id);
-  if (folder) await _bingoEnsureFoldersLoaded(_collectBingoFolderIds(folder));
-  const folderForSnapshot = findFolderById(state.folders, id); // re-résoudre après l'await
-  if (folderForSnapshot) await trashPush({ type: 'folder', data: JSON.parse(JSON.stringify(folderForSnapshot)) });
   const parent = findParentFolder(state.folders, id);
   if (parent) {
     parent.folders = (parent.folders || []).filter(f => f.id !== id);
@@ -1365,10 +1363,8 @@ async function deleteFolder(id) {
       _bingoUpdateActiveSeasonSubscription();
     }
   }
-  // Ordre important : la corbeille D'ABORD, l'index ENSUITE — pour ne jamais perdre la
-  // trace du dossier supprimé si la 2e écriture échouait entre les deux. Les noeuds bingo/data/<id>
-  // des dossiers-bingo supprimés ne sont pas explicitement effacés (coût faible, laissés en place).
-  _bingoSaveTrash();
+  // Les noeuds bingo/data/<id> des dossiers-bingo supprimés ne sont pas explicitement effacés (coût
+  // faible, laissés en place).
   _bingoSaveIndex();
   renderAllFolders();
   renderElements();
@@ -1783,8 +1779,8 @@ let _bingoSuggestionsScopeId = null;   // id du dossier périmètre actuellement
 let _bingoSuggestionsHandler = null;
 
 // Parcourt récursivement un noeud dossier (et ses sous-dossiers) et retourne les ids de tous les
-// dossiers-bingo rencontrés (grilles.length > 0) — utilisé par duplicateFolder/deleteFolder/
-// trashRestore pour savoir quelles entrées bingo/data/<id> écrire ou charger.
+// dossiers-bingo rencontrés (grilles.length > 0) — utilisé par duplicateFolder pour savoir quelles
+// entrées bingo/data/<id> écrire ou charger.
 function _collectBingoFolderIds(folderNode) {
   const ids = [];
   if (!folderNode) return ids;
@@ -1909,11 +1905,6 @@ function _bingoSave(folderId) {
   _bingoSaveIndex();
 }
 
-function _bingoSaveTrash() {
-  if (_bingoRemoteUpdate || !_firebaseReady) return;
-  _dbBingoTrash.set(sanitizeForFirebase(state.trash || [])).catch(e => console.warn('Bingo trash save error:', e));
-}
-
 // Fusionne le contenu lourd reçu de bingo/data/<folderId> dans le dossier correspondant en mémoire.
 // Écrase grids[].archived avec la valeur de l'index (source de vérité pour ce flag, cf archiveFolder
 // qui ne réécrit que l'index) — sinon rouvrir un dossier archivé-puis-désarchivé pourrait réafficher
@@ -1995,101 +1986,6 @@ async function _bingoEnsureSeasonLoaded(folderId) {
   if (_isFolderBingo(folder)) ids.add(folder.id); // le dossier lui-même, même si scope = son parent
   if (_isFolderBingo(scope)) ids.add(scope.id);   // scope peut être bingo (bingo racine, pas de parent)
   await _bingoEnsureFoldersLoaded([...ids]);
-}
-
-// ──────────────────────────────────────────────
-// Corbeille (chargée à la demande, jamais de listener permanent — cf _dbBingoTrash.once ci-dessous)
-// ──────────────────────────────────────────────
-// _bingoSaveTrash() fait un .set() qui REMPLACE tout le noeud bingo/trash : sans garantie que
-// state.trash reflète l'état distant le plus récent, une suppression effectuée sans avoir jamais
-// chargé la corbeille dans cette session écraserait silencieusement le contenu déjà présent sur
-// Firebase. _bingoEnsureTrashLoaded() est donc appelée avant TOUTE écriture (push/restore/empty),
-// pas seulement à l'ouverture de la modale — .once() no-op si déjà chargée cette session.
-let _bingoTrashLoaded = false;
-let _bingoTrashLoadPromise = null;
-function _bingoEnsureTrashLoaded() {
-  if (_bingoTrashLoaded) return Promise.resolve();
-  if (_bingoTrashLoadPromise) return _bingoTrashLoadPromise;
-  _bingoTrashLoadPromise = _dbBingoTrash.once('value').then(snapshot => {
-    const val = snapshot.val();
-    state.trash = Array.isArray(val) ? val : (val ? Object.values(val) : []);
-    _bingoTrashLoaded = true;
-    _bingoTrashLoadPromise = null;
-  }).catch(e => { console.warn('Bingo trash load error:', e); _bingoTrashLoadPromise = null; });
-  return _bingoTrashLoadPromise;
-}
-
-async function trashPush(entry) {
-  await _bingoEnsureTrashLoaded();
-  if (!state.trash) state.trash = [];
-  // id stable : trashRestore le réutilise pour retrouver l'entrée après un await sans dépendre de
-  // sa position dans le tableau (le listener bingo/trash peut remplacer state.trash en entier entre-
-  // temps si un autre client modifie la corbeille pendant l'attente).
-  state.trash.push({ id: uid(), ...entry, deletedAt: Date.now() });
-}
-
-// async : le snapshot restauré (entry.data) contient déjà tout le contenu lourd (capturé au moment
-// de la suppression), donc pas d'attente pour LUI — mais restaurer une grille seule (entry.type ===
-// 'grid') l'insère dans folder.grids, qui doit être le VRAI tableau du dossier cible (chargé), sinon
-// la grille restaurée serait perdue à la prochaine fusion d'un snapshot data sur ce dossier.
-async function trashRestore(idx) {
-  await _bingoEnsureTrashLoaded();
-  if (!state.trash) return;
-  const entry = state.trash[idx];
-  if (!entry) return;
-  const entryId = entry.id; // capturé avant l'await — sert à retrouver l'entrée sans dépendre de idx
-
-  if (entry.type === 'grid') {
-    await _bingoEnsureFolderLoaded(entry.folderId || entry.themeId);
-  }
-
-  // Re-résoudre l'entrée par id (pas par idx) après l'éventuel await : le listener bingo/trash peut
-  // avoir remplacé state.trash en entier pendant l'attente (autre client qui vide/modifie la
-  // corbeille) — réindexer par position risquerait de restaurer/supprimer la mauvaise entrée.
-  const entryNowIdx = state.trash.findIndex(e => e.id === entryId);
-  if (entryNowIdx === -1) return;
-  const entryNow = state.trash[entryNowIdx];
-  state.trash.splice(entryNowIdx, 1);
-
-  const restoredBingoFolderIds = [];
-  if (entryNow.type === 'folder' || entryNow.type === 'theme') {
-    if (!state.folders) state.folders = [];
-    state.folders.push(entryNow.data);
-    restoredBingoFolderIds.push(..._collectBingoFolderIds(entryNow.data));
-  } else if (entryNow.type === 'subtheme') {
-    const parent = findFolderById(state.folders, entryNow.themeId);
-    if (parent) {
-      if (!parent.folders) parent.folders = [];
-      parent.folders.push(entryNow.data);
-      restoredBingoFolderIds.push(..._collectBingoFolderIds(entryNow.data));
-    }
-  } else if (entryNow.type === 'grid') {
-    const folder = findFolderById(state.folders, entryNow.folderId || entryNow.themeId);
-    if (folder) {
-      if (!folder.grids) folder.grids = [];
-      folder.grids.push(entryNow.data);
-      if (_isFolderBingo(folder)) restoredBingoFolderIds.push(folder.id);
-    }
-  }
-
-  // DATA avant INDEX (même règle que Tier List) : si la 2e écriture échouait,
-  // le contenu restauré resterait au moins présent dans son propre noeud data.
-  restoredBingoFolderIds.forEach(_bingoSaveFolder);
-  _bingoSaveTrash();
-  _bingoSaveIndex();
-  renderAllFolders();
-  renderGridsList();
-  renderGrid();
-  renderElements();
-  // Rendu de la liste de corbeille intégré ici (plutôt que laissé à la charge de chaque appelant) :
-  // devenue async (chargement d'un dossier cible pour restaurer une grille), un appelant qui enchaînait
-  // trashRestore(idx); renderTrashList(); de façon synchrone afficherait sinon un état pas encore à jour.
-  if (typeof renderTrashList === 'function') renderTrashList();
-}
-
-function trashEmpty() {
-  state.trash = [];
-  _bingoSaveTrash();
 }
 
 // ──────────────────────────────────────────────
@@ -2687,7 +2583,11 @@ function _renderPathMenuRows(menu, close) {
   const rootFolders = state.folders;
   menu.querySelectorAll('.tl-path-menu-row, .menu-breadcrumb, .fp-item-btns').forEach(el => el.remove());
   const rerender = () => _renderPathMenuRows(menu, close);
-  const sortMode = _ensureMenuCrumbRow(menu, 'bingoPathSortMode', rerender);
+  // « + Dossier » / « + Bingo » : mêmes actions que sur la page Dossiers, emplacement = dossier ouvert dans le menu.
+  const sortMode = _ensureMenuCrumbRow(menu, 'bingoPathSortMode', rerender, () => [
+    _pathMenuToolBtn('btn--folder', '+ Dossier', () => { const id = _pathMenuNavId || null; close(); openNewFolderModal(id, true); }),
+    _pathMenuToolBtn('btn--plus', '+ Bingo', () => { const id = _pathMenuNavId || null; close(); _homeNewGridAfterFolder = true; openNewThemeModal(id, true); }),
+  ]);
 
   // Bingo déjà affiché : fermer seulement (switchFolder sur le bingo actif renverrait à la Racine).
   // Depuis la page Tier List : y aller aussi (autre bingo : switchFolder charge et rend, _switchPage ne doit
@@ -2758,7 +2658,10 @@ function _setSortBtn(btn, mode, modes = _SORT_MODES) {
   if (!btn || btn.dataset.sortMode === mode) return;
   const m = modes.find(x => x[0] === mode) || modes[0];
   btn.dataset.sortMode = mode;
-  btn.innerHTML = _sortBtnHtml(m[1], m[2]);
+  // Libellés de tous les modes empilés au même endroit, seul celui du mode choisi visible : le bouton garde
+  // la largeur du plus long, quel que soit le tri choisi (demandé ; cf .sort-btn-labels).
+  const labels = modes.map(x => `<span class="sort-btn-label${x === m ? ' is-current' : ''}">Tri : ${x[1]}</span>`).join('');
+  btn.innerHTML = `<i data-lucide="${m[2]}"></i><span class="sort-btn-labels">${labels}</span>`;
   if (window.lucide) lucide.createIcons({ root: btn });
 }
 
@@ -2782,7 +2685,9 @@ function _openSortMenu(btn, modes, current, onPick) {
 // à chaque rendu), bouton de tri à droite, sur la même rangée (demandé).
 // Mémorisé dans le navigateur (comme le tri du panneau Dossiers, cf _folderSortMode) mais indépendant
 // de lui. Créé une seule fois par menu, seul le bouton est mis à jour à chaque rendu. Retourne le mode.
-function _ensureMenuCrumbRow(menu, storageKey, rerender) {
+// makeToolBtns (menu Chemin) : le tri passe dans une rangée AU-DESSUS du fil d'Ariane, à droite, suivi des
+// boutons qu'elle retourne (« + Dossier », « + Bingo »/« + Template », comme la page Dossiers, demandé).
+function _ensureMenuCrumbRow(menu, storageKey, rerender, makeToolBtns = null) {
   let btn = menu.querySelector('.sort-btn');
   if (!btn) {
     const wrap = document.createElement('div');
@@ -2797,12 +2702,30 @@ function _ensureMenuCrumbRow(menu, storageKey, rerender) {
         rerender();
       });
     });
-    wrap.appendChild(btn);
-    menu.prepend(wrap);
+    if (makeToolBtns) {
+      const tools = document.createElement('div');
+      tools.className = 'menu-tools-row';
+      tools.append(btn, ...makeToolBtns());
+      menu.prepend(tools, wrap);
+    } else {
+      wrap.appendChild(btn);
+      menu.prepend(wrap);
+    }
   }
   const mode = _folderSortMode(storageKey);
   _setSortBtn(btn, mode);
   return mode;
+}
+
+// Bouton « + … » de la rangée du haut du menu Chemin (cf _ensureMenuCrumbRow). onClick ferme le menu avant
+// d'ouvrir sa fenêtre de création.
+function _pathMenuToolBtn(colorCls, label, onClick) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'btn ' + colorCls;
+  b.textContent = label;
+  b.addEventListener('click', onClick);
+  return b;
 }
 
 // ── Menu Chemin : le MÊME pour les gros boutons Chemin des pages Bingo et Tier List (demandé), avec un onglet
@@ -3117,10 +3040,6 @@ document.getElementById('btn-new-bingo-folder-small').addEventListener('click', 
   openNewThemeModal(_foldersNavFolderId || null, true);
 });
 
-// Corbeille : un bouton par colonne, câblé directement (plus de bouton Archives).
-document.getElementById('folders-page-btn-trash-bingo').addEventListener('click', openTrashUnified);
-document.getElementById('folders-page-btn-trash-tl').addEventListener('click', tlOpenTrashUnified);
-
 function renderThemesList() {
   renderAllFolders();
 }
@@ -3209,12 +3128,10 @@ function getGlobalCheckedElementIds(t) {
   return checked;
 }
 
-async function deleteGrid(id) {
+// Suppression définitive (plus de corbeille, demandé).
+function deleteGrid(id) {
   const s = activeSubtheme();
   if (!s) return;
-  const t = activeTheme();
-  const g = s.grids.find(g => g.id === id);
-  if (g) await trashPush({ type: 'grid', folderId: s.id, themeId: t?.id, subthemeId: s.id, data: JSON.parse(JSON.stringify(g)) });
   s.grids = s.grids.filter(g => g.id !== id);
   if (s.activeGridId === id) {
     const remaining = s.grids.filter(g => !g.archived);
@@ -3446,7 +3363,9 @@ function _patchCellsAfterCheck(elementId) {
     if (!wrapperEl) return;
     const n = gx.gridSize;
     const cells = gx.grid.slice(0, n * n);
-    const { indices: bingoIndices } = getBingoResult(n, cells);
+    const { indices: bingoIndices, lines: bingoLines } = getBingoResult(n, cells);
+    const lineCountEl = wrapperEl.querySelector('.grid-view-line-count');
+    if (lineCountEl) _setGridLineCount(lineCountEl, bingoLines.length);
     cells.forEach((cell, i) => {
       if (!cell.elementId) return;
       const div = wrapperEl.querySelector(`.bingo-cell[data-index="${i}"]`);
@@ -3475,6 +3394,11 @@ function _bingoLastCheckedElementId(s) {
     if (grids.some(gx => gx.grid.slice(0, gx.gridSize * gx.gridSize).some(c => c.checked && c.elementId === id))) return id;
   }
   return null;
+}
+
+// « BINGO ! » (1 ligne) ou « BINGO x n ! » en haut à droite d'une grille ; vide sans ligne complétée.
+function _setGridLineCount(el, n) {
+  el.textContent = n > 1 ? `BINGO x ${n} !` : (n === 1 ? 'BINGO !' : '');
 }
 
 function buildSingleGrid(t, g, isActive, totalGrids = 1, isSecondary = false) {
@@ -3540,6 +3464,12 @@ function buildSingleGrid(t, g, isActive, totalGrids = 1, isSecondary = false) {
     renderGrid();
   });
   titleRow.appendChild(titleStar);
+
+  // Compteur de lignes complétées, en haut à droite (tenu à jour par _patchCellsAfterCheck).
+  const lineCountEl = document.createElement('span');
+  lineCountEl.className = 'grid-view-line-count';
+  _setGridLineCount(lineCountEl, bingoLines.length);
+  titleRow.appendChild(lineCountEl);
 
   const gridLocked = _bingoEditLocked();
 
@@ -3762,8 +3692,10 @@ function renderGrid(skipSizeRecalc = false) {
   // une fois le contenu du bingo chargé (avant, ses grilles ne sont pas encore connues) — reset dans
   // switchFolder (retour sur le même bingo).
   // Aucune grille affichée (sélection pas encore remplie) : pas d'évaluation, elle se fera au rendu suivant.
+  // Hors page Bingo non plus (ex. nouveau bingo créé depuis Dossiers : createGrid rend avant le changement
+  // de page) : le modal ne peut pas s'y afficher, l'évaluation serait perdue.
   if (s && _isFolderBingo(s) && _bingoLoadedFolders.has(s.id) && _bingoCreationAutoCheckedId !== s.id
-      && getVisibleGrids().length > 0) {
+      && getVisibleGrids().length > 0 && _currentPage === 'bingo') {
     _bingoCreationAutoCheckedId = s.id;
     _setBingoCreationOpen(_bingoVisibleGridsNeedGenerate(), false);
   }
@@ -5096,7 +5028,7 @@ function _buildElementPresetRow(p) {
 
   frag.appendChild(row);
   if (_elementPresetPendingDelete === p.id) {
-    frag.appendChild(_buildElementPresetDeleteConfirm(`Supprimer le preset « ${_elementPresetDisplayName(p)} » ?`, () => _deleteElementPresetConfirmed(p.id)));
+    frag.appendChild(_buildElementPresetDeleteConfirm(`Supprimer le preset « ${_elementPresetDisplayName(p)} » ? ${DELETE_IS_FINAL}`, () => _deleteElementPresetConfirmed(p.id)));
   }
   return frag;
 }
@@ -5157,7 +5089,7 @@ function _buildElementPresetFolderRow(f) {
   if (_elementPresetPendingDelete === f.id) {
     let msg = `Supprimer le dossier « ${f.name} »`;
     if (inFolder.length) msg += ` et ses ${inFolder.length} preset${inFolder.length > 1 ? 's' : ''}`;
-    frag.appendChild(_buildElementPresetDeleteConfirm(msg + ' ?', () => _deleteElementPresetFolderConfirmed(f.id)));
+    frag.appendChild(_buildElementPresetDeleteConfirm(`${msg} ? ${DELETE_IS_FINAL}`, () => _deleteElementPresetFolderConfirmed(f.id)));
   }
   return frag;
 }
@@ -5820,8 +5752,8 @@ document.getElementById('btn-cases-delete')?.addEventListener('click', () => {
   if (!n) return;
   const txt = document.getElementById('cases-bulk-confirm-text');
   if (txt) txt.textContent = _casesCurrentTab() === 'suggestions'
-    ? `Supprimer ${n} idée${n > 1 ? 's' : ''} ?`
-    : `Supprimer ${n} case${n > 1 ? 's' : ''} ?`;
+    ? `Supprimer ${n} idée${n > 1 ? 's' : ''} ? ${DELETE_IS_FINAL}`
+    : `Supprimer ${n} case${n > 1 ? 's' : ''} ? ${DELETE_IS_FINAL}`;
   document.getElementById('cases-bulk-confirm')?.classList.remove('hidden');
 });
 document.getElementById('btn-cases-bulk-confirm-yes')?.addEventListener('click', _casesBulkDelete);
@@ -6453,7 +6385,7 @@ function _renderGridsModalList() {
     });
     item.appendChild(mainBtn);
 
-    // Petite croix rouge (remplace le menu ⋮) : supprimer la grille (→ corbeille, cf deleteGrid),
+    // Petite croix rouge (remplace le menu ⋮) : supprimer la grille (définitif, cf deleteGrid),
     // après une confirmation inline sous la ligne (jamais de modal empilé sur le modal Grilles).
     const delBtn = document.createElement('button');
     delBtn.className = 'grid-tab-del-btn';
@@ -6466,7 +6398,7 @@ function _renderGridsModalList() {
       const conf = document.createElement('div');
       conf.className = 'grids-modal-del-confirm';
       const txt = document.createElement('span');
-      txt.textContent = `Supprimer « ${g.name} » ?`;
+      txt.textContent = `Supprimer « ${g.name} » ? ${DELETE_IS_FINAL}`;
       const yes = document.createElement('button');
       yes.className = 'btn btn--danger';
       yes.textContent = 'Oui';
@@ -6792,11 +6724,11 @@ document.getElementById('btn-confirm-current-event').addEventListener('click', (
   if (folderId) setCurrentEventFolder(folderId);
   else if (tierlistId) setCurrentEventTierlist(tierlistId);
 });
-// Modal confirmation suppression (envoi en corbeille) — partagée Bingo / Tier List.
+// Modal confirmation suppression (définitive) — partagée Bingo / Tier List.
 let _pendingDeleteFn = null;
 function confirmDelete(label, onConfirm) {
   _pendingDeleteFn = onConfirm;
-  document.getElementById('modal-delete-msg').textContent = `Supprimer ${label} ? Envoi dans la corbeille (restauration possible depuis la corbeille).`;
+  document.getElementById('modal-delete-msg').textContent = `Supprimer ${label} ? ${DELETE_IS_FINAL}`;
   document.getElementById('modal-confirm-delete').classList.remove('hidden');
 }
 function closeConfirmDeleteModal() {
@@ -7093,61 +7025,6 @@ if (_btnNewFolderInGrids) {
   _btnNewFolderInGrids.addEventListener('click', () => openNewFolderModal(_foldersNavFolderId || null, true));
 }
 
-// ── Arbres des corbeilles (Bingo et Tier List) ───────────────────────────────
-function _makeTreeNode(label, depth, collapsed, onToggle) {
-  const row = document.createElement('div');
-  row.className = 'tree-node-row';
-  row.style.paddingLeft = (depth * 20) + 'px';
-
-  const arrow = document.createElement('span');
-  arrow.className = 'tree-arrow' + (collapsed ? ' collapsed' : '');
-  arrow.innerHTML = '<i data-lucide="chevron-down"></i>';
-  arrow.addEventListener('click', onToggle);
-  row.appendChild(arrow);
-
-  const name = document.createElement('span');
-  name.className = 'tree-node-label';
-  name.textContent = label;
-  name.addEventListener('click', onToggle);
-  row.appendChild(name);
-
-  return row;
-}
-
-function _makeLeafRow(label, depth, actions) {
-  const row = document.createElement('div');
-  row.className = 'tree-leaf-row';
-  row.style.paddingLeft = (depth * 20) + 'px';
-
-  const icon = document.createElement('span');
-  icon.className = 'tree-leaf-icon';
-  icon.textContent = '—';
-  row.appendChild(icon);
-
-  const name = document.createElement('span');
-  name.className = 'tree-leaf-label';
-  name.textContent = label;
-  row.appendChild(name);
-
-  row.appendChild(_makeArchiveButtons(actions));
-
-  return row;
-}
-
-function _makeArchiveButtons(actions) {
-  const area = document.createElement('span');
-  area.className = 'tree-leaf-actions';
-  actions.forEach(({ text, cls, disabled, onClick }) => {
-    const btn = document.createElement('button');
-    btn.className = 'btn archived-theme-btn ' + cls;
-    btn.innerHTML = text;
-    if (disabled) btn.disabled = true;
-    else btn.addEventListener('click', onClick);
-    area.appendChild(btn);
-  });
-  return area;
-}
-
 const _foldersSortBtn = document.getElementById('folders-sort-btn');
 if (_foldersSortBtn) {
   _foldersSortBtn.addEventListener('click', () => {
@@ -7157,159 +7034,6 @@ if (_foldersSortBtn) {
     });
   });
 }
-
-// ── Corbeille unifiée ──────────────────────────────────────────────────────────
-const modalTrashUnified = document.getElementById('modal-trash-unified');
-const trashEmptyConfirmInline = document.getElementById('trash-empty-confirm-inline');
-
-function renderTrashList() {
-  const container = document.getElementById('trash-list');
-  container.innerHTML = '';
-  const trash = state.trash || [];
-  if (trash.length === 0) {
-    container.innerHTML = '<p class="archived-empty">La corbeille est vide.</p>';
-    return;
-  }
-
-  // Arborescence Thème → Sous-thème → Grille.
-  // Les éléments supprimés emportent leurs enfants dans entry.data — on les affiche aussi.
-  // Les enfants imbriqués sont affichés en lecture seule (pas de bouton individuel).
-  const treeNodes = []; // ordre d'insertion préservé
-
-  function _getOrCreateTNode(key, label) {
-    let node = treeNodes.find(n => n.key === key);
-    if (!node) { node = { key, label, themeEntry: null, subs: [] }; treeNodes.push(node); }
-    else if (label && label !== '(thème supprimé)') node.label = label;
-    return node;
-  }
-  function _getOrCreateSNode(tNode, key, label) {
-    let node = tNode.subs.find(n => n.key === key);
-    if (!node) { node = { key, label, subEntry: null, grids: [] }; tNode.subs.push(node); }
-    else if (label && label !== '(dossier supprimé)') node.label = label;
-    return node;
-  }
-
-  // IDs des grilles déjà présentes en entrée séparée dans trash (type:'grid')
-  const separateGridIds = new Set(
-    trash.filter(e => e.type === 'grid').map(e => e.data?.id).filter(Boolean)
-  );
-
-  trash.forEach((entry, origIdx) => {
-    if (entry.type === 'folder' || entry.type === 'theme') {
-      const tNode = _getOrCreateTNode('__t__' + origIdx, entry.data?.name || '?');
-      tNode.themeEntry = { entry, origIdx };
-      (entry.data?.folders || entry.data?.subthemes || []).forEach(sub => {
-        const sNode = _getOrCreateSNode(tNode, '__s__' + sub.id, sub.name || '?');
-        (sub.grids || []).forEach(g => {
-          if (!separateGridIds.has(g.id)) sNode.grids.push({ name: g.name, fromParent: true });
-        });
-      });
-      (entry.data?.grids || []).forEach(g => {
-        const sNode = _getOrCreateSNode(tNode, '__direct__', '—');
-        if (!separateGridIds.has(g.id)) sNode.grids.push({ name: g.name, fromParent: true });
-      });
-    } else if (entry.type === 'subtheme') {
-      const pf = findFolderById(state.folders, entry.themeId);
-      const tNode = _getOrCreateTNode(entry.themeId || '__orphan__', pf?.name || '(dossier supprimé)');
-      const sNode = _getOrCreateSNode(tNode, entry.data?.id || ('sub_' + origIdx), entry.data?.name || '?');
-      sNode.subEntry = { entry, origIdx };
-      (entry.data?.grids || []).forEach(g => {
-        if (!separateGridIds.has(g.id)) sNode.grids.push({ name: g.name, fromParent: true });
-      });
-    } else if (entry.type === 'grid') {
-      const pf = findFolderById(state.folders, entry.folderId || entry.themeId);
-      const tNode = _getOrCreateTNode(entry.folderId || entry.themeId || '__orphan__', pf?.name || '(dossier supprimé)');
-      const sNode = _getOrCreateSNode(tNode, '__direct__', '—');
-      const canRestore = !!pf;
-      sNode.grids.push({ name: entry.data?.name || '?', fromParent: false, origIdx, canRestore });
-    }
-  });
-
-  treeNodes.forEach(tNode => {
-    const themeChildren = document.createElement('div');
-    themeChildren.className = 'tree-children tree-hidden';
-    let tCollapsed = true;
-    const themeRow = _makeTreeNode(tNode.label, 0, tCollapsed, () => {
-      tCollapsed = !tCollapsed;
-      themeRow.querySelector('.tree-arrow').classList.toggle('collapsed', tCollapsed);
-      themeChildren.classList.toggle('tree-hidden', tCollapsed);
-    });
-    if (tNode.themeEntry) {
-      themeRow.appendChild(_makeArchiveButtons([{
-        text: '<i data-lucide="corner-down-left"></i> Restaurer', cls: 'restore',
-        onClick: () => { trashRestore(tNode.themeEntry.origIdx); }
-      }]));
-    }
-    container.appendChild(themeRow);
-    container.appendChild(themeChildren);
-
-    tNode.subs.forEach(sNode => {
-      const subChildren = document.createElement('div');
-      subChildren.className = 'tree-children tree-hidden';
-      let sCollapsed = true;
-      const subRow = _makeTreeNode(sNode.label, 1, sCollapsed, () => {
-        sCollapsed = !sCollapsed;
-        subRow.querySelector('.tree-arrow').classList.toggle('collapsed', sCollapsed);
-        subChildren.classList.toggle('tree-hidden', sCollapsed);
-      });
-      if (sNode.subEntry) {
-        const parentExists = !!findFolderById(state.folders, sNode.subEntry.entry.themeId);
-        subRow.appendChild(_makeArchiveButtons([{
-          text: '<i data-lucide="corner-down-left"></i> Restaurer', cls: 'restore',
-          disabled: !parentExists,
-          onClick: () => { trashRestore(sNode.subEntry.origIdx); }
-        }]));
-      }
-      themeChildren.appendChild(subRow);
-      themeChildren.appendChild(subChildren);
-
-      sNode.grids.forEach(g => {
-        const actions = g.fromParent ? [] : [{
-          text: '<i data-lucide="corner-down-left"></i> Restaurer', cls: 'restore',
-          disabled: !g.canRestore,
-          onClick: () => { trashRestore(g.origIdx); }
-        }];
-        subChildren.appendChild(_makeLeafRow(g.name, 2, actions));
-      });
-    });
-  });
-  if (window.lucide) lucide.createIcons({ root: container });
-}
-
-const modalTrashUnifiedOverlay = document.getElementById('modal-trash-unified-overlay');
-
-async function openTrashUnified() {
-  modalTrashUnified.classList.add('open');
-  modalTrashUnifiedOverlay.classList.add('open');
-  await _bingoEnsureTrashLoaded();
-  renderTrashList();
-}
-
-function closeTrashUnified() {
-  modalTrashUnified.classList.remove('open');
-  modalTrashUnifiedOverlay.classList.remove('open');
-  trashEmptyConfirmInline.classList.add('hidden');
-  document.getElementById('btn-trash-empty-all').classList.remove('hidden');
-}
-modalTrashUnifiedOverlay.addEventListener('click', closeTrashUnified);
-
-// Confirmation inline (remplace le bouton "Vider" sur place, jamais un modal par-dessus le drawer
-// Corbeille) : cf. tl-btn-trash-empty-all pour le pendant tier list.
-document.getElementById('btn-trash-empty-all').addEventListener('click', (e) => {
-  if ((state.trash || []).length === 0) return;
-  e.currentTarget.classList.add('hidden');
-  trashEmptyConfirmInline.classList.remove('hidden');
-});
-document.getElementById('btn-cancel-trash-empty').addEventListener('click', () => {
-  trashEmptyConfirmInline.classList.add('hidden');
-  document.getElementById('btn-trash-empty-all').classList.remove('hidden');
-});
-document.getElementById('btn-confirm-trash-empty').addEventListener('click', () => {
-  trashEmpty();
-  trashEmptyConfirmInline.classList.add('hidden');
-  document.getElementById('btn-trash-empty-all').classList.remove('hidden');
-  renderTrashList();
-});
 
 // ──────────────────────────────────────────────
 // Initialisation
@@ -7454,7 +7178,6 @@ let _tlRemoteUpdate = false; // anti-boucle Firebase
 const _dbTierlist      = firebase.database().ref('tierlist');
 const _dbTierlistIndex = firebase.database().ref('tierlist/index');
 const _dbTierlistData  = firebase.database().ref('tierlist/data');
-const _dbTierlistTrash = firebase.database().ref('tierlist/trash');
 
 // Borne une taille d'image tierlist dans la plage valide (100–200), y compris une valeur
 // stockée avant l'introduction de cette borne (ex: anciennes tierlists à 50/60/80).
@@ -7616,13 +7339,6 @@ function tlSaveGroup(groupRootId) {
   } finally {
     _tlLocalGroupWrite = null;
   }
-}
-
-// Corbeille : nœud séparé, toujours chargé/écrit en entier (contient déjà des snapshots complets —
-// pas de chargement à la demande pour elle, cf. plan de restructuration).
-function tlSaveTrash() {
-  if (_tlRemoteUpdate) return;
-  _dbTierlistTrash.set(sanitizeForFirebase(tlState.trash || [])).catch(e => console.warn('TL trash save error:', e));
 }
 
 // Faîtière (nom conservé — des dizaines de call sites existants). Écrit toujours l'index (léger), et
@@ -8444,83 +8160,10 @@ async function tlDuplicateFolder(id, newParentId, explicitNumbering) {
   return result;
 }
 
-// ── Corbeille (chargée à la demande, jamais de listener permanent — cf _dbTierlistTrash.once) ──
-// tlSaveTrash() fait un .set() qui REMPLACE tout le noeud tierlist/trash : sans garantie que
-// tlState.trash reflète l'état distant le plus récent, une suppression effectuée sans avoir jamais
-// chargé la corbeille dans cette session écraserait silencieusement le contenu déjà présent sur
-// Firebase. _tlEnsureTrashLoaded() est donc appelée avant TOUTE écriture (push/restore/empty), pas
-// seulement à l'ouverture de la modale — .once() no-op si déjà chargée cette session.
-let _tlTrashLoaded = false;
-let _tlTrashLoadPromise = null;
-function _tlEnsureTrashLoaded() {
-  if (_tlTrashLoaded) return Promise.resolve();
-  if (_tlTrashLoadPromise) return _tlTrashLoadPromise;
-  _tlTrashLoadPromise = _dbTierlistTrash.once('value').then(snapshot => {
-    const val = snapshot.val();
-    tlState.trash = Array.isArray(val) ? val : (val ? Object.values(val) : []);
-    _tlTrashLoaded = true;
-    _tlTrashLoadPromise = null;
-  }).catch(e => { console.warn('TL trash load error:', e); _tlTrashLoadPromise = null; });
-  return _tlTrashLoadPromise;
-}
-
-async function tlTrashPush(entry) {
-  await _tlEnsureTrashLoaded();
-  if (!tlState.trash) tlState.trash = [];
-  tlState.trash.push({ ...entry, deletedAt: Date.now() });
-}
-
-// async : pas besoin de charger pour LIRE (entry.data est déjà un snapshot complet, capturé à la
-// suppression), mais le(s) groupRootId restauré(s) (un dossier en corbeille peut cascader sur
-// plusieurs groupes) doivent être chargés avant d'écrire — pour fusionner proprement si le groupe
-// existe déjà partiellement en mémoire (ex. un template restauré séparément avant ses tierlists
-// générées) plutôt que d'écraser silencieusement.
-async function tlTrashRestore(idx) {
-  await _tlEnsureTrashLoaded();
-  if (!tlState.trash) return;
-  const entry = tlState.trash[idx];
-  if (!entry) return;
-  const restoredTierlists = entry.type === 'folder' ? (entry.data._tierlists || []) : (entry.type === 'tierlist' ? [entry.data] : []);
-  // Résolution du groupRootId de chaque tierlist restaurée à partir de ses propres champs (isTemplate/
-  // templateId) — mêmes règles que _tlGroupRoot, mais sur le lot restauré (pas encore dans tlState).
-  const localGroupRoot = tl => {
-    if (tl.isTemplate) return tl;
-    if (tl.templateId) {
-      const t = restoredTierlists.find(x => x.id === tl.templateId && x.isTemplate) || tlState.tierlists.find(x => x.id === tl.templateId && x.isTemplate);
-      if (t) return t;
-    }
-    return tl;
-  };
-  const groupRootIds = [...new Set(restoredTierlists.map(tl => localGroupRoot(tl).id))];
-  await _tlEnsureGroupsLoaded(groupRootIds);
-
-  tlState.trash.splice(idx, 1);
-  if (entry.type === 'folder') {
-    if (!tlState.folders) tlState.folders = [];
-    tlState.folders.push(entry.data);
-    (entry.data._tierlists || []).forEach(tl => { delete tl._tierlists; tlState.tierlists.push(tl); });
-    delete entry.data._tierlists;
-  } else if (entry.type === 'tierlist') {
-    tlState.tierlists.push(entry.data);
-  }
-  // Groupes AVANT index (cf. commentaire tlSave) : sinon l'index republié référence des
-  // groupRootId dont tierlist/data/<id> ne porte pas encore les données restaurées.
-  groupRootIds.forEach(id => { _tlLoadedGroups.set(id, 'loaded'); tlSaveGroup(id); });
-  tlSave();
-  tlSaveTrash();
-  tlRender();
-  tlRenderTrashList();
-}
-
-function tlTrashEmpty() {
-  tlState.trash = [];
-  tlSaveTrash();
-}
-
 // async : un dossier peut contenir plusieurs groupes distincts (confirmé) — tous les groupRootId
 // concernés (templates + tierlists libres du dossier et sous-dossiers) sont résolus depuis l'index
-// seul (déjà en mémoire), puis chargés d'un coup avant la construction de cascaded/directTierlists,
-// pour que les entrées de corbeille capturent les vraies données.
+// seul (déjà en mémoire), puis chargés d'un coup avant la construction de cascaded/directTierlists.
+// Suppression définitive (plus de corbeille, demandé).
 async function tlDeleteFolder(id) {
   const allIds = [id, ..._tlGetDescendantIds(id)];
   const concernedTierlists = tlState.tierlists.filter(tl => allIds.includes(tl.folderId) || (tl.templateId && allIds.includes(_tlEffectiveFolderId(tl))));
@@ -8532,7 +8175,7 @@ async function tlDeleteFolder(id) {
   if (folder && folder.parentId) tlTouchFolderChain(folder.parentId);
   if (folder) {
     // Le dossier emporte avec lui les tierlists/templates directement rangés dedans (avec leurs tierlists
-    // générées en cascade si c'est un template), pour permettre une restauration cohérente depuis la corbeille.
+    // générées en cascade si c'est un template).
     const directTierlists = tlState.tierlists.filter(tl => tl.folderId === id);
     const cascaded = [];
     directTierlists.forEach(tl => {
@@ -8541,7 +8184,6 @@ async function tlDeleteFolder(id) {
     });
     const cascadedIds = new Set(cascaded.map(t => t.id));
     tlState.tierlists = tlState.tierlists.filter(t => !cascadedIds.has(t.id));
-    await tlTrashPush({ type: 'folder', data: { ...folder, _tierlists: cascaded } });
     if (cascadedIds.has(_tlLocalActiveTierlistId)) {
       const remaining = tlState.tierlists.filter(t => !t.archived);
       _tlLocalActiveTierlistId = remaining.length > 0 ? remaining[0].id : null;
@@ -8553,15 +8195,12 @@ async function tlDeleteFolder(id) {
       _bingoSaveIndex(); // currentEventTierlistId vit dans state (bingo), champ d'index pur
     }
   }
-  // Détacher les tierlists des sous-dossiers supprimés (non capturés dans l'entrée de corbeille du dossier racine)
+  // Détacher les tierlists des sous-dossiers supprimés
   (tlState.tierlists || []).forEach(tl => { if (allIds.includes(tl.folderId)) tl.folderId = null; });
   tlState.folders = (tlState.folders || []).filter(f => !allIds.includes(f.id));
-  // Ne PAS toucher à tierlist/data/<groupRootId> des groupes supprimés — la corbeille porte déjà tout
-  // le contenu nécessaire en snapshot JS (cf. tlDelete, même principe).
+  // tierlist/data/<groupRootId> des groupes supprimés laissé en place (orphelin, plus jamais lu).
   tlSave();
-  tlSaveTrash();
   tlRender();
-  tlRenderTrashList();
 }
 
 function tlMoveTierlistToFolder(tlId, folderId) {
@@ -8768,10 +8407,6 @@ tlModalTier.querySelector('.tl-color-selected').appendChild(tlModalTierColor);
 tlModalTierColor.querySelector('.color-picker-toggle').classList.add('hidden');
 tlModalTierColor.querySelector('.color-picker').classList.remove('hidden');
 const tlModalTierConfirm  = document.getElementById('tl-modal-tier-confirm');
-
-const tlModalTrash          = document.getElementById('tl-modal-trash');
-const tlTrashList            = document.getElementById('tl-trash-list');
-const tlTrashEmptyConfirmInline = document.getElementById('tl-trash-empty-confirm-inline');
 
 const tlModalImgName      = document.getElementById('tl-modal-imgname');
 const tlModalImgNameInput = document.getElementById('tl-modal-imgname-input');
@@ -9940,23 +9575,6 @@ function _tlSlideshowRenameName(caretOffset) {
     if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
     if (e.key === 'Escape') { e.preventDefault(); finish(false); }
   });
-}
-
-// Texte "(Template \ Dossier)" à afficher à côté d'une tierlist archivée/supprimée, pour donner
-// son contexte d'origine (elle n'apparaît plus dans son emplacement habituel du panneau Dossiers).
-// tl peut être un objet vivant de tlState.tierlists OU un objet figé venant de la corbeille (data).
-// includeFolder=false quand le dossier est déjà visuellement représenté par l'imbrication de l'affichage.
-function _tlContextLabel(tl, includeFolder = true) {
-  const parts = [];
-  if (tl.templateId) {
-    const template = tlState.tierlists.find(t => t.id === tl.templateId && t.isTemplate);
-    parts.push(template ? template.name : '(template supprimé)');
-  }
-  if (includeFolder && _tlEffectiveFolderId(tl)) {
-    const folder = (tlState.folders || []).find(f => f.id === _tlEffectiveFolderId(tl));
-    parts.push(folder ? folder.name : '(dossier supprimé)');
-  }
-  return parts.length > 0 ? ' (' + parts.join(' \\ ') + ')' : '';
 }
 
 function _tlFolderIsEmpty(folder) {
@@ -11295,9 +10913,7 @@ async function tlSwitch(id, allowDeselect = true) {
   _tlRenderIfVisible();
 }
 
-// async : un seul groupe concerné (_tlGroupRoot(tl).id) — le charger d'abord garantit que le snapshot
-// envoyé à la corbeille (entry.data) contient les vraies données (tiers/unplaced), pas des tableaux
-// vides, même si la tierlist n'a jamais été ouverte cette session.
+// async : un seul groupe concerné (_tlGroupRoot(tl).id), chargé d'abord.
 async function tlDelete(id) {
   let tl = tlState.tierlists.find(t => t.id === id);
   if (!tl) return;
@@ -11307,10 +10923,8 @@ async function tlDelete(id) {
   tl = tlState.tierlists.find(t => t.id === id) || tl;
   const effectiveFolderId = _tlEffectiveFolderId(tl);
   tlTouchFolderChain(effectiveFolderId);
-  // Suppression d'un template : cascade sur toutes ses tierlists générées, chacune sa propre entrée de corbeille
+  // Suppression (définitive, plus de corbeille, demandé) d'un template : cascade sur toutes ses tierlists générées
   const cascaded = tl.isTemplate ? tlState.tierlists.filter(t => t.templateId === id) : [];
-  await tlTrashPush({ type: 'tierlist', data: tl, folderId: effectiveFolderId });
-  for (const t of cascaded) await tlTrashPush({ type: 'tierlist', data: t, folderId: _tlEffectiveFolderId(t) });
   const removedIds = new Set([id, ...cascaded.map(t => t.id)]);
   tlState.tierlists = tlState.tierlists.filter(t => !removedIds.has(t.id));
   if (removedIds.has(_tlLocalActiveTierlistId)) {
@@ -11328,14 +10942,10 @@ async function tlDelete(id) {
     state.currentEventTierlistId = null;
     _bingoSaveIndex(); // currentEventTierlistId vit dans state (bingo), champ d'index pur
   }
-  // Ne PAS toucher à tierlist/data/<groupRootId> : la corbeille porte déjà tout le contenu nécessaire
-  // en snapshot JS (entry.data) — le noeud data devient orphelin/inutilisé jusqu'à restauration ou
-  // vidage définitif de la corbeille. Sauf si la tierlist supprimée était sa propre root
-  // (groupe entier supprimé) : dans ce cas seul l'index change, le groupe restant est orphelin exprès.
+  // tierlist/data/<groupRootId> non touché ici : seul l'index change (un groupe entier supprimé reste
+  // orphelin dans data, plus jamais lu).
   tlSave();
-  tlSaveTrash();
   tlRender();
-  tlRenderTrashList();
 }
 
 // Convertit une tierlist normale en template : un template n'a jamais d'image classée dans un tier,
@@ -11486,7 +11096,7 @@ function tlAddTier(label, color) {
 async function tlDeleteTier(tl, tierId) {
   let tier = tl.tiers.find(t => t.id === tierId);
   if (tier && tier.items.length > 0) {
-    const confirmed = await uiConfirm(`Ce tier contient ${tier.items.length} image(s). Les supprimer quand même ? (Elles seront renvoyées dans "Images non placées")`, { title: 'Supprimer le tier', okLabel: 'Supprimer', danger: true });
+    const confirmed = await uiConfirm(`Ce tier contient ${tier.items.length} image(s). Le supprimer quand même ? (Ses images seront renvoyées dans "Images non placées") ${DELETE_IS_FINAL}`, { title: 'Supprimer le tier', okLabel: 'Supprimer', danger: true });
     if (!confirmed) return;
     tl = tlState.tierlists.find(t => t.id === tl.id) || tl; // re-résoudre après l'await
     tier = tl.tiers.find(t => t.id === tierId);
@@ -12295,7 +11905,7 @@ function _tlSyncCustomPresetDropdown(customPresets, tl, id) {
     box.className = 'element-preset-delete-confirm tl-preset-delete-confirm';
     box.innerHTML = '<div></div><div class="element-preset-delete-confirm-actions">'
       + '<button class="btn btn--danger">Supprimer</button><button class="btn">Annuler</button></div>';
-    box.firstChild.textContent = `Supprimer le preset "${preset.name}" ?`;
+    box.firstChild.textContent = `Supprimer le preset "${preset.name}" ? ${DELETE_IS_FINAL}`;
     const [yes, no] = box.querySelectorAll('button');
     yes.onclick = () => {
       tlDeletePreset(preset.id);
@@ -13408,7 +13018,11 @@ function _tlRenderPathMenuRows(menu, close) {
   const activeFolders = (tlState.folders || []).filter(f => !f.archived);
   menu.querySelectorAll('.tl-path-menu-row, .menu-breadcrumb, .fp-item-btns').forEach(el => el.remove());
   const rerender = () => _tlRenderPathMenuRows(menu, close);
-  const sortMode = _ensureMenuCrumbRow(menu, 'tlPathSortMode', rerender);
+  // « + Dossier » / « + Template » : mêmes actions que sur la page Dossiers, emplacement = dossier ouvert dans le menu.
+  const sortMode = _ensureMenuCrumbRow(menu, 'tlPathSortMode', rerender, () => [
+    _pathMenuToolBtn('btn--folder', '+ Dossier', () => { const id = _tlPathMenuNavId || null; close(); tlOpenFolderModal('create', null, '', id); }),
+    _pathMenuToolBtn('btn--plus', '+ Template', () => { const id = _tlPathMenuNavId || null; close(); tlOpenNewTemplateModal(id); }),
+  ]);
 
   const onTlPage = _currentPage === 'tierlist';
   const openTemplate = tpl => {
@@ -13714,72 +13328,6 @@ tlBtnUndo.addEventListener('click', tlUndo);
 const _tlModalConfirmReset = document.getElementById('tl-modal-confirm-reset');
 document.getElementById('tl-btn-confirm-reset').addEventListener('click', () => { _tlModalConfirmReset.classList.add('hidden'); _tlDoReset(); });
 
-function tlRenderTrashList() {
-  const container = tlTrashList;
-  container.innerHTML = '';
-  const trash = tlState.trash || [];
-  if (trash.length === 0) {
-    container.innerHTML = '<p class="archived-empty">La corbeille est vide.</p>';
-    return;
-  }
-
-  const treeNodes = []; // { key, label, folderEntry, tierlists: [{ name, origIdx, fromParent }] }
-  function _getOrCreateNode(key, label) {
-    let node = treeNodes.find(n => n.key === key);
-    if (!node) { node = { key, label, folderEntry: null, tierlists: [] }; treeNodes.push(node); }
-    return node;
-  }
-
-  const separateTlIds = new Set(
-    trash.filter(e => e.type === 'tierlist').map(e => e.data?.id).filter(Boolean)
-  );
-
-  trash.forEach((entry, origIdx) => {
-    if (entry.type === 'folder') {
-      const node = _getOrCreateNode('__f__' + origIdx, entry.data?.name || '?');
-      node.folderEntry = { entry, origIdx };
-      (entry.data?._tierlists || []).forEach(tl => {
-        if (!separateTlIds.has(tl.id)) node.tierlists.push({ name: tl.name + _tlContextLabel(tl, false), fromParent: true });
-      });
-    } else if (entry.type === 'tierlist') {
-      const pf = entry.folderId ? (tlState.folders || []).find(f => f.id === entry.folderId) : null;
-      const key = entry.folderId ? entry.folderId : '__root__';
-      const node = _getOrCreateNode(key, pf ? pf.name : (entry.folderId ? '(dossier supprimé)' : '— Sans dossier —'));
-      const canRestore = !entry.folderId || !!pf;
-      node.tierlists.push({ name: (entry.data?.name || '?') + _tlContextLabel(entry.data || {}, false), origIdx, fromParent: false, canRestore });
-    }
-  });
-
-  treeNodes.forEach(node => {
-    const children = document.createElement('div');
-    children.className = 'tree-children tree-hidden';
-    let collapsed = true;
-    const row = _makeTreeNode(node.label, 0, collapsed, () => {
-      collapsed = !collapsed;
-      row.querySelector('.tree-arrow').classList.toggle('collapsed', collapsed);
-      children.classList.toggle('tree-hidden', collapsed);
-    });
-    if (node.folderEntry) {
-      row.appendChild(_makeArchiveButtons([{
-        text: '<i data-lucide="corner-down-left"></i> Restaurer', cls: 'restore',
-        onClick: () => { tlTrashRestore(node.folderEntry.origIdx); }
-      }]));
-    }
-    container.appendChild(row);
-    container.appendChild(children);
-
-    node.tierlists.forEach(tl => {
-      const actions = tl.fromParent ? [] : [{
-        text: '<i data-lucide="corner-down-left"></i> Restaurer', cls: 'restore',
-        disabled: !tl.canRestore,
-        onClick: () => { tlTrashRestore(tl.origIdx); }
-      }];
-      children.appendChild(_makeLeafRow(tl.name, 1, actions));
-    });
-  });
-  if (window.lucide) lucide.createIcons({ root: container });
-}
-
 document.getElementById('tl-btn-export-images')?.addEventListener('click', tlExportImages);
 
 tlShowLabelsToggle.addEventListener('click', () => {
@@ -13973,40 +13521,6 @@ if (tlCompareImgSizeSlider) {
     _tlRenderCompareView(null);
   }, () => {});
 }
-
-const tlModalTrashOverlay = document.getElementById('tl-modal-trash-overlay');
-
-async function tlOpenTrashUnified() {
-  tlModalTrash.classList.add('open');
-  tlModalTrashOverlay.classList.add('open');
-  await _tlEnsureTrashLoaded();
-  tlRenderTrashList();
-}
-function tlCloseTrashUnified() {
-  tlModalTrash.classList.remove('open');
-  tlModalTrashOverlay.classList.remove('open');
-  tlTrashEmptyConfirmInline.classList.add('hidden');
-  document.getElementById('tl-btn-trash-empty-all').classList.remove('hidden');
-}
-tlModalTrashOverlay.addEventListener('click', tlCloseTrashUnified);
-
-// Confirmation inline (remplace le bouton "Vider" sur place, jamais un modal par-dessus le drawer
-// Corbeille) : cf. btn-trash-empty-all pour le pendant Bingo.
-document.getElementById('tl-btn-trash-empty-all').addEventListener('click', (e) => {
-  if ((tlState.trash || []).length === 0) return;
-  e.currentTarget.classList.add('hidden');
-  tlTrashEmptyConfirmInline.classList.remove('hidden');
-});
-document.getElementById('tl-btn-cancel-trash-empty').addEventListener('click', () => {
-  tlTrashEmptyConfirmInline.classList.add('hidden');
-  document.getElementById('tl-btn-trash-empty-all').classList.remove('hidden');
-});
-document.getElementById('tl-btn-confirm-trash-empty').addEventListener('click', () => {
-  tlTrashEmpty();
-  tlTrashEmptyConfirmInline.classList.add('hidden');
-  document.getElementById('tl-btn-trash-empty-all').classList.remove('hidden');
-  tlRenderTrashList();
-});
 
 function _tlCancelRenameImgModal() {
   const afterConfirm = tlRenameImgContext && tlRenameImgContext.isNew ? tlRenameImgContext.afterConfirm : null;
@@ -14549,9 +14063,6 @@ function _bingoStartListeners() {
       if (_currentPage === 'folders' && !_prefsReady && typeof _renderFoldersPage === 'function') _renderFoldersPage();
     });
   });
-
-  // Corbeille chargée à la demande uniquement (cf _bingoEnsureTrashLoaded) — plus de listener
-  // permanent ici, pour ne pas tirer bingo/trash au démarrage si la corbeille reste vide/inutilisée.
 }
 
 // ── Tier List ─────────────────────────────────────────────────────────────────
@@ -14746,7 +14257,7 @@ function _tlStartTierlistListeners() {
     // tlRender()/sélection auto, redéclencher un tlSave()) — elle est remise à false avant tout
     // travail asynchrone (chargement de groupe) : un .set() local redéclenche ce listener de façon
     // synchrone dans certains environnements (ex. shim de test), et laisser le flag levé pendant
-    // toute une chaîne de Promises bloquerait à tort les tlSaveGroup()/tlSaveTrash() de l'appelant
+    // toute une chaîne de Promises bloquerait à tort les tlSaveGroup() de l'appelant
     // d'origine (ex. tlDelete) qui s'exécutent juste après dans la même fonction.
     _tlRemoteUpdate = true;
     _tlIndexReady = true;
@@ -14800,9 +14311,6 @@ function _tlStartTierlistListeners() {
       if (_currentPage === 'folders' && typeof _renderFoldersPage === 'function') _renderFoldersPage();
     });
   });
-
-  // Corbeille chargée à la demande uniquement (cf _tlEnsureTrashLoaded) — plus de listener permanent
-  // ici, pour ne pas tirer tierlist/trash au démarrage si la corbeille reste vide/inutilisée.
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
