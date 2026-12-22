@@ -636,7 +636,6 @@ input[type="radio"] { accent-color: var(--select); }
 .grid-name-preset-label,
 .grids-modal-new-title,
 .grids-modal-del-confirm,
-.modal-small-label,
 .modal-folder-select-label,
 .tl-toggle-label,
 .color-picker-label,
@@ -651,7 +650,6 @@ input[type="radio"] { accent-color: var(--select); }
 .bingo-stats-empty,
 .no-grid-msg,
 .tl-list-empty,
-.tl-preset-empty,
 .tl-tier-images-empty,
 .tl-unplaced-hint,
 .tl-slideshow-empty,
@@ -2008,17 +2006,6 @@ body.is-eyedropping .modal-overlay { background: transparent; }
   gap: var(--space-3);
 }
 
-/* Sépare les presets protégés (Standard/Inversé, en tête) des presets personnalisés triés
-   alphabétiquement (voir tlOpenTiersSourceModal) */
-
-.tl-preset-row-btn {
-  display: flex;
-  align-items: center;
-  align-self: flex-start;
-  width: auto;
-  gap: var(--space-4);
-  text-align: left;
-}
 .tl-preset-row-name {
   flex-shrink: 0;
 }
@@ -2044,7 +2031,7 @@ body.is-eyedropping .modal-overlay { background: transparent; }
   padding: 0;
   position: relative;
 }
-.tl-preset-dot-btn:hover { border-color: var(--text-muted); }
+button.tl-preset-dot-btn:hover { border-color: var(--text-muted); }
 
 .tl-preset-color-popover {
   /* position:fixed + top/left calculés en JS (voir _tlOpenPresetColorPopover) — nécessaire pour
@@ -2065,6 +2052,10 @@ body.is-eyedropping .modal-overlay { background: transparent; }
 /* Nom d'un tier (clic = renommer) et son champ de renommage : prennent toute la place libre. */
 .tl-preset-edit-row .tl-preset-row-name { flex: 1; cursor: text; }
 .tl-preset-edit-row .modal-text-input { flex: 1; }
+/* Preset standard (lecture seule) : rien n'est cliquable. */
+.tl-preset-edit-row.is-readonly,
+.tl-preset-edit-row.is-readonly .tl-preset-row-name,
+.tl-preset-edit-row.is-readonly .tl-preset-dot-btn { cursor: default; }
 
 /* ── Modal nouveau thème ── */
 .modal-box-sm {
@@ -2082,16 +2073,11 @@ body.is-eyedropping .modal-overlay { background: transparent; }
   max-width: 560px;
 }
 
-/* Modales "Preset cases"/"Preset tiers" ouvertes sans dossier/tierlist cible (bouton dédié de la
-   page Dossiers) : masque tout ce qui suppose une cible (dossier cible, import, appliquer,
-   sauvegarder les éléments actuels) — ne reste que la gestion des presets enregistrés. */
-.modal-box.preset-standalone .tl-preset-target-only {
-  display: none;
-}
-
-/* Modal "Preset cases" : pleine hauteur, liste à gauche, volet d'édition à droite (.pane-open). Le bord
-   gauche ne bouge pas à l'ouverture du volet ; sur écran étroit, la modale se décale juste assez. */
+/* Modals "Preset cases" et "Preset tiers" (mêmes classes, demandé) : pleine hauteur, liste à gauche, volet
+   d'édition à droite (.pane-open). Le bord gauche ne bouge pas à l'ouverture du volet ; sur écran étroit,
+   la modale se décale juste assez. */
 #modal-element-presets,
+#tl-modal-tiers-source,
 #modal-cases {
   align-items: stretch;
   justify-content: flex-start;
@@ -2160,13 +2146,28 @@ body.is-eyedropping .modal-overlay { background: transparent; }
   min-width: 0;
   font-size: var(--fs-sm);
 }
-#btn-import-element-presets {   /* .btn .btn--accent, à droite du bouton Emplacement (demandé) */
+#btn-import-element-presets,
+#tl-btn-import-tier-preset {     /* .btn .btn--accent, à droite du bouton Emplacement (demandé) */
   justify-content: center;
   flex-shrink: 0;
 }
 /* Nom de preset déjà pris dans ce dossier (doublon interdit) : contour rouge, même pendant la saisie. */
 #element-preset-edit-name.is-taken,
-#element-preset-edit-name.is-taken:focus-within { border-color: var(--danger); }
+#element-preset-edit-name.is-taken:focus-within,
+#tl-tier-preset-edit-name.is-taken,
+#tl-tier-preset-edit-name.is-taken:focus-within { border-color: var(--danger); }
+/* Preset tiers : pastilles des tiers sur la ligne (coupées si trop nombreuses) ; ligne de dossier sans case
+   à cocher (un seul preset coché), mais sa place est gardée pour aligner les noms. */
+.element-preset-row .tl-preset-row-dots { flex-wrap: nowrap; min-width: 0; overflow: hidden; }
+.tl-tier-preset-check-gap { visibility: hidden; }
+/* Volet de Preset tiers : la liste des tiers prend la hauteur restante ; preset standard = lecture seule. */
+.tl-tier-preset-edit-tiers {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+.element-presets-pane.is-readonly .tl-tier-preset-edit-only { display: none; }
+.element-presets-pane.is-readonly .tl-tier-preset-edit-tiers { margin-top: var(--space-5); }
 /* Volet : « + Depuis la cible » remplace les outils d'édition par la liste des cases de la cible à
    cocher (.pick-mode), avec « Tout » au-dessus et « Ajouter (N) » / « Retour » dessous. */
 .element-presets-pane:not(.pick-mode) .element-preset-pick-only,
@@ -2215,8 +2216,6 @@ body.is-eyedropping .modal-overlay { background: transparent; }
   font-size: var(--fs-sm);
   color: var(--text);
 }
-/* Même confirmation dans le modal Preset tiers : un peu d'air avant la suite. */
-.tl-preset-delete-confirm { margin-bottom: var(--space-4); }
 .element-preset-delete-confirm-actions {
   display: flex;
   gap: var(--space-3);
@@ -3484,23 +3483,24 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 #new-folder-grid-name-input { margin-top: var(--space-4); }
 #new-folder-parent-wrap { margin-top: var(--space-5); }
 #move-folder-target-wrap { margin-bottom: var(--space-5); }
-#tl-modal-new-import-tiers-btn { margin-top: var(--space-4); width: 100%; }
-#tl-modal-preset-edit-tiers { margin-top: var(--space-5); }
 /* Stats : boutons Emplacement (gauche) et Épisodes (droite). */
 .bingo-stats-buttons { display: flex; justify-content: space-between; margin-bottom: var(--space-2); }
-/* Modal Preset tiers : petits titres, rangées champ + boutons. */
-.modal-small-label.is-block { display: block; margin-bottom: var(--space-2); }
-.modal-small-label.is-spaced { margin-top: var(--space-5); }
-.modal-label-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-2); }
-.tl-tiers-import-row,
-.tl-tiers-preset-row,
-.tl-tiers-save-row { display: flex; gap: var(--space-3); }
-.tl-tiers-import-row { margin-bottom: var(--space-6); }
-.tl-tiers-preset-row { margin-bottom: var(--space-4); }
-.tl-tiers-import-row > .folder-tree-dropdown-btn { flex: 1; min-width: 0; }
-.tl-tiers-preset-row > .tl-preset-dropdown,
-.tl-tiers-save-row > input { flex: 1; }
-#tl-tiers-source-protected-list { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-bottom: var(--space-6); }
+/* Modal Nouveau template : détail du preset choisi dans un volet à droite (comme Preset tiers). Le volet
+   ne compte pas dans la hauteur (contain: size) : la fenêtre ne change pas de taille selon le preset,
+   sa liste de tiers défile. Renommer : pas de volet. */
+.tl-modal-new-box.has-pane { display: flex; width: auto; max-width: none; }
+.tl-modal-new-box.has-pane .tl-modal-new-main { width: 320px; }
+.tl-modal-new-pane { display: none; }
+.tl-modal-new-box.has-pane .tl-modal-new-pane {
+  display: flex;
+  flex-direction: column;
+  width: 260px;
+  contain: size;
+  margin-left: var(--space-7);
+  padding-left: var(--space-7);
+  border-left: 1px solid var(--border);
+}
+.tl-modal-new-preset-tiers { flex: 1; min-height: 0; max-height: none; }
 
 /* ── Modal « Ajouter depuis un autre template » : hauteur fixe (la fenêtre ne bouge pas selon le contenu),
    seule la grille défile. Carte choisie = bleu clair ; déjà dans le template affiché = grisée. ── */
@@ -3518,6 +3518,10 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 }
 .tl-pick-images-grid > .tl-unplaced-hint { margin: auto; }
 #tl-pick-images-all { margin-right: auto; }   /* à gauche, « + Ajouter » reste à droite */
+/* Modal « Gérer éléments » : même grille ; recherche + tri sur une rangée, « Tout » dessous. */
+.tl-manage-images-tools { display: flex; gap: var(--space-4); }
+.tl-manage-images-tools > .field { flex: 1; min-width: 0; }
+.tl-manage-images-all { width: fit-content; margin: var(--space-4) 0 var(--space-3) var(--space-1); }
 .tl-pick-card {
   position: relative;
   align-self: flex-start;

@@ -68,7 +68,7 @@ const DELETE_IS_FINAL = 'Cette suppression est définitive.';
 // Clic en dehors du contenu d'un modal (sur l'overlay lui-même) = fermeture, pour tous les modaux
 // (délégation globale plutôt qu'un handler par modal). Les boutons croix/Annuler ont été retirés du
 // HTML ; ce dispatch appelle directement la même fonction de fermeture que ces boutons appelaient
-// (certains modaux font plus que masquer, ex. _tlClosePresetEditModal rouvre le hub parent — d'où le
+// (certains modaux font plus que masquer, ex. tlCloseTiersSourceModal referme aussi son volet — d'où le
 // dispatch par fonction plutôt qu'un simple classList.add('hidden') générique). #modal-auth exclu :
 // connexion obligatoire. Table résolue en lazy (arrow functions) car les fonctions référencées sont
 // définies plus loin dans ce fichier.
@@ -81,10 +81,9 @@ const MODAL_CLOSE_FNS = {
   'tl-modal-generate-from-template': () => tlModalGenerate.classList.add('hidden'),
   'tl-modal-move': () => { tlModalMove.classList.add('hidden'); _tlMoveTargetId = null; },
   'tl-modal-folder': () => tlModalFolder.classList.add('hidden'),
-  'tl-modal-tiers-source': () => tlModalTiersSource.classList.add('hidden'),
-  'tl-modal-import-tiers-pick': () => _tlCloseImportTiersPickModal(),
+  'tl-modal-tiers-source': () => tlCloseTiersSourceModal(),
   'tl-modal-pick-images': () => _tlClosePickImagesModal(),
-  'tl-modal-preset-edit': () => _tlClosePresetEditModal(),
+  'tl-modal-manage-images': () => _tlCloseManageImagesModal(),
   'tl-modal-imgname': () => _tlCancelRenameImgModal(),
   'tl-modal-confirm-reset': () => _tlModalConfirmReset.classList.add('hidden'),
   'modal-new-folder': () => closeNewThemeModal(),
@@ -2531,7 +2530,8 @@ function _buildItemBtns(items, icon, onOpen, onOptions = null, shownId = null) {
 // puis le niveau ouvert en boutons (seule partie qui défile), puis en bas
 // « Choisir ce dossier ». Archivés toujours affichés, en grisé (demandé). Clic sur un dossier = l'ouvrir ; sur une feuille (bingo, template) = pickLeaf, choix direct.
 // chooseFolder absent = seules les feuilles se choisissent ; canChoose false = bouton non cliquable (Racine).
-function _renderPickMenu(menu, { sortKey, path, items, openFolder, rerender, isLeaf = () => false, leafIcon = '', shownId = null, pickLeaf, chooseFolder, canChoose = true }) {
+// buildLeaves : boutons des feuilles construits à part (Preset tiers : templates avec leurs listes à l'intérieur).
+function _renderPickMenu(menu, { sortKey, path, items, openFolder, rerender, isLeaf = () => false, leafIcon = '', shownId = null, pickLeaf, chooseFolder, canChoose = true, buildLeaves = null }) {
   menu.querySelectorAll('.menu-breadcrumb, .pick-menu-level, .pick-menu-footer').forEach(el => el.remove());
   const sortMode = _ensureMenuCrumbRow(menu, sortKey, rerender);
   menu.querySelector('.crumb-row').prepend(_menuBreadcrumbEl(path, openFolder));
@@ -2542,7 +2542,7 @@ function _renderPickMenu(menu, { sortKey, path, items, openFolder, rerender, isL
   const folders = shown.filter(f => !isLeaf(f));
   const leaves = shown.filter(f => isLeaf(f));
   if (folders.length) level.appendChild(_buildItemBtns(folders, 'folder', f => openFolder(f.id)));
-  if (leaves.length) level.appendChild(_buildItemBtns(leaves, leafIcon, pickLeaf, null, shownId));
+  if (leaves.length) level.appendChild(buildLeaves ? buildLeaves(leaves) : _buildItemBtns(leaves, leafIcon, pickLeaf, null, shownId));
   if (!shown.length) {
     const empty = document.createElement('div');
     empty.className = 'tl-path-menu-row is-empty';
@@ -4938,7 +4938,8 @@ function _buildElementPresetCtxBtn(onOpen) {
 }
 
 // Bloc "Supprimer … ? [Supprimer] [Annuler]" affiché sous la ligne concernée (pas de confirm() natif).
-function _buildElementPresetDeleteConfirm(message, onConfirm) {
+// onCancel : redessin après « Annuler » (Preset tiers) ; par défaut, la liste de Preset cases.
+function _buildElementPresetDeleteConfirm(message, onConfirm, onCancel = null) {
   const box = document.createElement('div');
   box.className = 'element-preset-delete-confirm';
   box.addEventListener('click', e => e.stopPropagation());
@@ -4956,7 +4957,7 @@ function _buildElementPresetDeleteConfirm(message, onConfirm) {
   const no = document.createElement('button');
   no.className = 'btn';
   no.textContent = 'Annuler';
-  no.addEventListener('click', () => { _elementPresetPendingDelete = null; renderElementPresetList(); });
+  no.addEventListener('click', () => { _elementPresetPendingDelete = null; (onCancel || renderElementPresetList)(); });
   actions.appendChild(yes);
   actions.appendChild(no);
   box.appendChild(actions);
@@ -7232,6 +7233,7 @@ function _tlBuildIndexPayload() {
       showLabels: tl.showLabels, imgSize: tl.imgSize, unplacedSort: tl.unplacedSort, maxImagesOverride: tl.maxImagesOverride,
     })),
     tierPresets: tlState.tierPresets || [],
+    tierPresetFolders: tlState.tierPresetFolders || [],
     tierPresetsSeeded: !!tlState.tierPresetsSeeded,
   };
 }
@@ -7526,6 +7528,7 @@ function _tlNormalizeIndex(rawIndex) {
   if (!Array.isArray(parsed.tierlists)) parsed.tierlists = [];
   if (!Array.isArray(parsed.folders)) parsed.folders = [];
   if (!Array.isArray(parsed.tierPresets)) parsed.tierPresets = [];
+  if (!Array.isArray(parsed.tierPresetFolders)) parsed.tierPresetFolders = []; // Firebase supprime les tableaux vides
   // Injecter les presets par défaut une seule fois (première utilisation), marqués protected:true
   // (ni renommables ni supprimables, cf. tlOpenTiersSourceModal) — tout preset personnalisé créé
   // ensuite par l'utilisateur reste librement modifiable/supprimable.
@@ -8573,6 +8576,7 @@ function tlRender(skipHeightRecalc = false) {
   tlEditorBody.classList.toggle('tl-editor-body--template', !!tl.isTemplate);
   const tlBtnExportImages = document.getElementById('tl-btn-export-images');
   if (tlBtnExportImages) tlBtnExportImages.classList.toggle('hidden', !tl.isTemplate);
+  document.getElementById('tl-btn-manage-images').classList.toggle('hidden', !tl.isTemplate); // Gérer éléments : template seulement
   const tlListOptionsFrame = document.getElementById('tl-list-options-frame');
   if (tlListOptionsFrame) tlListOptionsFrame.classList.toggle('hidden', !!tl.isTemplate);
   if (tlBtnReset) tlBtnReset.classList.toggle('hidden', !!tl.isTemplate);   // Reset : listes seulement
@@ -11141,45 +11145,12 @@ async function _tlReplaceTiers(tl, newTiersSpec, confirmMessage) {
   return true;
 }
 
-function tlApplyPreset(tl, presetId) {
-  const preset = tlGetAllPresets().find(p => p.id === presetId);
-  if (!preset) return;
-  return _tlReplaceTiers(tl, preset.tiers); // Promise<boolean> : false si l'utilisateur annule
-}
-
-function tlSaveCurrentAsPreset(tl, name) {
-  const trimmed = (name || '').trim();
-  if (!trimmed) return;
-  const preset = {
-    id: uid(),
-    name: trimmed,
-    tiers: tl.tiers.map(t => ({ label: t.label, color: t.color })),
-  };
-  if (!Array.isArray(tlState.tierPresets)) tlState.tierPresets = [];
-  tlState.tierPresets.push(preset);
-  tlSave(); // presets : global, index-only
-}
-
 function tlDeletePreset(id) {
   if (String(id).startsWith('__builtin_')) return;
   const preset = (tlState.tierPresets || []).find(p => p.id === id);
   if (preset && preset.protected) return; // Standard/Inversé : ni renommables ni supprimables
   tlState.tierPresets = (tlState.tierPresets || []).filter(p => p.id !== id);
   tlSave(); // presets : global, index-only
-}
-
-// async : lit source.tiers (dans data de la source) et écrit dans tl.tiers/unplaced (dans data de la
-// cible) — potentiellement deux groupes différents. _tlReplaceTiers reste
-// synchrone (données déjà chargées à ce stade).
-async function tlImportTiersFrom(tl, sourceTlId) {
-  let source = tlState.tierlists.find(t => t.id === sourceTlId);
-  if (!source) return false;
-  await _tlEnsureGroupsLoaded([_tlGroupRoot(source).id, _tlGroupRoot(tl).id]);
-  // Re-résoudre après l'await (cf. commentaire équivalent dans tlCopy/tlDelete) : tl (paramètre) et
-  // source peuvent avoir été remplacés par de nouvelles instances entre-temps.
-  source = tlState.tierlists.find(t => t.id === sourceTlId) || source;
-  tl = tlState.tierlists.find(t => t.id === tl.id) || tl;
-  return _tlReplaceTiers(tl, source.tiers.map(t => ({ label: t.label, color: t.color })));
 }
 
 // ── Images ────────────────────────────────────────────────────────────────────
@@ -11817,7 +11788,7 @@ function _tlBuildFolderTree(excludeId) {
   return build(null);
 }
 // Même arbre avec les templates (et anciennes listes sans template) en feuilles à choisir, sans les
-// branches qui n'en contiennent pas (Importer les tiers, cf _tlPopulateImportTiersSelect).
+// branches qui n'en contiennent pas (Ajouter depuis un autre template, Emplacement cible de Preset tiers).
 function _tlBuildImportTiersTree(excludeId) {
   const leavesOf = folderId => tlState.tierlists
     .filter(t => !t.archived && (t.folderId || null) === folderId && !_tlHasLiveTemplate(t) && t.id !== excludeId)
@@ -11829,163 +11800,467 @@ function _tlBuildImportTiersTree(excludeId) {
   return withLeaves(_tlBuildFolderTree(), null);
 }
 
-// ── Modal "Preset tiers" (presets + import inline + sauvegarde) ─────────────
-let _tlTiersSourceTargetId = null;
+// ── Modal "Preset tiers" ─────────────────────────────────────────────────────
+// Même présentation et mêmes règles que Preset cases (demandé, cf openElementPresetsModal) : presets rangés
+// dans des dossiers à 1 niveau (tlState.tierPresetFolders ; un preset rangé porte `folderId`), presets
+// standards (`protected`) à part sous le fil d'Ariane comme Général, en lecture seule ; volet droit
+// d'édition. Un seul preset coché à la fois (appliquer un preset REMPLACE les tiers, demandé) :
+// « Importer » l'applique à la cible, une liste ou un template.
+let _tlTierPresetChecked = null;       // id du preset coché
+let _tlTierPresetTarget = null;        // id de la liste / du template cible
+let _tlTierPresetNavFolderId = null;   // dossier de presets ouvert (null = racine)
+let _tlTierPresetNewFolderId = null;   // dossier où ranger le preset créé par « + Preset »
+let _tlTierPresetPendingDelete = null; // id du preset/dossier dont la confirmation de suppression est affichée
 
-// Dropdown custom des presets personnalisés (non protégés) uniquement — les presets protégés
-// (Standard/Inversé) sont affichés à part, en boutons directs, cf. tlOpenTiersSourceModal.
-function _tlSyncCustomPresetDropdown(customPresets, tl, id) {
-  const wrap = document.getElementById('tl-tiers-source-preset-dropdown');
-  const btn = document.getElementById('tl-tiers-source-preset-dropdown-btn');
-  const list = document.getElementById('tl-tiers-source-preset-dropdown-list');
-  const applyBtn = document.getElementById('tl-tiers-source-preset-apply-btn');
-  const editBtn = document.getElementById('tl-tiers-source-preset-edit-btn');
-  const delBtn = document.getElementById('tl-tiers-source-preset-delete-btn');
+function _tlTierPresetFolders() {
+  if (!Array.isArray(tlState.tierPresetFolders)) tlState.tierPresetFolders = [];
+  return tlState.tierPresetFolders;
+}
 
-  const hasPresets = customPresets.length > 0;
-  applyBtn.disabled = !hasPresets;
-  editBtn.disabled = !hasPresets;
-  delBtn.disabled = !hasPresets;
+// Nom affiché d'un preset rangé : "<dossier> <preset>" (comme Preset cases) — calculé, jamais stocké.
+function _tlTierPresetDisplayName(p) {
+  const folder = p.folderId && _tlTierPresetFolders().find(f => f.id === p.folderId);
+  return folder ? `${folder.name} ${p.name}` : p.name;
+}
 
-  if (!_tlCustomPresetDropdownValue || !customPresets.some(p => p.id === _tlCustomPresetDropdownValue)) {
-    _tlCustomPresetDropdownValue = hasPresets ? customPresets[0].id : null;
+// Date de modification du preset et de son dossier (tri « Update »).
+function _tlTouchTierPreset(p) {
+  const now = Date.now();
+  p.updatedAt = now;
+  const folder = p.folderId && _tlTierPresetFolders().find(f => f.id === p.folderId);
+  if (folder) folder.updatedAt = now;
+}
+
+// Doublons de noms interdits (comme Preset cases) : deux presets du même nom dans un même dossier (hors
+// dossier compris, presets standards compris), deux dossiers du même nom.
+const _tlTierPresetNameKey = name => (name || '').trim().toLowerCase();
+function _tlTierPresetNameTaken(name, folderId, exceptId) {
+  const folderIds = new Set(_tlTierPresetFolders().map(f => f.id));
+  const where = id => (folderIds.has(id) ? id : null); // dossier supprimé = hors dossier
+  const key = _tlTierPresetNameKey(name);
+  return tlGetAllPresets().some(p => p.id !== exceptId && where(p.folderId) === where(folderId) && _tlTierPresetNameKey(p.name) === key);
+}
+function _tlTierPresetFolderNameTaken(name, exceptId) {
+  const key = _tlTierPresetNameKey(name);
+  return _tlTierPresetFolders().some(f => f.id !== exceptId && _tlTierPresetNameKey(f.name) === key);
+}
+
+function _tlTierPresetsBox() {
+  return document.querySelector('#tl-modal-tiers-source .modal-box');
+}
+function _tlTierPresetPaneOpen() {
+  return _tlTierPresetsBox().classList.contains('pane-open');
+}
+
+// Tri commun aux dossiers et aux presets — choix mémorisé sur l'appareil.
+function _tlTierPresetsSortMode() {
+  return _folderSortMode('tlTierPresetsSortMode');
+}
+function _tlSortTierPresetItems(items) {
+  const mode = _tlTierPresetsSortMode();
+  const sorted = items.slice();
+  if (mode === 'updatedAt') {
+    const date = x => x.updatedAt || x.createdAt || 0;
+    sorted.sort((a, b) => date(b) - date(a));
+  } else {
+    sorted.sort((a, b) => (_tlTierPresetDisplayName(a) || '').localeCompare(_tlTierPresetDisplayName(b) || '', 'fr', { sensitivity: 'base' }));
+    if (mode === 'alpha-desc') sorted.reverse();
   }
+  return sorted;
+}
 
-  const renderBtn = () => {
-    btn.innerHTML = '';
-    const preset = customPresets.find(p => p.id === _tlCustomPresetDropdownValue);
-    if (!preset) { btn.textContent = '— Aucun preset —'; return; }
-    const nameSpan = document.createElement('span');
-    nameSpan.className = 'tl-preset-row-name';
-    nameSpan.textContent = preset.name;
-    btn.appendChild(nameSpan);
-    btn.appendChild(_tlBuildPresetDotsRow(preset));
+// ── Emplacement cible : une liste ou un template (demandé) ──
+function _tlTierPresetTargetTl() {
+  return (_tlTierPresetTarget && tlState.tierlists.find(t => t.id === _tlTierPresetTarget && !t.archived)) || null;
+}
+
+const _tlTierPresetTargetMenu = document.getElementById('tl-tier-preset-target-menu');
+const _tlTierPresetTargetBtn = document.getElementById('tl-tier-preset-target-btn');
+_pathFieldObserver.observe(_tlTierPresetTargetBtn);
+
+// Libellé = chemin complet « dossiers \ template \ liste » ; icône parchemin (template) ou liste.
+function _tlSetTierPresetTarget(id) {
+  _tlTierPresetTarget = id || null;
+  const tl = _tlTierPresetTargetTl();
+  if (!tl) _tlTierPresetTarget = null;
+  const label = document.getElementById('tl-tier-preset-target-label');
+  if (tl) {
+    const parts = [];
+    const folderPath = _tlFolderPath(_tlEffectiveFolderId(tl));
+    if (folderPath) parts.push(folderPath);
+    const tpl = _tlHasLiveTemplate(tl) && tlState.tierlists.find(t => t.id === tl.templateId);
+    if (tpl) parts.push(tpl.name);
+    parts.push(tl.name);
+    label.textContent = parts.join(' \\ ');
+  } else {
+    label.textContent = '— Choisir une liste ou un template —';
+  }
+  _fitOneLine([label]);
+  _setPathBtnIcon(_tlTierPresetTargetBtn, tl && !tl.isTemplate ? 'scroll-text' : 'scroll');
+  _tlRefreshTierPresetButtons();
+}
+
+// Templates (avec les boutons de leurs listes à l'intérieur, comme le menu Chemin) et anciennes listes
+// sans template : clic sur un template ou une liste = la choisir et fermer.
+function _tlBuildTierPresetTargetLeaves(leaves, choose) {
+  const bar = document.createElement('div');
+  bar.className = 'fp-item-btns';
+  leaves.forEach(leaf => {
+    const tl = tlState.tierlists.find(t => t.id === leaf.id);
+    if (!tl) return;
+    const btn = document.createElement('div');
+    btn.className = 'btn fp-tpl-btn' + (tl.softArchived ? ' is-archived' : '') + (tl.id === _tlTierPresetTarget ? ' is-shown' : '');
+    btn.innerHTML = `<i data-lucide="${tl.isTemplate ? 'scroll' : 'scroll-text'}"></i>`;
+    const name = document.createElement('span');
+    name.className = 'fp-tpl-btn-name';
+    name.textContent = tl.name;
+    btn.appendChild(name);
+    const lists = tl.isTemplate ? _tlListsOfTemplate(tl.id) : [];
+    if (lists.length) {
+      const listsBar = document.createElement('div');
+      listsBar.className = 'fp-tpl-lists';
+      lists.forEach(m => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn btn--xs fp-tpl-list-btn' + (m.softArchived ? ' is-archived' : '') + (m.id === _tlTierPresetTarget ? ' active' : '');
+        b.textContent = m.name;
+        b.addEventListener('click', e => { e.stopPropagation(); choose(m.id); });
+        listsBar.appendChild(b);
+      });
+      btn.appendChild(listsBar);
+    }
+    btn.addEventListener('click', e => { e.stopPropagation(); choose(tl.id); });
+    bar.appendChild(btn);
+  });
+  return bar;
+}
+
+let _tlTierPresetTargetNavId = null;
+function _tlRenderTierPresetTargetMenu(menu, resetNav) {
+  const tree = _tlBuildImportTiersTree(null);
+  const targetTl = _tlTierPresetTargetTl();
+  // À l'ouverture : le dossier qui contient la cible (Racine sinon).
+  if (resetNav) _tlTierPresetTargetNavId = targetTl ? _tlEffectiveFolderId(targetTl) : null;
+  const navFolder = _tlTierPresetTargetNavId ? findFolderById(tree, _tlTierPresetTargetNavId) : null;
+  if (!navFolder) _tlTierPresetTargetNavId = null;
+  const choose = id => {
+    menu.classList.add('hidden');
+    if (id !== _tlTierPresetTarget) _tlSetTierPresetTarget(id);
   };
+  const rerender = () => _tlRenderTierPresetTargetMenu(menu);
+  _renderPickMenu(menu, {
+    sortKey: 'tlTierPresetTargetSortMode',
+    path: navFolder ? getFolderPath(tree, navFolder.id) : [],
+    items: (navFolder ? navFolder.folders : tree) || [],
+    openFolder: id => { _tlTierPresetTargetNavId = id; rerender(); },
+    rerender,
+    isLeaf: f => f.isLeaf,
+    pickLeaf: f => choose(f.id),
+    buildLeaves: leaves => _tlBuildTierPresetTargetLeaves(leaves, choose),
+  });
+}
 
+_tlTierPresetTargetBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  if (!_tlTierPresetTargetMenu.classList.contains('hidden')) {
+    _tlTierPresetTargetMenu.classList.add('hidden');
+    return;
+  }
+  _tlTierPresetTargetMenu.classList.remove('hidden');
+  _positionPathMenu(_tlTierPresetTargetMenu, _tlTierPresetTargetBtn);
+  _tlRenderTierPresetTargetMenu(_tlTierPresetTargetMenu, true);
+});
+_tlTierPresetTargetMenu.addEventListener('click', e => e.stopPropagation());
+document.addEventListener('click', () => _tlTierPresetTargetMenu.classList.add('hidden'));
+
+function _tlRefreshTierPresetButtons() {
+  const checked = _tlTierPresetChecked && tlGetAllPresets().some(p => p.id === _tlTierPresetChecked);
+  document.getElementById('tl-btn-import-tier-preset').disabled = !_tlTierPresetTargetTl() || !checked;
+  document.getElementById('tl-btn-tier-preset-from-target').disabled = !_tlTierPresetTargetTl();
+}
+
+// « Importer » : remplace les tiers de la cible par ceux du preset coché (confirmation s'il y a des
+// éléments classés, cf _tlReplaceTiers), puis ferme le modal (comme Preset cases). La cible n'est pas
+// forcément chargée (groupe pas encore ouvert) : chargée d'abord, sinon ses tiers seraient vides.
+document.getElementById('tl-btn-import-tier-preset').addEventListener('click', async () => {
+  const preset = tlGetAllPresets().find(p => p.id === _tlTierPresetChecked);
+  let tl = _tlTierPresetTargetTl();
+  if (!preset || !tl) return;
+  const tiers = preset.tiers.map(t => ({ label: t.label, color: t.color })); // copie avant l'await
+  const tlId = tl.id;
+  await _tlEnsureGroupLoaded(_tlGroupRoot(tl).id);
+  tl = tlState.tierlists.find(t => t.id === tlId); // re-résoudre après l'await
+  if (!tl) return;
+  if (await _tlReplaceTiers(tl, tiers) !== false) tlCloseTiersSourceModal();
+});
+
+// ── Liste des presets (gauche) ──
+function _tlRenderTierPresetList() {
+  const list = document.getElementById('tl-tier-presets-list');
   list.innerHTML = '';
-  customPresets.forEach(p => {
-    const item = document.createElement('button');
-    item.type = 'button';
-    item.className = 'tl-preset-dropdown-item';
-    const nameSpan = document.createElement('span');
-    nameSpan.className = 'tl-preset-row-name';
-    nameSpan.textContent = p.name;
-    item.appendChild(nameSpan);
-    item.appendChild(_tlBuildPresetDotsRow(p));
-    item.addEventListener('click', () => {
-      _tlCustomPresetDropdownValue = p.id;
-      renderBtn();
-      list.classList.add('hidden');
+  const presets = tlGetAllPresets();
+  const folders = _tlTierPresetFolders();
+  const folderIds = new Set(folders.map(f => f.id));
+  const navFolder = _tlTierPresetNavFolderId ? folders.find(f => f.id === _tlTierPresetNavFolderId) : null;
+  if (!navFolder) _tlTierPresetNavFolderId = null;
+  const crumb = _menuBreadcrumbEl(navFolder ? [navFolder] : [], id => { _tlTierPresetNavFolderId = id; _tlRenderTierPresetList(); });
+  document.getElementById('tl-tier-presets-breadcrumb').replaceChildren(...crumb.childNodes);
+  document.getElementById('tl-btn-new-tier-preset-folder').disabled = !!navFolder; // 1 seul niveau
+  // Presets standards : à part, sous le fil d'Ariane entre deux traits, visibles dans tous les dossiers.
+  const standardBox = document.getElementById('tl-tier-presets-standard');
+  standardBox.innerHTML = '';
+  presets.filter(p => p.protected).forEach(p => standardBox.appendChild(_tlBuildTierPresetRow(p)));
+  standardBox.classList.toggle('hidden', !standardBox.children.length);
+  const custom = presets.filter(p => !p.protected);
+  if (navFolder) {
+    _tlSortTierPresetItems(custom.filter(p => p.folderId === navFolder.id)).forEach(p => list.appendChild(_tlBuildTierPresetRow(p)));
+  } else {
+    // Racine : dossiers et presets hors dossier triés ensemble (comme Preset cases).
+    const loose = custom.filter(p => !folderIds.has(p.folderId));
+    _tlSortTierPresetItems([...folders, ...loose]).forEach(x => {
+      list.appendChild(folders.includes(x) ? _tlBuildTierPresetFolderRow(x) : _tlBuildTierPresetRow(x));
     });
-    list.appendChild(item);
+  }
+  if (!list.children.length) {
+    const empty = document.createElement('div');
+    empty.className = 'element-presets-empty';
+    empty.textContent = 'Aucun preset ici';
+    list.appendChild(empty);
+  }
+  if (_tlTierPresetPaneOpen()) _tlUpdateTierPresetEditTitle(); // le dossier du preset ouvert a pu être renommé
+  _tlRefreshTierPresetButtons();
+  if (window.lucide) lucide.createIcons({ root: list.closest('.element-presets-main') });
+}
+
+// Ligne d'un preset : case à cocher (un seul preset coché à la fois), nom, pastilles, « N tiers », ⋮.
+function _tlBuildTierPresetRow(p) {
+  const frag = document.createDocumentFragment();
+  const row = document.createElement('div');
+  row.className = 'fp-folder-row element-preset-row' + (_tlTierPresetPaneOpen() && _tlPresetEditId === p.id ? ' selected' : '');
+  row.dataset.itemId = p.id;
+
+  const cb = document.createElement('input');
+  cb.type = 'checkbox';
+  cb.checked = _tlTierPresetChecked === p.id;
+  cb.addEventListener('click', e => e.stopPropagation());
+  cb.addEventListener('change', () => {
+    _tlTierPresetChecked = cb.checked ? p.id : null; // cocher un preset décoche l'autre
+    _tlRenderTierPresetList();
   });
 
-  renderBtn();
-  btn.onclick = () => list.classList.toggle('hidden');
+  const name = document.createElement('span');
+  name.className = 'fp-folder-name';
+  name.textContent = _tlTierPresetDisplayName(p);
 
-  applyBtn.onclick = async () => {
-    if (!_tlCustomPresetDropdownValue) return;
-    if (await tlApplyPreset(tl, _tlCustomPresetDropdownValue) !== false) tlModalTiersSource.classList.add('hidden');
-  };
-  editBtn.onclick = () => {
-    if (_tlCustomPresetDropdownValue) tlOpenPresetEditModal(_tlCustomPresetDropdownValue, id);
-  };
-  // Confirmation inline sous la ligne (jamais de modal empilé pour une suppression), même bloc que
-  // Preset cases (cf. _buildElementPresetDeleteConfirm) ; retirée à chaque réouverture/rafraîchissement.
-  const delRow = delBtn.parentElement;
-  const removeDelConfirm = () => {
-    if (delRow.nextElementSibling && delRow.nextElementSibling.classList.contains('element-preset-delete-confirm')) delRow.nextElementSibling.remove();
-  };
-  removeDelConfirm();
-  delBtn.onclick = () => {
-    const preset = customPresets.find(p => p.id === _tlCustomPresetDropdownValue);
-    if (!preset) return;
-    removeDelConfirm();
-    const box = document.createElement('div');
-    box.className = 'element-preset-delete-confirm tl-preset-delete-confirm';
-    box.innerHTML = '<div></div><div class="element-preset-delete-confirm-actions">'
-      + '<button class="btn btn--danger">Supprimer</button><button class="btn">Annuler</button></div>';
-    box.firstChild.textContent = `Supprimer le preset "${preset.name}" ? ${DELETE_IS_FINAL}`;
-    const [yes, no] = box.querySelectorAll('button');
-    yes.onclick = () => {
-      tlDeletePreset(preset.id);
-      _tlCustomPresetDropdownValue = null;
-      tlOpenTiersSourceModal(id);
-    };
-    no.onclick = removeDelConfirm;
-    delRow.after(box);
-  };
-}
-let _tlCustomPresetDropdownValue = null;
+  const count = document.createElement('span');
+  count.className = 'element-preset-count';
+  const n = (p.tiers || []).length;
+  count.textContent = `${n} tier${n > 1 ? 's' : ''}`;
 
-// Sentinelle "pas de tierlist cible" (page Dossiers, bouton "Preset tiers" hors contexte) — truthy
-// pour continuer à traverser les `if (id)`/`if (returnToId)` existants (rafraîchir après édition/
-// suppression d'un preset), mais ne correspond à aucune tierlist réelle.
-const TL_PRESETS_STANDALONE = '__standalone__';
+  row.append(cb, name, _tlBuildPresetDotsRow(p), count, _buildElementPresetCtxBtn((btn, e) => _tlOpenTierPresetCtxMenu(p, btn, e)));
 
-function tlOpenTiersSourceModal(id) {
-  const standalone = id === TL_PRESETS_STANDALONE;
-  const tl = standalone ? null : tlState.tierlists.find(t => t.id === id);
-  if (!standalone && !tl) return;
-  _tlTiersSourceTargetId = id;
+  // Clic sur la ligne : ouvre le preset dans le volet droit (re-clic sur le preset ouvert = replie).
+  row.addEventListener('click', () => {
+    if (_tlTierPresetPaneOpen() && _tlPresetEditId === p.id) { _tlCloseTierPresetPane(); _tlRenderTierPresetList(); }
+    else _tlOpenTierPresetPane(p.id);
+  });
+  row.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); _tlOpenTierPresetCtxMenu(p, null, e); });
 
-  document.getElementById('tl-modal-tiers-source').querySelector('.modal-box').classList.toggle('preset-standalone', standalone);
-
-  const saveInput = document.getElementById('tl-tiers-source-save-input');
-  const presets = tlState.tierPresets || [];
-  const customPresets = presets.filter(p => !p.protected)
-    .sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' }));
-
-  if (!standalone) {
-    const protectedList = document.getElementById('tl-tiers-source-protected-list');
-    protectedList.innerHTML = '';
-    const protectedPresets = presets.filter(p => p.protected);
-    if (protectedPresets.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'tl-preset-empty';
-      empty.textContent = 'Aucun preset standard.';
-      protectedList.appendChild(empty);
-    } else {
-      protectedPresets.forEach(p => {
-        const btn = document.createElement('button');
-        btn.className = 'btn tl-preset-row-btn';
-        btn.title = p.name + ' : ' + p.tiers.map(t => t.label).join(', ');
-        const nameSpan = document.createElement('span');
-        nameSpan.className = 'tl-preset-row-name';
-        nameSpan.textContent = p.name;
-        btn.appendChild(nameSpan);
-        btn.appendChild(_tlBuildPresetDotsRow(p));
-        btn.addEventListener('click', async () => {
-          if (await tlApplyPreset(tl, p.id) !== false) tlModalTiersSource.classList.add('hidden');
-        });
-        protectedList.appendChild(btn);
-      });
-    }
-
-    _tlPopulateImportTiersSelect(document.getElementById('tl-tiers-source-import-select'), id);
-    document.getElementById('tl-tiers-source-import-confirm-btn').onclick = async () => {
-      const sourceId = document.getElementById('tl-tiers-source-import-select').value;
-      if (!sourceId) return;
-      await tlImportTiersFrom(tl, sourceId);
-      tlOpenTiersSourceModal(id);
-    };
-
-    saveInput.value = '';
-    document.getElementById('tl-tiers-source-save-btn').onclick = () => {
-      if (!saveInput.value.trim()) return;
-      tlSaveCurrentAsPreset(tl, saveInput.value);
-      tlOpenTiersSourceModal(id);
-    };
+  frag.appendChild(row);
+  if (_tlTierPresetPendingDelete === p.id) {
+    frag.appendChild(_buildElementPresetDeleteConfirm(`Supprimer le preset « ${_tlTierPresetDisplayName(p)} » ? ${DELETE_IS_FINAL}`,
+      () => _tlDeleteTierPresetConfirmed(p.id), _tlCancelTierPresetDelete));
   }
-
-  _tlSyncCustomPresetDropdown(customPresets, tl, id);
-  document.getElementById('tl-tiers-source-new-preset-btn').onclick = () => tlOpenPresetEditModal(null, id);
-
-  if (window.lucide) lucide.createIcons({ root: document.getElementById('tl-modal-tiers-source') });
-  tlModalTiersSource.classList.remove('hidden');
+  return frag;
 }
 
-// ── Select "Importer depuis un autre dossier" — choix de la tier list source ─────────────
+// Ligne d'un dossier de presets (racine) : clic = y entrer. Pas de case à cocher (un seul preset coché),
+// mais sa place est gardée pour aligner les noms.
+function _tlBuildTierPresetFolderRow(f) {
+  const frag = document.createDocumentFragment();
+  const row = document.createElement('div');
+  row.className = 'fp-folder-row element-preset-row';
+  row.dataset.itemId = f.id;
+
+  const gap = document.createElement('input');
+  gap.type = 'checkbox';
+  gap.className = 'tl-tier-preset-check-gap';
+  gap.tabIndex = -1;
+
+  const icon = document.createElement('span');
+  icon.className = 'fp-folder-icon';
+  icon.innerHTML = '<i data-lucide="folder"></i>';
+
+  const name = document.createElement('span');
+  name.className = 'fp-folder-name';
+  name.textContent = f.name;
+
+  const inFolder = tlGetAllPresets().filter(p => !p.protected && p.folderId === f.id);
+  const count = document.createElement('span');
+  count.className = 'element-preset-count';
+  count.textContent = `${inFolder.length} preset${inFolder.length > 1 ? 's' : ''}`;
+
+  row.append(gap, icon, name, count, _buildElementPresetCtxBtn((btn, e) => _tlOpenTierPresetFolderCtxMenu(f, btn, e)));
+  row.addEventListener('click', () => {
+    _tlTierPresetNavFolderId = f.id;
+    _tlRenderTierPresetList();
+  });
+  row.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); _tlOpenTierPresetFolderCtxMenu(f, null, e); });
+
+  frag.appendChild(row);
+  if (_tlTierPresetPendingDelete === f.id) {
+    let msg = `Supprimer le dossier « ${f.name} »`;
+    if (inFolder.length) msg += ` et ses ${inFolder.length} preset${inFolder.length > 1 ? 's' : ''}`;
+    frag.appendChild(_buildElementPresetDeleteConfirm(`${msg} ? ${DELETE_IS_FINAL}`, () => _tlDeleteTierPresetFolderConfirmed(f.id), _tlCancelTierPresetDelete));
+  }
+  return frag;
+}
+
+function _tlCancelTierPresetDelete() {
+  _tlTierPresetPendingDelete = null;
+  _tlRenderTierPresetList();
+}
+
+function _tlDeleteTierPresetConfirmed(id) {
+  _tlTierPresetPendingDelete = null;
+  tlDeletePreset(id);
+  if (_tlTierPresetChecked === id) _tlTierPresetChecked = null;
+  if (_tlPresetEditId === id) _tlCloseTierPresetPane();
+  _tlRenderTierPresetList();
+}
+
+function _tlDeleteTierPresetFolderConfirmed(folderId) {
+  _tlTierPresetPendingDelete = null;
+  const inside = tlGetAllPresets().filter(p => !p.protected && p.folderId === folderId).map(p => p.id);
+  if (inside.includes(_tlTierPresetChecked)) _tlTierPresetChecked = null;
+  if (inside.includes(_tlPresetEditId)) _tlCloseTierPresetPane();
+  tlState.tierPresets = tlGetAllPresets().filter(p => !inside.includes(p.id));
+  tlState.tierPresetFolders = _tlTierPresetFolders().filter(x => x.id !== folderId);
+  tlSave(); // presets : global, index-only
+  _tlRenderTierPresetList();
+}
+
+// Menus d'options (clic droit ou ⋮) : comme Preset cases ; presets standards = seulement Afficher.
+function _tlOpenTierPresetCtxMenu(p, anchorEl, e) {
+  const { addItem, addSep } = _tlMakeCtxMenu(anchorEl, e);
+  addItem('list', p.protected ? 'Afficher' : 'Modifier', false, () => _tlOpenTierPresetPane(p.id));
+  if (p.protected) return; // ni renommable, ni déplaçable, ni supprimable
+  addItem('pencil', 'Renommer', false, () => _tlStartRenameTierPresetItem(p));
+  if (_tlTierPresetFolders().length > 0) addItem('move', 'Déplacer', false, () => _tlOpenTierPresetMoveMenu(p));
+  addSep();
+  addItem('trash-2', 'Supprimer', true, () => { _tlTierPresetPendingDelete = p.id; _tlRenderTierPresetList(); });
+}
+
+// Sous-menu "Déplacer" : ancré sur la ligne du preset (le 1er menu est déjà fermé à ce stade).
+function _tlOpenTierPresetMoveMenu(p) {
+  const row = document.querySelector(`#tl-tier-presets-list [data-item-id="${p.id}"]`);
+  const { menu, addItem, close } = _tlMakeCtxMenu(row, null);
+  const folders = _tlTierPresetFolders();
+  const moveTo = folderId => {
+    // Relu par id : un snapshot d'index (même l'écho de nos écritures) remplace les objets presets.
+    const live = tlGetAllPresets().find(x => x.id === p.id);
+    if (!live) return;
+    if (_tlTierPresetNameTaken(live.name, folderId, live.id)) {
+      uiAlert(`Un preset « ${live.name} » existe déjà à cet endroit.`, 'Preset tiers');
+      return;
+    }
+    if (folderId) live.folderId = folderId; else delete live.folderId;
+    _tlTouchTierPreset(live);
+    tlSave();
+    _tlRenderTierPresetList();
+  };
+  if (folders.some(f => f.id === p.folderId)) addItem('house', 'Hors dossier', false, () => moveTo(null));
+  menu.classList.add('ctx-menu--btns');
+  menu.appendChild(_buildItemBtns(_tlSortTierPresetItems(folders).filter(f => f.id !== p.folderId), 'folder', f => { close(); moveTo(f.id); }));
+}
+
+function _tlOpenTierPresetFolderCtxMenu(f, anchorEl, e) {
+  const { addItem, addSep } = _tlMakeCtxMenu(anchorEl, e);
+  addItem('pencil', 'Renommer', false, () => _tlStartRenameTierPresetItem(f));
+  addSep();
+  addItem('trash-2', 'Supprimer', true, () => { _tlTierPresetPendingDelete = f.id; _tlRenderTierPresetList(); });
+}
+
+// Renommage sur place (preset ou dossier) : tout le texte sélectionné (renommage via un menu), Enter/clic
+// ailleurs valide, Escape annule.
+function _tlStartRenameTierPresetItem(item) {
+  const row = document.querySelector(`#tl-tier-presets-list [data-item-id="${item.id}"]`);
+  const span = row && row.querySelector('.fp-folder-name');
+  if (!span) return;
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'element-preset-rename-input';
+  input.value = item.name; // nom court : le préfixe du dossier n'est jamais stocké
+  input.maxLength = 40;
+  input.addEventListener('click', e => e.stopPropagation());
+  const commit = () => {
+    const newName = input.value.trim();
+    const live = tlGetAllPresets().find(x => x.id === item.id) || _tlTierPresetFolders().find(x => x.id === item.id);
+    const isPreset = !!live && tlGetAllPresets().includes(live);
+    const taken = !!live && !!newName && (isPreset ? _tlTierPresetNameTaken(newName, live.folderId, live.id) : _tlTierPresetFolderNameTaken(newName, live.id));
+    if (taken) uiAlert(`« ${newName} » existe déjà : nom inchangé.`, 'Preset tiers');
+    if (live && newName && newName !== live.name && !taken && !live.protected) {
+      live.name = newName;
+      if (isPreset) _tlTouchTierPreset(live); else live.updatedAt = Date.now();
+      tlSave();
+      if (_tlTierPresetPaneOpen() && _tlPresetEditId === item.id) document.getElementById('tl-tier-preset-edit-name').value = newName;
+    }
+    _tlRenderTierPresetList();
+  };
+  input.addEventListener('blur', commit);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+    if (e.key === 'Escape') { input.removeEventListener('blur', commit); _tlRenderTierPresetList(); }
+  });
+  span.replaceWith(input);
+  input.focus();
+  input.select();
+}
+
+// Ouvert depuis le bouton « Presets tiers » de la page Dossiers ; targetId = liste/template cible proposé.
+function tlOpenTiersSourceModal(targetId = null) {
+  _tlTierPresetChecked = null;
+  _tlTierPresetPendingDelete = null;
+  _tlTierPresetNavFolderId = null;
+  _tlCloseTierPresetPane();
+  _setSortBtn(document.getElementById('tl-tier-presets-sort-btn'), _tlTierPresetsSortMode());
+  tlModalTiersSource.classList.remove('hidden');
+  _tlSetTierPresetTarget(targetId);
+  _tlRenderTierPresetList();
+  if (window.lucide) lucide.createIcons({ root: tlModalTiersSource });
+}
+
+function tlCloseTiersSourceModal() {
+  tlModalTiersSource.classList.add('hidden');
+  _tlTierPresetTargetMenu.classList.add('hidden');
+  _tlCloseTierPresetPane();
+  _tlTierPresetChecked = null;
+  _tlTierPresetPendingDelete = null;
+}
+
+document.getElementById('tl-tier-presets-sort-btn').addEventListener('click', e => {
+  const btn = e.currentTarget;
+  _openSortMenu(btn, _SORT_MODES, _tlTierPresetsSortMode(), mode => {
+    localStorage.setItem('tlTierPresetsSortMode', mode);
+    _setSortBtn(btn, mode);
+    _tlRenderTierPresetList();
+  });
+});
+
+document.getElementById('tl-btn-new-tier-preset').addEventListener('click', () => _tlOpenTierPresetPane(null));
+
+document.getElementById('tl-btn-new-tier-preset-folder').addEventListener('click', () => {
+  const now = Date.now();
+  let name = 'Nouveau dossier';
+  for (let n = 2; _tlTierPresetFolderNameTaken(name); n++) name = `Nouveau dossier ${n}`;
+  const folder = { id: uid(), name, createdAt: now, updatedAt: now };
+  _tlTierPresetFolders().push(folder);
+  tlSave();
+  _tlRenderTierPresetList();
+  _tlStartRenameTierPresetItem(folder);
+});
+
+// ── Select du choix d'un template (« Ajouter depuis un autre template ») ─────────────
 // Le <select> est caché (source de vérité) : le choix se fait dans le même menu que les Emplacements
 // (bouton qui le suit dans la page, cf _setupFolderTreeDropdown).
 function _tlPopulateImportTiersSelect(selectEl, excludeId) {
@@ -12017,32 +12292,6 @@ function _tlPopulateImportTiersSelect(selectEl, excludeId) {
   });
   _setupFolderTreeDropdown(selectEl, selectEl.nextElementSibling, _tlBuildImportTiersTree(excludeId), '', '', null, true, true);
 }
-
-let _tlImportTiersOnPick = null; // callback(sourceId) — mode "création" (modal Nouveau tier, pas de tierlist encore créée)
-
-// Mode "création" (modal Nouveau tier list) : pas de hub "Preset tiers" à ouvrir, juste un choix
-// direct de tierlist source via le même select, réutilisé inline dans le modal de création
-// (voir _tlSetupNewModalImportBtn) — reçoit l'id choisi via callback, appliqué après création.
-function tlOpenImportTiersModal(targetId, onPick) {
-  if (!onPick) return; // le mode "hub existant" est désormais géré inline dans tlOpenTiersSourceModal
-  _tlImportTiersOnPick = onPick;
-  const modal = document.getElementById('tl-modal-import-tiers-pick');
-  const select = document.getElementById('tl-modal-import-tiers-pick-select');
-  _tlPopulateImportTiersSelect(select, targetId || null);
-  modal.classList.remove('hidden');
-}
-
-document.getElementById('tl-modal-import-tiers-pick-confirm').addEventListener('click', () => {
-  const sourceId = document.getElementById('tl-modal-import-tiers-pick-select').value;
-  if (!sourceId || !_tlImportTiersOnPick) return;
-  _tlImportTiersOnPick(sourceId);
-  _tlImportTiersOnPick = null;
-  document.getElementById('tl-modal-import-tiers-pick').classList.add('hidden');
-});
-const _tlCloseImportTiersPickModal = () => {
-  document.getElementById('tl-modal-import-tiers-pick').classList.add('hidden');
-  _tlImportTiersOnPick = null;
-};
 
 // ── Modal "Ajouter depuis un autre template" ─────────────────────────────────
 // Reprend des éléments (images et cartes texte) d'autres templates sans les réimporter : COPIE
@@ -12142,6 +12391,20 @@ function _tlBuildPickCard(img, alreadyThere) {
   card.dataset.searchName = _searchNorm(img.name);
   card._pickKey = key;
   card._pickImg = img;
+  _tlFillPickCard(card, img);
+  if (!alreadyThere) {
+    card.addEventListener('click', () => {
+      if (!_tlPickedImages.delete(key)) _tlPickedImages.set(key, img);
+      card.classList.toggle('is-picked', _tlPickedImages.has(key));
+      _tlUpdatePickImagesBtn();
+    });
+  }
+  return card;
+}
+
+// Contenu d'une vignette (carte texte, ou image + nom) : modals « Ajouter depuis un autre template » et
+// « Gérer éléments ».
+function _tlFillPickCard(card, img) {
   if (img.type === 'text') {
     const text = document.createElement('div');
     text.className = 'tl-text-card-content';
@@ -12160,14 +12423,6 @@ function _tlBuildPickCard(img, alreadyThere) {
       card.appendChild(label);
     }
   }
-  if (!alreadyThere) {
-    card.addEventListener('click', () => {
-      if (!_tlPickedImages.delete(key)) _tlPickedImages.set(key, img);
-      card.classList.toggle('is-picked', _tlPickedImages.has(key));
-      _tlUpdatePickImagesBtn();
-    });
-  }
-  return card;
 }
 
 function _tlFilterPickImages() {
@@ -12222,20 +12477,204 @@ document.getElementById('tl-pick-images-search').addEventListener('keydown', e =
 document.getElementById('tl-pick-images-all').addEventListener('click', _tlTogglePickAll);
 document.getElementById('tl-pick-images-confirm').addEventListener('click', _tlConfirmPickImages);
 
-// ── Modal édition d'un preset (nom + tiers) ──────────────────────────────────
+// ── Modal "Gérer éléments" (template affiché seulement, bouton à côté de + Image) ─────────────
+// Éléments du template en vignettes (mêmes cartes que « Ajouter depuis un autre template »), clic = cocher ;
+// recherche, « Tout » (éléments affichés), tri. « Supprimer (N) » : confirmation sous le bouton, puis
+// suppression DÉFINITIVE (demandé : pas d'Annuler), du template et de toutes ses listes.
+let _tlManageImagesTplId = null;
+const _tlManageImagesSel = new Set(); // ids des éléments cochés
+
+function _tlManageImagesSortMode() {
+  return _folderSortMode('tlManageImagesSortMode');
+}
+
+function _tlOpenManageImagesModal(tl) {
+  if (!tl || !tl.isTemplate) return;
+  _tlManageImagesTplId = tl.id;
+  _tlManageImagesSel.clear();
+  document.getElementById('tl-manage-images-title').textContent = `Gérer éléments (${tl.name})`;
+  document.getElementById('tl-manage-images-search').value = '';
+  _setSortBtn(document.getElementById('tl-manage-images-sort-btn'), _tlManageImagesSortMode());
+  _tlRenderManageImages();
+  document.getElementById('tl-modal-manage-images').classList.remove('hidden');
+}
+
+function _tlCloseManageImagesModal() {
+  document.getElementById('tl-modal-manage-images').classList.add('hidden');
+  document.getElementById('tl-manage-images-grid').innerHTML = ''; // libère les images affichées
+  _tlRemoveManageImagesConfirm();
+  _tlManageImagesTplId = null;
+  _tlManageImagesSel.clear();
+}
+
+function _tlRemoveManageImagesConfirm() {
+  document.querySelector('#tl-modal-manage-images .element-preset-delete-confirm')?.remove();
+}
+
+function _tlRenderManageImages() {
+  const grid = document.getElementById('tl-manage-images-grid');
+  const tl = tlState.tierlists.find(t => t.id === _tlManageImagesTplId);
+  _tlRemoveManageImagesConfirm();
+  grid.innerHTML = '';
+  const mode = _tlManageImagesSortMode();
+  const items = (tl ? _tlGetGroupImages(tl) : []).slice();
+  if (mode === 'updatedAt') items.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  else {
+    items.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'fr', { sensitivity: 'base' }));
+    if (mode === 'alpha-desc') items.reverse();
+  }
+  // Cochés qui n'existent plus (supprimés entre-temps) : retirés de la sélection.
+  const ids = new Set(items.map(img => img.id));
+  [..._tlManageImagesSel].forEach(id => { if (!ids.has(id)) _tlManageImagesSel.delete(id); });
+  if (!items.length) {
+    const msg = document.createElement('div');
+    msg.className = 'tl-unplaced-hint';
+    msg.textContent = 'Aucun élément dans ce template';
+    grid.appendChild(msg);
+  }
+  items.forEach(img => {
+    const card = document.createElement('div');
+    card.className = 'tl-pick-card' + (_tlManageImagesSel.has(img.id) ? ' is-picked' : '');
+    card.dataset.searchName = _searchNorm(img.name);
+    card.dataset.imgId = img.id;
+    _tlFillPickCard(card, img);
+    card.addEventListener('click', () => {
+      if (!_tlManageImagesSel.delete(img.id)) _tlManageImagesSel.add(img.id);
+      card.classList.toggle('is-picked', _tlManageImagesSel.has(img.id));
+      _tlRemoveManageImagesConfirm();
+      _tlUpdateManageImagesTools();
+    });
+    grid.appendChild(card);
+  });
+  _tlFilterManageImages();
+}
+
+// Cartes visibles (non masquées par la recherche).
+function _tlVisibleManageCards() {
+  return [...document.querySelectorAll('#tl-manage-images-grid .tl-pick-card:not(.hidden)')];
+}
+
+function _tlFilterManageImages() {
+  const search = _searchNorm(document.getElementById('tl-manage-images-search').value.trim());
+  document.querySelectorAll('#tl-manage-images-grid .tl-pick-card').forEach(card =>
+    card.classList.toggle('hidden', !!search && !card.dataset.searchName.includes(search)));
+  _tlUpdateManageImagesTools();
+}
+
+// « Tout » : cochée si tous les éléments affichés le sont, « à moitié » si certains ; « Supprimer (N) ».
+function _tlUpdateManageImagesTools() {
+  const cards = _tlVisibleManageCards();
+  const nVisibleSel = cards.filter(c => _tlManageImagesSel.has(c.dataset.imgId)).length;
+  const all = document.getElementById('tl-manage-images-all');
+  all.disabled = cards.length === 0;
+  all.checked = cards.length > 0 && nVisibleSel === cards.length;
+  all.indeterminate = nVisibleSel > 0 && nVisibleSel < cards.length;
+  const n = _tlManageImagesSel.size;
+  const del = document.getElementById('tl-manage-images-delete');
+  del.disabled = n === 0;
+  del.textContent = n ? `Supprimer (${n})` : 'Supprimer';
+}
+
+// Suppression définitive de plusieurs éléments d'un groupe (template + toutes ses listes). Les opérations de
+// la pile d'annulation qui visent ces éléments sont retirées (sinon Annuler les ferait réapparaître).
+function _tlDeleteImagesFinal(tl, imgIds) {
+  const ids = new Set(imgIds);
+  const root = _tlGroupRoot(tl);
+  _tlGetGroupMembers(tl).forEach(member => {
+    member.unplaced = member.unplaced.filter(id => !ids.has(id));
+    member.tiers.forEach(t => { t.items = t.items.filter(id => !ids.has(id)); });
+  });
+  root.images = (root.images || []).filter(i => !ids.has(i.id));
+  if (root.toPlaceImgId && ids.has(root.toPlaceImgId)) root.toPlaceImgId = null; // élément encadré supprimé
+  _tlUndoStack = _tlUndoStack.filter(op => !ids.has(op.imgId) && !(op.img && ids.has(op.img.id)));
+  _tlUndoStack.forEach(op => {
+    if (op.tier && Array.isArray(op.tier.items)) op.tier.items = op.tier.items.filter(id => !ids.has(id));
+    if (Array.isArray(op.oldTiers)) op.oldTiers.forEach(t => { if (Array.isArray(t.items)) t.items = t.items.filter(id => !ids.has(id)); });
+    if (Array.isArray(op.oldUnplaced)) op.oldUnplaced = op.oldUnplaced.filter(id => !ids.has(id));
+  });
+  tlUpdateUndoBtn();
+  tlTouchFolderChain(_tlEffectiveFolderId(root));
+  tlSave(root.id);
+  tlRender();
+}
+
+document.getElementById('tl-btn-manage-images').addEventListener('click', () => _tlOpenManageImagesModal(tlActiveTierlist()));
+document.getElementById('tl-manage-images-search').addEventListener('input', () => {
+  _tlRemoveManageImagesConfirm();
+  _tlFilterManageImages();
+});
+document.getElementById('tl-manage-images-all').addEventListener('change', () => {
+  const cards = _tlVisibleManageCards();
+  const check = !cards.every(c => _tlManageImagesSel.has(c.dataset.imgId));
+  cards.forEach(c => {
+    if (check) _tlManageImagesSel.add(c.dataset.imgId); else _tlManageImagesSel.delete(c.dataset.imgId);
+    c.classList.toggle('is-picked', check);
+  });
+  _tlRemoveManageImagesConfirm();
+  _tlUpdateManageImagesTools();
+});
+document.getElementById('tl-manage-images-sort-btn').addEventListener('click', e => {
+  const btn = e.currentTarget;
+  _openSortMenu(btn, _SORT_MODES, _tlManageImagesSortMode(), mode => {
+    localStorage.setItem('tlManageImagesSortMode', mode);
+    _setSortBtn(btn, mode);
+    _tlRenderManageImages();
+  });
+});
+document.getElementById('tl-manage-images-delete').addEventListener('click', () => {
+  const n = _tlManageImagesSel.size;
+  if (!n) return;
+  _tlRemoveManageImagesConfirm();
+  const box = _buildElementPresetDeleteConfirm(
+    `Supprimer ${n > 1 ? `ces ${n} éléments` : 'cet élément'} du template et de toutes ses listes ? ${DELETE_IS_FINAL}`,
+    () => {
+      const tl = tlState.tierlists.find(t => t.id === _tlManageImagesTplId);
+      if (tl) _tlDeleteImagesFinal(tl, [..._tlManageImagesSel]);
+      _tlManageImagesSel.clear();
+      _tlRenderManageImages();
+    },
+    _tlRemoveManageImagesConfirm);
+  document.querySelector('#tl-modal-manage-images .modal-actions').after(box);
+});
+
+// ── Volet droit du modal Preset tiers : édition d'un preset (nom + tiers) ───────
 let _tlPresetEditId = null; // null = nouveau preset
 let _tlPresetEditTiers = []; // [{label, color}] — copie de travail
-let _tlPresetEditReturnToId = null; // id de la tierlist qui a ouvert le hub, pour y revenir
 
-function tlOpenPresetEditModal(presetId, returnToId) {
+// Preset standard (protected) : affiché en lecture seule (demandé).
+function _tlTierPresetEditReadOnly() {
+  const preset = _tlPresetEditId && tlGetAllPresets().find(p => p.id === _tlPresetEditId);
+  return !!(preset && preset.protected);
+}
+
+function _tlUpdateTierPresetEditTitle() {
+  const preset = _tlPresetEditId && tlGetAllPresets().find(p => p.id === _tlPresetEditId);
+  const base = !preset ? 'Nouveau preset' : preset.protected ? `Preset standard (${preset.name})` : `Modifier le preset (${_tlTierPresetDisplayName(preset)})`;
+  document.getElementById('tl-tier-preset-edit-title').textContent = `${base} (${_tlPresetEditTiers.length})`;
+}
+
+function _tlOpenTierPresetPane(presetId) {
+  _tlClosePresetColorPopover();
   _tlPresetEditId = presetId;
-  _tlPresetEditReturnToId = returnToId;
-  const preset = presetId ? (tlState.tierPresets || []).find(p => p.id === presetId) : null;
-  document.getElementById('tl-modal-preset-edit-name').value = preset ? preset.name : '';
+  _tlTierPresetNewFolderId = presetId ? null : _tlTierPresetNavFolderId;
+  const preset = presetId ? tlGetAllPresets().find(p => p.id === presetId) : null;
   _tlPresetEditTiers = preset ? preset.tiers.map(t => ({ ...t })) : [];
+  const nameInput = document.getElementById('tl-tier-preset-edit-name');
+  nameInput.value = preset ? preset.name : '';
+  nameInput.readOnly = _tlTierPresetEditReadOnly();
+  nameInput.classList.remove('is-taken');
+  _tlTierPresetsBox().querySelector('.element-presets-pane').classList.toggle('is-readonly', _tlTierPresetEditReadOnly());
   _tlRenderPresetEditTiers();
-  tlModalTiersSource.classList.add('hidden');
-  document.getElementById('tl-modal-preset-edit').classList.remove('hidden');
+  _tlTierPresetsBox().classList.add('pane-open');
+  _tlRenderTierPresetList(); // surbrillance du preset ouvert
+  if (!preset) nameInput.focus();
+}
+
+function _tlCloseTierPresetPane() {
+  _tlClosePresetColorPopover();
+  _tlTierPresetsBox().classList.remove('pane-open');
+  _tlPresetEditId = null;
+  _tlPresetEditTiers = [];
 }
 
 // Ferme tout popover de couleur ouvert (appelé avant d'en ouvrir un autre, ou au clic ailleurs)
@@ -12312,14 +12751,47 @@ function _tlOpenPresetColorPopover(dotEl, tier) {
   setTimeout(() => document.addEventListener('click', _tlClosePresetColorPopover, { once: true }), 0);
 }
 
-function _tlRenderPresetEditTiers() {
-  const wrap = document.getElementById('tl-modal-preset-edit-tiers');
+// Tier en lecture seule (pastille + nom) : preset standard du modal Preset tiers, détail du preset du
+// modal de création.
+function _tlBuildReadonlyTierRow(tier) {
+  const row = document.createElement('div');
+  row.className = 'modal-item-row tl-preset-edit-row is-readonly';
+  const dot = document.createElement('span');
+  dot.className = 'tl-preset-dot tl-preset-dot-btn';
+  dot.style.background = tier.color;
+  const label = document.createElement('span');
+  label.className = 'tl-preset-row-name';
+  label.textContent = tier.label;
+  row.append(dot, label);
+  return row;
+}
+
+// Modal Nouveau template : détail (tiers) du preset choisi, dans le volet de droite (demandé).
+function _tlRenderNewModalPresetPane() {
+  const select = document.getElementById('tl-modal-new-preset-select');
+  const preset = tlGetAllPresets().find(p => p.id === select.value);
+  const wrap = document.getElementById('tl-modal-new-preset-tiers');
   wrap.innerHTML = '';
+  document.getElementById('tl-modal-new-preset-title').textContent = preset ? `Preset (${_tlTierPresetDisplayName(preset)}) (${preset.tiers.length})` : 'Preset';
+  if (preset) preset.tiers.forEach(t => wrap.appendChild(_tlBuildReadonlyTierRow(t)));
+}
+document.getElementById('tl-modal-new-preset-select').addEventListener('change', _tlRenderNewModalPresetPane);
+
+// Preset standard (lecture seule) : ni poignée, ni couleur, ni renommage, ni croix.
+function _tlRenderPresetEditTiers() {
+  const wrap = document.getElementById('tl-tier-preset-edit-tiers');
+  wrap.innerHTML = '';
+  _tlUpdateTierPresetEditTitle();
+  const readOnly = _tlTierPresetEditReadOnly();
   _tlPresetEditTiers.forEach((tier, idx) => {
+    if (readOnly) {
+      wrap.appendChild(_tlBuildReadonlyTierRow(tier));
+      return;
+    }
     const row = document.createElement('div');
     row.className = 'modal-item-row tl-preset-edit-row';
-    row.draggable = true;
     row.dataset.idx = idx;
+    row.draggable = true;
 
     const dragHandle = document.createElement('span');
     dragHandle.className = 'tl-folder-drag-handle';
@@ -12409,39 +12881,66 @@ function _tlRenderPresetEditTiers() {
 // n'est saisi ou qu'il n'y a aucun tier, rien n'est persisté ; dès que les deux existent, crée le
 // preset au premier appel puis le met à jour ensuite (_tlPresetEditId bascule de null vers l'id créé).
 function _tlCommitPresetEdit() {
-  const name = document.getElementById('tl-modal-preset-edit-name').value.trim();
+  const nameInput = document.getElementById('tl-tier-preset-edit-name');
+  const existing = _tlPresetEditId && tlGetAllPresets().find(p => p.id === _tlPresetEditId);
+  if (existing && existing.protected) return; // presets standards : lecture seule
+  const typed = nameInput.value.trim();
+  const folderId = existing ? existing.folderId : _tlTierPresetNewFolderId;
+  // Nom déjà pris dans ce dossier (doublon interdit) : contour rouge, le preset garde son ancien nom (ses
+  // tiers sont quand même enregistrés) ; un nouveau preset attend un nom libre.
+  const taken = !!typed && _tlTierPresetNameTaken(typed, folderId, _tlPresetEditId);
+  nameInput.classList.toggle('is-taken', taken);
+  const name = taken ? (existing ? existing.name : '') : typed;
   if (!name || _tlPresetEditTiers.length === 0) return;
   if (!Array.isArray(tlState.tierPresets)) tlState.tierPresets = [];
-  if (_tlPresetEditId) {
-    const preset = tlState.tierPresets.find(p => p.id === _tlPresetEditId);
-    if (preset && !preset.protected) { preset.name = name; preset.tiers = _tlPresetEditTiers.map(t => ({ ...t })); }
+  if (existing) {
+    existing.name = name;
+    existing.tiers = _tlPresetEditTiers.map(t => ({ ...t }));
+    _tlTouchTierPreset(existing);
   } else {
-    const created = { id: uid(), name, tiers: _tlPresetEditTiers.map(t => ({ ...t })) };
+    const now = Date.now();
+    const created = { id: uid(), name, tiers: _tlPresetEditTiers.map(t => ({ ...t })), createdAt: now, updatedAt: now };
+    if (_tlTierPresetFolders().some(f => f.id === folderId)) created.folderId = folderId;
     tlState.tierPresets.push(created);
     _tlPresetEditId = created.id;
   }
   tlSave(); // presets : global, index-only
+  _tlRenderTierPresetList(); // nom, pastilles et nombre de tiers à jour dans la liste de gauche
 }
 
-document.getElementById('tl-modal-preset-edit-add-tier').addEventListener('click', () => {
+document.getElementById('tl-btn-tier-preset-add-tier').addEventListener('click', () => {
   _tlPresetEditTiers.push({ label: '?', color: TL_MAIN_COLORS[0] });
   _tlRenderPresetEditTiers();
   _tlCommitPresetEdit();
 });
 
-document.getElementById('tl-modal-preset-edit-name').addEventListener('input', _tlCommitPresetEdit);
+// « + Depuis la cible » : les tiers du preset sont REMPLACÉS par ceux de la cible (noms, couleurs, ordre ;
+// demandé). La cible est chargée d'abord si son groupe ne l'est pas encore.
+document.getElementById('tl-btn-tier-preset-from-target').addEventListener('click', async () => {
+  let tl = _tlTierPresetTargetTl();
+  if (!tl || _tlTierPresetEditReadOnly()) return;
+  const tlId = tl.id;
+  const editId = _tlPresetEditId;
+  await _tlEnsureGroupLoaded(_tlGroupRoot(tl).id);
+  tl = tlState.tierlists.find(t => t.id === tlId); // re-résoudre après l'await
+  // Volet fermé ou autre preset ouvert pendant le chargement : ne rien écrire.
+  if (!tl || !_tlTierPresetPaneOpen() || _tlPresetEditId !== editId) return;
+  _tlPresetEditTiers = (tl.tiers || []).map(t => ({ label: t.label, color: t.color }));
+  _tlRenderPresetEditTiers();
+  _tlCommitPresetEdit();
+});
 
-const _tlClosePresetEditModal = () => {
-  document.getElementById('tl-modal-preset-edit').classList.add('hidden');
-  if (_tlPresetEditReturnToId) tlOpenTiersSourceModal(_tlPresetEditReturnToId);
-};
+document.getElementById('tl-tier-preset-edit-name').addEventListener('input', () => {
+  _tlCommitPresetEdit();
+  _tlUpdateTierPresetEditTitle();
+});
 
 function tlPopulatePresetSelect(selectEl) {
   selectEl.innerHTML = '';
   tlGetAllPresets().forEach(p => {
     const opt = document.createElement('option');
     opt.value = p.id;
-    opt.textContent = p.name;
+    opt.textContent = _tlTierPresetDisplayName(p);
     selectEl.appendChild(opt);
   });
   // Le <select> natif reste cette source de vérité (lu via .value ailleurs), mais un dropdown
@@ -12475,7 +12974,7 @@ function _tlSyncPresetDropdown(selectEl) {
     if (!preset) { btn.textContent = '— Aucun preset —'; return; }
     const nameSpan = document.createElement('span');
     nameSpan.className = 'tl-preset-row-name';
-    nameSpan.textContent = preset.name;
+    nameSpan.textContent = _tlTierPresetDisplayName(preset);
     btn.appendChild(nameSpan);
     btn.appendChild(_tlBuildPresetDotsRow(preset));
   };
@@ -12487,13 +12986,14 @@ function _tlSyncPresetDropdown(selectEl) {
     item.className = 'tl-preset-dropdown-item';
     const nameSpan = document.createElement('span');
     nameSpan.className = 'tl-preset-row-name';
-    nameSpan.textContent = p.name;
+    nameSpan.textContent = _tlTierPresetDisplayName(p);
     item.appendChild(nameSpan);
     item.appendChild(_tlBuildPresetDotsRow(p));
     item.addEventListener('click', () => {
       selectEl.value = p.id;
       renderBtn();
       list.classList.add('hidden');
+      selectEl.dispatchEvent(new Event('change')); // volet de détail du modal de création
     });
     list.appendChild(item);
   });
@@ -12509,28 +13009,9 @@ document.addEventListener('click', e => {
   });
 });
 
-// Preset/import choisis dans le modal de création — id d'un preset OU id d'une tierlist source à
-// importer (mutuellement exclusifs : importer écrase le choix de preset et inversement).
-let _tlNewModalImportSourceId = null;
-
-function _tlSetupNewModalImportBtn() {
-  const btn = document.getElementById('tl-modal-new-import-tiers-btn');
-  if (!btn) return;
-  btn.textContent = _tlNewModalImportSourceId
-    ? 'Importer tiers : ' + (tlState.tierlists.find(t => t.id === _tlNewModalImportSourceId)?.name || '?')
-    : 'Importer tiers';
-  btn.onclick = () => {
-    tlOpenImportTiersModal(null, sourceId => {
-      _tlNewModalImportSourceId = sourceId;
-      _tlSetupNewModalImportBtn();
-    });
-  };
-}
-
 function tlOpenNewTemplateModal(presetFolderId) {
   tlModalNewMode = 'create-template';
   tlModalNewTargetId = null;
-  _tlNewModalImportSourceId = null;
   tlModalNewTitle.textContent = 'Nouveau template';
   tlModalNewConfirm.textContent = 'Créer';
   tlModalNewInput.value = '';
@@ -12546,8 +13027,9 @@ function tlOpenNewTemplateModal(presetFolderId) {
   if (presetWrap) {
     presetWrap.style.display = '';
     tlPopulatePresetSelect(document.getElementById('tl-modal-new-preset-select'));
-    _tlSetupNewModalImportBtn();
   }
+  tlModalNew.querySelector('.modal-box').classList.add('has-pane');
+  _tlRenderNewModalPresetPane();
   tlModalNew.classList.remove('hidden');
   setTimeout(() => { tlModalNewInput.focus(); }, 50);
 }
@@ -12566,6 +13048,7 @@ function tlOpenRenameModal(id) {
   if (wrap) wrap.style.display = 'none';
   const presetWrap = document.getElementById('tl-modal-new-preset-wrap');
   if (presetWrap) presetWrap.style.display = 'none';
+  tlModalNew.querySelector('.modal-box').classList.remove('has-pane'); // pas de preset à détailler
   tlModalNew.classList.remove('hidden');
   setTimeout(() => { tlModalNewInput.focus(); tlModalNewInput.select(); }, 50);
 }
@@ -12577,23 +13060,8 @@ async function tlConfirmNewModal() {
   if (tlModalNewMode === 'create' || tlModalNewMode === 'create-template') {
     const folderId = tlModalNewFolderSelect ? tlModalNewFolderSelect.value || null : null;
     const isTemplate = tlModalNewMode === 'create-template';
-    let created;
-    if (_tlNewModalImportSourceId) {
-      // "Importer tiers" prime sur le choix de preset : créer sans preset, puis remplacer les
-      // tiers par ceux de la tierlist source choisie (même comportement que dans le hub
-      // "Gérer les tiers" — tlImportTiersFrom / _tlReplaceTiers).
-      created = tlCreate(val, folderId, isTemplate, null);
-      // Re-résoudre depuis tlState : tlSave() dans tlCreate() peut avoir déclenché une
-      // resynchronisation qui remplace les objets tierlists par de nouvelles instances.
-      const createdFresh = tlState.tierlists.find(t => t.id === created.id) || created;
-      // Le chargement de la source (non préchargée) est géré en interne par tlImportTiersFrom — la
-      // cible n'a rien à précharger (elle vient d'être créée, propre root fraîche).
-      await tlImportTiersFrom(createdFresh, _tlNewModalImportSourceId);
-    } else {
-      const presetSelect = document.getElementById('tl-modal-new-preset-select');
-      created = tlCreate(val, folderId, isTemplate, presetSelect ? presetSelect.value || null : null);
-    }
-    _tlNewModalImportSourceId = null;
+    const presetSelect = document.getElementById('tl-modal-new-preset-select');
+    tlCreate(val, folderId, isTemplate, presetSelect ? presetSelect.value || null : null);
   } else if (tlModalNewMode === 'rename') {
     tlRename(tlModalNewTargetId, val);
   }
@@ -13206,11 +13674,10 @@ tlModalMoveConfirm.addEventListener('click', () => {
   _tlMoveTargetId = null;
 });
 
-// Bouton "Preset tiers" de la page Dossiers (pas de tierlist active dans ce contexte) : ouvre la
-// même modale en mode standalone (cf TL_PRESETS_STANDALONE) — gestion des presets enregistrés
-// (créer/modifier/supprimer) uniquement, sans rien qui suppose une tierlist cible.
+// Bouton "Presets tiers" de la page Dossiers : sans cible au départ (comme Preset cases), à choisir dans
+// le modal (Emplacement cible).
 document.getElementById('folders-page-btn-presets-tiers').addEventListener('click', () => {
-  tlOpenTiersSourceModal(TL_PRESETS_STANDALONE);
+  tlOpenTiersSourceModal(null);
 });
 tlModalTierConfirm.addEventListener('click', tlConfirmTierModal);
 tlModalTierLabel.addEventListener('keydown', e => {
@@ -14274,6 +14741,7 @@ function _tlStartTierlistListeners() {
     });
     tlState.folders = rawIndex.folders;
     tlState.tierPresets = rawIndex.tierPresets;
+    tlState.tierPresetFolders = rawIndex.tierPresetFolders;
     tlState.tierPresetsSeeded = rawIndex.tierPresetsSeeded;
     if (!tlState.trash) tlState.trash = [];
     // Archivage automatique des dossiers sans élément non archivé : réparation persistée plus bas

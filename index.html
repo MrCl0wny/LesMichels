@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=3" />
   <link rel="icon" type="image/png" href="icons/icon-192.png?v=3" />
   <meta name="theme-color" content="#0a0e16" />
-  <link rel="stylesheet" href="style.css?v=545" />
+  <link rel="stylesheet" href="style.css?v=548" />
   <link rel="preload" href="fonts/Brygada%201918/brygada-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/Figtree/figtree-latin.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Firebase SDK (compat) -->
@@ -239,6 +239,7 @@
                       <!-- + Image et barre de texte sur la rangée du titre, tout à droite -->
                       <span class="tl-unplaced-header-row--top-right">
                         <button id="tl-btn-add-image" class="btn btn--plus tl-btn-add-image" title="Ajouter des images&#10;Clic : importer des fichiers, coller depuis le presse-papier ou reprendre les éléments d'un autre template">+ Image</button>
+                        <button type="button" id="tl-btn-manage-images" class="btn tl-shrink-0 hidden">Gérer éléments</button>
                         <span id="tl-add-text-wrap" class="field tl-add-text-wrap">
                           <input type="text" id="tl-add-text-input" class="tl-add-text-input" placeholder="Texte / recherche..." title="Rechercher : filtre les éléments non placés en direct&#10;Entrée : ajoute une carte texte avec ce contenu" />
                         </span>
@@ -340,32 +341,40 @@
   </div>
 
   <!-- Modal nouvelle tier list -->
+  <!-- Création : détail du preset de tiers choisi dans un volet à droite (comme le modal Preset tiers). -->
   <div id="tl-modal-new" class="modal-overlay hidden">
-    <div class="modal-box modal-box-sm">
-      <div class="modal-header">
-        <h3 id="tl-modal-new-title">Nouvelle liste</h3>
-      </div>
-      <div class="modal-body">
-        <input type="text" id="tl-modal-new-input" class="field modal-text-input" placeholder="Nom de la liste..." maxlength="60" />
-        <div id="tl-modal-new-folder-wrap">
-          <span class="modal-folder-select-label">Emplacement</span>
-          <select id="tl-modal-new-folder-select" class="field modal-folder-select hidden">
-            <option value="">— Aucun dossier —</option>
-          </select>
-          <button type="button" class="field field--menu folder-tree-dropdown-btn" id="tl-modal-new-folder-dropdown-btn"><i data-lucide="folder-closed"></i> <span></span></button>
+    <div class="modal-box modal-box-sm tl-modal-new-box">
+      <div class="tl-modal-new-main">
+        <div class="modal-header">
+          <h3 id="tl-modal-new-title">Nouvelle liste</h3>
         </div>
-        <div id="tl-modal-new-preset-wrap">
-          <span class="modal-folder-select-label">Preset de tiers</span>
-          <select id="tl-modal-new-preset-select" class="field modal-folder-select hidden"></select>
-          <div class="tl-preset-dropdown">
-            <button type="button" class="field field--menu tl-preset-dropdown-btn"></button>
-            <div class="tl-preset-dropdown-list hidden"></div>
+        <div class="modal-body">
+          <input type="text" id="tl-modal-new-input" class="field modal-text-input" placeholder="Nom de la liste..." maxlength="60" />
+          <div id="tl-modal-new-folder-wrap">
+            <span class="modal-folder-select-label">Emplacement</span>
+            <select id="tl-modal-new-folder-select" class="field modal-folder-select hidden">
+              <option value="">— Aucun dossier —</option>
+            </select>
+            <button type="button" class="field field--menu folder-tree-dropdown-btn" id="tl-modal-new-folder-dropdown-btn"><i data-lucide="folder-closed"></i> <span></span></button>
           </div>
-          <button type="button" class="btn" id="tl-modal-new-import-tiers-btn">Importer tiers</button>
+          <div id="tl-modal-new-preset-wrap">
+            <span class="modal-folder-select-label">Preset de tiers</span>
+            <select id="tl-modal-new-preset-select" class="field modal-folder-select hidden"></select>
+            <div class="tl-preset-dropdown">
+              <button type="button" class="field field--menu tl-preset-dropdown-btn"></button>
+              <div class="tl-preset-dropdown-list hidden"></div>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button class="btn btn--accent" id="tl-modal-new-confirm">Créer</button>
+          </div>
         </div>
-        <div class="modal-actions">
-          <button class="btn btn--accent" id="tl-modal-new-confirm">Créer</button>
+      </div>
+      <div class="tl-modal-new-pane">
+        <div class="modal-header">
+          <h3 id="tl-modal-new-preset-title">Preset</h3>
         </div>
+        <div id="tl-modal-new-preset-tiers" class="modal-items-list tl-modal-new-preset-tiers"></div>
       </div>
     </div>
   </div>
@@ -475,70 +484,64 @@
     </div>
   </div>
 
-  <!-- Modal gestion des tiers : presets, import, sauvegarde -->
+  <!-- Modal "Preset tiers" : même présentation que Preset cases (cf #modal-element-presets, mêmes classes,
+       demandé) : presets rangés dans des dossiers (1 niveau), presets standards à part (sous le fil d'Ariane,
+       entre deux traits, en lecture seule), volet droit d'édition. Le preset coché (un seul) est appliqué
+       à la cible (liste ou template) par « Importer ». -->
   <div id="tl-modal-tiers-source" class="modal-overlay hidden">
-    <div class="modal-box modal-box-md">
-      <div class="modal-header">
-        <h3>Preset tiers</h3>
+    <div class="modal-box element-presets-box">
+      <div class="element-presets-main">
+        <div class="modal-header">
+          <h3>Preset tiers</h3>
+        </div>
+        <label class="element-presets-label">Emplacement cible</label>
+        <div class="element-presets-row">
+          <button type="button" class="btn tl-shrink-0 btn-path element-preset-target-btn" id="tl-tier-preset-target-btn"><i data-lucide="scroll"></i> <span id="tl-tier-preset-target-label"></span></button>
+          <button class="btn btn--accent" id="tl-btn-import-tier-preset">Importer</button>
+        </div>
+        <div class="element-presets-row">
+          <button class="btn btn--folder" id="tl-btn-new-tier-preset-folder">+ Dossier</button>
+          <button class="btn btn--plus" id="tl-btn-new-tier-preset">+ Preset</button>
+        </div>
+        <div class="crumb-row">
+          <div id="tl-tier-presets-breadcrumb" class="fp-icons-breadcrumb"></div>
+          <button type="button" id="tl-tier-presets-sort-btn" class="btn sort-btn"></button>
+        </div>
+        <div id="tl-tier-presets-standard" class="element-presets-general"></div>
+        <div id="tl-tier-presets-list" class="element-presets-list"></div>
       </div>
-      <div class="modal-body">
-        <div class="tl-preset-target-only">
-          <label class="modal-small-label is-block">Importer depuis un autre dossier</label>
-          <div class="tl-tiers-import-row">
-            <select id="tl-tiers-source-import-select" class="field modal-folder-select hidden">
-              <option value="">— Choisir —</option>
-            </select>
-            <button type="button" class="field field--menu folder-tree-dropdown-btn" id="tl-tiers-source-import-dropdown-btn"><i data-lucide="scroll"></i> <span></span></button>
-            <button class="btn" id="tl-tiers-source-import-confirm-btn">Importer</button>
-          </div>
-
-          <div class="modal-label-row">
-            <label class="modal-small-label">Presets standard</label>
-          </div>
-          <div id="tl-tiers-source-protected-list"></div>
+      <div class="element-presets-pane">
+        <div class="modal-header">
+          <h3 id="tl-tier-preset-edit-title">Modifier le preset</h3>
         </div>
-
-        <div class="modal-label-row">
-          <label class="modal-small-label">Presets enregistrés</label>
-          <button class="btn btn--plus" id="tl-tiers-source-new-preset-btn">+ Nouveau preset</button>
+        <input type="text" id="tl-tier-preset-edit-name" class="field modal-text-input" placeholder="Nom du preset..." maxlength="40" />
+        <div class="element-presets-row element-presets-pane-tools tl-tier-preset-edit-only">
+          <button class="btn btn--plus" id="tl-btn-tier-preset-from-target" title="Remplacer les tiers du preset par ceux de la cible">+ Depuis la cible</button>
+          <button class="btn btn--plus" id="tl-btn-tier-preset-add-tier">+ Ajouter un tier</button>
         </div>
-        <div class="tl-tiers-preset-row">
-          <div class="tl-preset-dropdown" id="tl-tiers-source-preset-dropdown">
-            <button type="button" class="field field--menu tl-preset-dropdown-btn" id="tl-tiers-source-preset-dropdown-btn"></button>
-            <div class="tl-preset-dropdown-list hidden" id="tl-tiers-source-preset-dropdown-list"></div>
-          </div>
-          <button class="btn tl-preset-target-only" id="tl-tiers-source-preset-apply-btn" title="Appliquer ce preset">Appliquer</button>
-          <button class="btn btn--square" id="tl-tiers-source-preset-edit-btn" title="Modifier ce preset"><i data-lucide="pencil"></i></button>
-          <button class="btn btn--danger btn--square" id="tl-tiers-source-preset-delete-btn" title="Supprimer ce preset"><i data-lucide="trash-2"></i></button>
-        </div>
-
-        <div class="tl-preset-target-only">
-          <label class="modal-small-label is-block is-spaced">Sauvegarder les tiers actuels comme preset</label>
-          <div class="tl-tiers-save-row">
-            <input type="text" id="tl-tiers-source-save-input" class="field modal-text-input" placeholder="Nom du preset..." maxlength="40" />
-            <button class="btn" id="tl-tiers-source-save-btn">Sauvegarder</button>
-          </div>
-        </div>
-
+        <div id="tl-tier-preset-edit-tiers" class="modal-items-list tl-tier-preset-edit-tiers"></div>
       </div>
     </div>
   </div>
 
-  <!-- Modal choix de la tier list source, mode "création" uniquement (modal Nouveau tier list/template,
-       avant que la tierlist existe) : le hub "Preset tiers" gère l'import inline une fois la tierlist créée. -->
-  <div id="tl-modal-import-tiers-pick" class="modal-overlay hidden">
-    <div class="modal-box modal-box-sm">
+  <div id="tl-tier-preset-target-menu" class="ctx-menu path-menu pick-menu hidden"></div>
+
+  <!-- Modal "Gérer éléments" (bouton à côté de + Image, template seulement) : éléments du template en vignettes,
+       clic = cocher ; recherche, Tout, tri ; « Supprimer (N) » = suppression définitive, du template et de toutes ses listes. -->
+  <div id="tl-modal-manage-images" class="modal-overlay hidden">
+    <div class="modal-box tl-pick-images-box">
       <div class="modal-header">
-        <h3>Importer les tiers</h3>
+        <h3 id="tl-manage-images-title">Gérer éléments</h3>
       </div>
       <div class="modal-body">
-        <label class="modal-small-label is-block">Copier les tiers depuis</label>
-        <select id="tl-modal-import-tiers-pick-select" class="field modal-folder-select hidden">
-          <option value="">— Choisir —</option>
-        </select>
-        <button type="button" class="field field--menu folder-tree-dropdown-btn" id="tl-modal-import-tiers-pick-dropdown-btn"><i data-lucide="scroll"></i> <span></span></button>
+        <div class="tl-manage-images-tools">
+          <input type="text" id="tl-manage-images-search" class="field" placeholder="Rechercher..." />
+          <button type="button" id="tl-manage-images-sort-btn" class="btn sort-btn"></button>
+        </div>
+        <label class="cases-select-all tl-manage-images-all"><input type="checkbox" id="tl-manage-images-all" class="cases-sel-check"> Tout</label>
+        <div id="tl-manage-images-grid" class="tl-pick-images-grid"></div>
         <div class="modal-actions">
-          <button class="btn" id="tl-modal-import-tiers-pick-confirm">Importer</button>
+          <button class="btn btn--danger" id="tl-manage-images-delete" disabled>Supprimer</button>
         </div>
       </div>
     </div>
@@ -562,22 +565,6 @@
         <div class="modal-actions">
           <button class="btn" id="tl-pick-images-all" disabled>Tout sélectionner</button>
           <button class="btn btn--plus" id="tl-pick-images-confirm" disabled>+ Ajouter</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal édition d'un preset (nom + tiers, tout inline : couleur/renommage/drag&drop) -->
-  <div id="tl-modal-preset-edit" class="modal-overlay hidden">
-    <div class="modal-box modal-box-sm">
-      <div class="modal-header">
-        <h3>Modifier le preset</h3>
-      </div>
-      <div class="modal-body">
-        <input type="text" id="tl-modal-preset-edit-name" class="field modal-text-input" placeholder="Nom du preset..." maxlength="40" />
-        <div id="tl-modal-preset-edit-tiers" class="modal-items-list"></div>
-        <div class="modal-actions">
-          <button class="btn btn--plus" id="tl-modal-preset-edit-add-tier">+ Ajouter un tier</button>
         </div>
       </div>
     </div>
@@ -1018,6 +1005,6 @@
     firebase.initializeApp(firebaseConfig);
     window._db = firebase.database();
   </script>
-  <script src="app.js?v=670"></script>
+  <script src="app.js?v=673"></script>
 </body>
 </html>
