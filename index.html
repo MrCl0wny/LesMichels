@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=3" />
   <link rel="icon" type="image/png" href="icons/icon-192.png?v=3" />
   <meta name="theme-color" content="#0a0e16" />
-  <link rel="stylesheet" href="style.css?v=553" />
+  <link rel="stylesheet" href="style.css?v=558" />
   <link rel="preload" href="fonts/Brygada%201918/brygada-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/Figtree/figtree-latin.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Firebase SDK (compat) -->
@@ -16,7 +16,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <!-- Lucide (icônes) : copie locale des seules icônes utilisées -->
-  <script src="icons/lucide-icons.js?v=6"></script>
+  <script src="icons/lucide-icons.js?v=7"></script>
   <!-- JSZip (export "Exporter images" en .zip) -->
   <script src="https://unpkg.com/jszip@3.10.1/dist/jszip.min.js"></script>
 </head>
@@ -169,7 +169,7 @@
         <div class="tl-control-panel-body" id="tl-control-panel-body">
 
           <!-- Une seule rangée : Affichage (ouvre le panneau ci-dessus) + Annuler + Rechercher à gauche,
-               Sélectionner tier list au centre, Mode (Classique/Comparaison/Diaporama/Passif) tout à droite. -->
+               Sélectionner tier list au centre, Mode (Classique/Comparaison/Diaporama) tout à droite. -->
           <div class="ctrl-row ctrl-row-toolbar tl-ctrl-row-toolbar">
             <input type="file" id="tl-file-input" accept="image/*" multiple class="hidden" />
             <input type="file" id="tl-file-input-replace" accept="image/*" class="hidden" />
@@ -239,20 +239,23 @@
                       <span class="tl-unplaced-header-row--top-center">
                         <span class="tl-unplaced-label">Non placés</span>
                         <span id="tl-unplaced-count" class="tl-unplaced-count">0</span>
+                        <!-- Juste après le titre (Classique et Comparaison) ; cochée = toutes les autres options masquées -->
+                        <label class="tl-display-check tl-unplaced-passive-toggle" title="N'afficher que l'élément encadré, en grand"><input type="checkbox" id="tl-unplaced-passive-toggle" /> Mode passif</label>
                       </span>
-                      <!-- + Image et barre de texte sur la rangée du titre, tout à droite -->
+                      <!-- + Image (et Gérer éléments, template) sur la rangée du titre, tout à droite -->
                       <span class="tl-unplaced-header-row--top-right">
                         <button id="tl-btn-add-image" class="btn btn--plus tl-btn-add-image" title="Ajouter des images&#10;Clic : importer des fichiers, coller depuis le presse-papier ou reprendre les éléments d'un autre template">+ Image</button>
                         <button type="button" id="tl-btn-manage-images" class="btn tl-shrink-0 hidden">Gérer éléments</button>
-                        <span id="tl-add-text-wrap" class="field tl-add-text-wrap">
-                          <input type="text" id="tl-add-text-input" class="tl-add-text-input" placeholder="Texte / recherche..." title="Rechercher : filtre les éléments non placés en direct&#10;Entrée : ajoute une carte texte avec ce contenu" />
-                        </span>
-                        <button type="button" id="tl-btn-export-images" class="btn hidden" title="Exporter toutes les images du template (fichier .zip)"><i data-lucide="images"></i> Exporter images</button>
                       </span>
                     </div>
-                    <!-- Rangée du dessous, depuis la gauche : Tri, Taille (Noms : commun avec les tiers, panneau Affichage) -->
+                    <!-- Rangée du dessous : barre de texte (+ Exporter images, template) à gauche, Tri puis Taille à
+                         droite (Noms : commun avec les tiers, panneau Affichage) -->
                     <div class="tl-unplaced-header-row tl-unplaced-header-row--tools">
-                      <button id="tl-unplaced-sort-btn" class="btn tl-unplaced-sort-btn" title="Trier les éléments non placés"><i data-lucide="hand"></i> Tri : Manuel</button>
+                      <span id="tl-add-text-wrap" class="field tl-add-text-wrap">
+                        <input type="text" id="tl-add-text-input" class="tl-add-text-input" placeholder="Texte / recherche..." title="Rechercher : filtre les éléments non placés en direct&#10;Entrée : ajoute une carte texte avec ce contenu" />
+                      </span>
+                      <button type="button" id="tl-btn-export-images" class="btn hidden" title="Exporter toutes les images du template (fichier .zip)"><i data-lucide="images"></i> Exporter images</button>
+                      <button id="tl-unplaced-sort-btn" class="btn tl-unplaced-sort-btn" title="Trier les éléments non placés"><i data-lucide="hand"></i> Tri</button>
                       <label class="tl-toggle-label tl-toggle-label--inline" title="Régler la taille des images du cadre Éléments non placés (100–200 px)">
                         <span class="tl-toggle-label-head">Taille</span>
                         <div class="tl-toggle-label-slider-row">
@@ -1012,6 +1015,6 @@
     firebase.initializeApp(firebaseConfig);
     window._db = firebase.database();
   </script>
-  <script src="app.js?v=676"></script>
+  <script src="app.js?v=680"></script>
 </body>
 </html>

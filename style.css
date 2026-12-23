@@ -68,6 +68,7 @@
   --btn-h-xs:  22px;    /* tout petit bouton (.btn--xs : listes d'un template, − / + de la taille des grilles) */
   --btn-h-lg:  48px;    /* gros bouton (.btn--lg : Chemin, soirée en cours, Dossiers / + Dossier…) et bouton du logo */
   --path-w:      360px; /* largeur du gros bouton Chemin et de son menu (Bingo, Tier List) */
+  --search-w:    140px; /* largeur de toutes les barres de recherche / texte (sauf celle du modal Création) */
   --path-menu-h: 480px; /* hauteur du menu Chemin */
   --pick-menu-h: 320px; /* hauteur des menus de choix d'un emplacement (Emplacement, Stats, cible des presets) */
   --field-h:    var(--btn-h);      /* champ normal : hauteur d'un bouton normal */
@@ -973,15 +974,11 @@ body.app-loading .page-profile-btn { visibility: hidden; }
   min-width: 0;
   cursor: pointer;
 }
-/* Bouton de tri (cf _setSortBtn / _openSortMenu) : icône + « Tri : … », ouvre un menu. */
+/* Bouton de tri (cf _setSortBtn / _openSortMenu) : icône du mode choisi + « Tri », ouvre un menu. */
 .sort-btn {               /* .btn */
   gap: var(--space-2);
   flex: none;
 }
-/* Tous les libellés de tri superposés, seul celui du mode choisi visible : largeur fixe = le plus long (demandé). */
-.sort-btn-labels { display: inline-grid; }
-.sort-btn-label { grid-area: 1 / 1; }
-.sort-btn-label:not(.is-current) { visibility: hidden; }
 
 /* Cadre englobant l'arbre de dossiers, avec titre — lui seul scrolle en interne, pour que Récents
    et le tri restent toujours visibles en haut du panneau même avec beaucoup de dossiers. */
@@ -1319,26 +1316,30 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
 /* Cadre Non placés de la liste sélectionnée : sous toutes les colonnes, sur toute la largeur (demandé),
    placé juste après #tl-compare-view par _tlRenderCompareView (sélecteur valable seulement en Comparaison :
    en Classique le cadre est dans .tl-editor-body). */
-#page-tierlist > .tl-unplaced-section { display: none; }
-/* Hauteur juste suffisante (demandé) : rangée d'en-tête + UNE image à taille max (200px + bordure de
-   carte 2×1.5px ; nom posé par-dessus l'image) + padding/bordure de la zone (2×8px + 2×1px). */
-body.tl-compare-unplaced-on #page-tierlist > .tl-unplaced-section {
+/* Case « Passif » cochée : le cadre est DANS .tl-compare-selected, sous la liste sélectionnée seulement
+   (largeur de sa colonne ; les autres colonnes vont jusqu'en bas, demandé), mêmes règles. */
+:is(#page-tierlist, .tl-compare-selected) > .tl-unplaced-section { display: none; }
+/* Hauteur FIXE, la même avec ou sans « Mode passif » (demandé : celle du Mode passif) : bordure et padding
+   du cadre + en-tête du Mode passif (une ligne : la case « Mode passif », texte --fs-sm × 1.5) + écart +
+   zone juste assez haute pour UNE image à taille max (200px + bordure de carte 2×1.5px ; nom posé
+   par-dessus l'image ; padding/bordure de la zone 2×8px + 2×1px). Sans Mode passif, l'en-tête a des
+   boutons plus hauts : c'est la zone qui rétrécit d'autant (le cadre ne bouge pas). */
+body.tl-compare-unplaced-on :is(#page-tierlist, .tl-compare-selected) > .tl-unplaced-section {
   display: flex;
   flex: 0 0 auto;
-  margin-top: var(--space-6);
+  height: calc(2px + 2 * var(--space-5) + var(--fs-sm) * 1.5 + var(--space-4) + 200px + 3px + 2 * var(--space-4) + 2px);
 }
-#page-tierlist > .tl-unplaced-section .tl-unplaced-body { flex: 0 0 auto; }
-#page-tierlist > .tl-unplaced-section .tl-unplaced-zone { height: calc(200px + 3px + 2 * var(--space-4) + 2px); }
-#page-tierlist > .tl-unplaced-section .tl-split-handle { display: none; }
+body.tl-compare-unplaced-on #page-tierlist > .tl-unplaced-section { margin-top: var(--space-6); } /* sous la colonne : écart déjà donné par .tl-compare-selected */
+:is(#page-tierlist, .tl-compare-selected) > .tl-unplaced-section .tl-split-handle { display: none; }
 /* En-tête sur UNE rangée : « Non placés (m/n) » à gauche, puis + Image, recherche, Tri, Taille (demandé). */
-#page-tierlist > .tl-unplaced-section .tl-unplaced-header {
+:is(#page-tierlist, .tl-compare-selected) > .tl-unplaced-section .tl-unplaced-header {
   flex-direction: row;
   flex-wrap: wrap;
   align-items: center;
   column-gap: var(--space-4);
 }
-#page-tierlist > .tl-unplaced-section .tl-unplaced-header-row--top { display: contents; }
-#page-tierlist > .tl-unplaced-section .tl-unplaced-header-row--tools .tl-toggle-label { margin-left: 0; }
+:is(#page-tierlist, .tl-compare-selected) > .tl-unplaced-section .tl-unplaced-header-row--top { display: contents; }
+:is(#page-tierlist, .tl-compare-selected) > .tl-unplaced-section .tl-unplaced-header-row--tools .tl-unplaced-sort-btn { margin-left: 0; }
 /* Cadre Tiers fondu dans la colonne (c'est elle qui défile) ; rangées alignées sur celles des autres colonnes. */
 .tl-compare-column > .tl-tiers-zone {
   height: auto;
@@ -1416,6 +1417,9 @@ body.compare-tierlist-mode:has(:is(.tl-compare-selected, #page-tierlist > .tl-un
   flex: 1;
   min-width: 0;
 }
+/* Idées et volet Preset cases : largeur commune des barres de recherche / texte (celle du modal Création
+   garde la largeur de la rangée Activer / Archiver / Supprimer, demandé). */
+.add-element-form :is(#new-suggestion-input, #element-preset-edit-input) { flex: 0 0 var(--search-w); }
 
 /* Presets cases : dans la rangée Grilles · Taille · Presets cases du modal Création. */
 #btn-presets-elements-panel {    /* .btn */
@@ -2635,8 +2639,9 @@ button.tl-preset-dot-btn:hover { border-color: var(--text-muted); }
 .tl-editor-body--template .tl-unplaced-header-row--top {
   display: contents;
 }
-/* Template : + Image/barre de texte restent à la suite (pas plaqués à droite comme en Classique) */
-.tl-editor-body--template .tl-unplaced-header-row--top-right { margin-left: 0; }
+/* Template : + Image, barre de texte et Tri restent à la suite (pas plaqués à droite comme en Classique) */
+.tl-editor-body--template .tl-unplaced-header-row--top-right,
+.tl-editor-body--template .tl-unplaced-header-row--tools .tl-unplaced-sort-btn { margin-left: 0; }
 .tl-editor-body--template .tl-unplaced-header-row--top-spacer {
   display: none;
 }
@@ -2782,9 +2787,8 @@ button.tl-preset-dot-btn:hover { border-color: var(--text-muted); }
   text-align: center;
   outline: none;
 }
-/* Case "Non placés uniquement" : diaporama seulement (panneau Affichage) ; masquée en Mode Passif (inutile, demandé). */
-body:not(.tl-slideshow-mode) #tl-ss-unplaced-only-toggle,
-body.tl-ss-passive #tl-ss-unplaced-only-toggle { display: none; }
+/* Case "Non placés uniquement" : diaporama seulement (panneau Affichage). */
+body:not(.tl-slideshow-mode) #tl-ss-unplaced-only-toggle { display: none; }
 /* Zoom d'un élément : boutons d'envoi à gauche de l'image (cf _tlOpenImgZoom) */
 #tl-img-zoom-tier-btns { align-self: stretch; height: auto; min-height: 50vh; } /* hauteur du cadre (au moins 50vh), cf #tl-img-zoom-box */
 /* [boutons d'envoi] ← [élément + nom] → : tout à position fixe (le cadre Tiers va jusqu'aux boutons
@@ -2835,8 +2839,6 @@ body.tl-ss-passive #tl-ss-unplaced-only-toggle { display: none; }
 /* Déjà blanches : un peu estompées au repos, nettes au survol. */
 .tl-slideshow-arrow:not(:disabled) { opacity: 0.8; }
 .tl-slideshow-arrow:hover:not(:disabled) { opacity: 1; }
-/* Mode Passif : flèches masquées (inutiles, demandé) ; leur place est gardée pour que rien ne bouge. */
-body.tl-ss-passive .tl-slideshow-arrow { visibility: hidden; }
 /* Nom (blanc, gras, gros), sous l'élément : largeur de la zone entre les flèches, au-delà coupé par "…" */
 .tl-slideshow-nav {
   display: flex;
@@ -2873,7 +2875,7 @@ body.tl-slideshow-mode #tl-btn-toggle-unplaced { display: none; }
 
 /* Recherche dans les tiers (rangée de contrôle, à gauche, tous les modes) : filtre l'affichage seul */
 .tl-tier-search-input {         /* .field */
-  width: 160px;
+  width: var(--search-w);
   flex-shrink: 0; /* même taille dans tous les modes */
 }
 body:not(.compare-tierlist-mode) #tl-tier-search.tl-on-template { display: none; }
@@ -3218,9 +3220,16 @@ body.tl-hide-zoom-btn .tl-img-zoom-btn { display: none; }
   gap: var(--space-4);
   margin-left: auto;
 }
-/* 2e rangée : bouton de tri à gauche, Taille + Noms plaqués à droite. */
+/* 2e rangée : barre de texte à gauche, Tri puis Taille plaqués à droite (demandé). */
 .tl-unplaced-header-row--tools { justify-content: flex-start; }
-.tl-unplaced-header-row--tools .tl-toggle-label { margin-left: auto; }
+.tl-unplaced-header-row--tools .tl-unplaced-sort-btn { margin-left: auto; }
+/* Case « Mode passif » (juste après le titre) : jamais sur un template (pas d'élément encadré). Cochée :
+   toutes les autres options masquées, cf _tlFillUnplacedZone — place gardée en Classique (rien ne bouge) ;
+   retirées en Comparaison (le cadre y change déjà de place et devient étroit : pas de rangée vide). */
+.tl-unplaced-passive-toggle { flex-shrink: 0; }
+.tl-editor-body--template .tl-unplaced-passive-toggle { display: none; }
+.tl-unplaced-section--passive :is(.tl-unplaced-header-row--top-right, .tl-unplaced-header-row--tools) { visibility: hidden; }
+.tl-compare-selected > .tl-unplaced-section--passive :is(.tl-unplaced-header-row--top-right, .tl-unplaced-header-row--tools) { display: none; }
 .tl-unplaced-header-row--top-spacer { display: none; }
 .tl-unplaced-header-row--top-center {
   display: flex;
@@ -3241,8 +3250,7 @@ body.tl-hide-zoom-btn .tl-img-zoom-btn { display: none; }
 /* Compteur "(m/n)" en simple texte à côté de "Non placés" (modèle : petit titre en MAJUSCULES) */
 .tl-unplaced-count { margin-left: -4px; }
 
-/* Même police que les autres boutons (Noms, etc.). Largeur fixe posée en JS
-   (_tlFixUnplacedSortBtnWidth : celle du libellé le plus long). */
+/* Même police que les autres boutons (Noms, etc.) ; icône du mode choisi + « Tri » (cf _setSortBtn). */
 .tl-unplaced-sort-btn {          /* .btn */
   display: flex;
   gap: var(--space-2);
@@ -3308,9 +3316,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 }
 
 .tl-add-text-wrap {              /* .field : cadre du champ */
-  flex: 0 1 140px;
-  min-width: 90px;
-  max-width: 140px;
+  flex: 0 0 var(--search-w);
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -3343,6 +3349,28 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
   padding: var(--space-4);
   transition: background var(--dur);
 }
+/* « Passif » : seul l'élément encadré (ou le message d'attente), centré, et en Classique son nom en
+   grand dessous (même écart qu'au Diaporama) ; sa taille est calculée pour tenir entièrement avec le
+   nom (cf _tlFitPassiveCard), jamais de défilement. */
+.tl-unplaced-zone.tl-unplaced-zone--passive {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-5);
+  overflow: hidden;
+}
+.tl-unplaced-passive-name { flex-shrink: 0; max-width: 100%; }
+/* Renommage du grand nom : à sa place, pleine largeur, même taille de texte (pas posé sur l'image). */
+.tl-unplaced-zone--passive > .tl-img-label-input {
+  position: static;
+  flex-shrink: 0;
+  width: 100%;
+  font-size: var(--fs-2xl);
+  line-height: 1.2;
+}
+/* Pas d'emplacement de dépôt dessiné à côté de l'élément (il le décalerait) : la zone se colore seule. */
+.tl-unplaced-zone--passive .tl-drop-placeholder { display: none; }
 
 /* Assez large pour les 9 couleurs principales sur une rangée (TL_MAIN_COLORS). */
 .tl-modal-tier-box {   /* largeur du sélecteur de couleur (aperçu + curseurs) */
@@ -3589,6 +3617,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 .tl-pick-images-box { max-width: min(900px, 92vw); }
 .tl-pick-images-tools { display: flex; gap: var(--space-4); }
 .tl-pick-images-tools > * { flex: 1; min-width: 0; }
+.tl-pick-images-tools > #tl-pick-images-search { flex: 0 0 var(--search-w); }
 .tl-pick-images-grid {
   display: flex;
   flex-wrap: wrap;
@@ -3602,7 +3631,7 @@ body.tl-split-dragging { cursor: ew-resize; user-select: none; }
 #tl-pick-images-all { margin-right: auto; }   /* à gauche, « + Ajouter » reste à droite */
 /* Modal « Gérer éléments » : même grille ; recherche + tri sur une rangée, « Tout » dessous. */
 .tl-manage-images-tools { display: flex; gap: var(--space-4); }
-.tl-manage-images-tools > .field { flex: 1; min-width: 0; }
+.tl-manage-images-tools > .field { flex: 0 0 var(--search-w); min-width: 0; }
 .tl-manage-images-all { width: fit-content; margin: var(--space-4) 0 var(--space-3) var(--space-1); }
 .tl-pick-card {
   position: relative;
