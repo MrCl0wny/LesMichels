@@ -46,7 +46,7 @@
 
 :root {
   /* ══════════ POLICES ══════════ */
-  --font-title: 'Brygada 1918', Georgia, serif;   /* logo + grands titres : nom de la page, gros Chemin/Liste/soirée en cours, titres des grilles et des modals */
+  --font-title: 'Brygada 1918', Georgia, serif;   /* logo + grands titres : nom de la page, gros Chemin/Liste/soirée en cours, titres des grilles, des modals et des colonnes de la Comparaison */
   --font-ui:    'Figtree', system-ui, sans-serif;   /* tout le reste : textes, boutons, champs, menus */
 
   /* ══════════ TAILLES ══════════ */
@@ -1269,6 +1269,7 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
 .tl-compare-column-title {
   margin: -4px -4px var(--space-2);
   padding: var(--space-3) var(--space-2) var(--space-2);
+  font-family: var(--font-title);   /* titre de liste = police des titres (comme les titres des grilles) */
   font-size: clamp(0.9rem, 2vw, 1.5rem);
   text-align: center;
   position: sticky;
@@ -1295,6 +1296,72 @@ body.compare-tierlist-mode .tl-control-panel { flex-shrink: 0; }
   flex-wrap: wrap;
   gap: var(--space-2);
   padding: var(--space-2);
+}
+/* Liste sélectionnée (toujours tout à gauche, seule modifiable) : sa colonne contient les VRAIS cadres
+   du Classique (#tl-tiers-zone, écrous à gauche des tiers ; cf _tlRenderCompareView) ; case « Non
+   placés » de la Comparaison cochée = cadre Non placés fixé en bas, défilement propre (comme Tiers). */
+.tl-compare-selected {
+  flex: 1 1 0;
+  min-width: 320px;
+  max-width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.tl-compare-selected > .tl-compare-column {
+  flex: 1 1 0;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+}
+/* Cadre Non placés de la liste sélectionnée : sous toutes les colonnes, sur toute la largeur (demandé),
+   placé juste après #tl-compare-view par _tlRenderCompareView (sélecteur valable seulement en Comparaison :
+   en Classique le cadre est dans .tl-editor-body). */
+#page-tierlist > .tl-unplaced-section { display: none; }
+/* Hauteur juste suffisante (demandé) : rangée d'en-tête + UNE image à taille max (200px + bordure de
+   carte 2×1.5px ; nom posé par-dessus l'image) + padding/bordure de la zone (2×8px + 2×1px). */
+body.tl-compare-unplaced-on #page-tierlist > .tl-unplaced-section {
+  display: flex;
+  flex: 0 0 auto;
+  margin-top: var(--space-6);
+}
+#page-tierlist > .tl-unplaced-section .tl-unplaced-body { flex: 0 0 auto; }
+#page-tierlist > .tl-unplaced-section .tl-unplaced-zone { height: calc(200px + 3px + 2 * var(--space-4) + 2px); }
+#page-tierlist > .tl-unplaced-section .tl-split-handle { display: none; }
+/* En-tête sur UNE rangée : « Non placés (m/n) » à gauche, puis + Image, recherche, Tri, Taille (demandé). */
+#page-tierlist > .tl-unplaced-section .tl-unplaced-header {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-4);
+}
+#page-tierlist > .tl-unplaced-section .tl-unplaced-header-row--top { display: contents; }
+#page-tierlist > .tl-unplaced-section .tl-unplaced-header-row--tools .tl-toggle-label { margin-left: 0; }
+/* Cadre Tiers fondu dans la colonne (c'est elle qui défile) ; rangées alignées sur celles des autres colonnes. */
+.tl-compare-column > .tl-tiers-zone {
+  height: auto;
+  overflow: visible;
+  padding: 0;
+  gap: var(--space-3);
+  background: none;
+  border: none;
+  border-radius: 0;
+  flex-shrink: 0;
+}
+.tl-compare-column .tl-tier-row { min-height: 60px; }
+/* Glisser-déposer ou renommage en cours dans la liste sélectionnée : les autres colonnes (non
+   modifiables) sont grisées (demandé) — détecté par la carte .dragging ou le champ de renommage. */
+.tl-compare-view > .tl-compare-column { transition: filter var(--dur), opacity var(--dur); }
+body.compare-tierlist-mode:has(:is(.tl-compare-selected, #page-tierlist > .tl-unplaced-section) :is(.tl-img-card.dragging, .tl-tier-label-input, .tl-img-label-input)) .tl-compare-view > .tl-compare-column {
+  filter: grayscale(1);
+  opacity: 0.4;
+}
+.tl-compare-column .tl-tier-row .tl-tier-images {
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+  padding-left: var(--space-2);
 }
 
 /* Menu "Listes" (mode comparaison) : un .ctx-menu classique, positionné en fixed via JS
@@ -1544,8 +1611,8 @@ textarea.element-edit-input {
 .tl-display-panel:not(.hidden),
 .tl-list-options-frame { display: flex; }
 .tl-display-panel .tl-toggle-label { align-items: flex-start; }
-/* Rangée unique du panneau Tier List : [Affichage + Annuler + Rechercher] à gauche / Mode + Sélectionner tier list centrés /
-   [Non placés] à droite — 3 zones flex:1 égales pour que le centre le soit vraiment. */
+/* Rangée unique du panneau Tier List : [Affichage + Annuler + Rechercher] à gauche / Sélectionner tier list centré /
+   [Mode] à droite — 3 zones flex:1 égales pour que le centre le soit vraiment. */
 .tl-ctrl-row-toolbar .ctrl-row-toolbar-left,
 .tl-ctrl-row-toolbar .ctrl-row-toolbar-center,
 .tl-ctrl-row-toolbar .ctrl-row-toolbar-right {
@@ -2456,6 +2523,12 @@ button.tl-preset-dot-btn:hover { border-color: var(--text-muted); }
   user-select: none;
 }
 .tl-toggle-label input[type="checkbox"] { width: var(--checkbox-size); height: var(--checkbox-size); cursor: pointer; }
+/* « Taille » : libellé et curseur sur la même rangée, sans nombre (demandé). */
+.tl-toggle-label.tl-toggle-label--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-4);
+}
 /* Hauteur fixe pour toute ligne de curseur : les ronds des curseurs voisins restent alignés. */
 .tl-toggle-label-slider-row {
   display: flex;
@@ -2476,7 +2549,7 @@ button.tl-preset-dot-btn:hover { border-color: var(--text-muted); }
 .tl-slider {
   -webkit-appearance: none;
   appearance: none;
-  width: 80px;
+  width: 40px;   /* moitié de l'ancienne longueur (demandé), mêmes bornes 100–200 */
   height: 4px;
   border-radius: var(--radius-sm);
   background: var(--border);
@@ -2709,11 +2782,11 @@ button.tl-preset-dot-btn:hover { border-color: var(--text-muted); }
   text-align: center;
   outline: none;
 }
-/* Case "Non placés uniquement" : diaporama seulement (tout à droite) ; masquée en Mode Passif (inutile, demandé). */
+/* Case "Non placés uniquement" : diaporama seulement (panneau Affichage) ; masquée en Mode Passif (inutile, demandé). */
 body:not(.tl-slideshow-mode) #tl-ss-unplaced-only-toggle,
 body.tl-ss-passive #tl-ss-unplaced-only-toggle { display: none; }
 /* Zoom d'un élément : boutons d'envoi à gauche de l'image (cf _tlOpenImgZoom) */
-#tl-img-zoom-tier-btns { height: 90vh; align-self: center; }
+#tl-img-zoom-tier-btns { align-self: stretch; height: auto; min-height: 50vh; } /* hauteur du cadre (au moins 50vh), cf #tl-img-zoom-box */
 /* [boutons d'envoi] ← [élément + nom] → : tout à position fixe (le cadre Tiers va jusqu'aux boutons
    et ne bouge pas) ; une image étroite est centrée entre les flèches. --tl-ss-side = place prise à
    côté de l'élément (boutons 150 + 2 flèches × 44 + 3 écarts × 8), --tl-ss-nav = place du nom dessous. */
@@ -3003,11 +3076,20 @@ body.tl-single-row .tl-tier-images::after { content: ''; flex: 0 0 36px; }
   transition: background var(--dur);
 }
 .tl-img-zoom-btn:hover { background: var(--surface-3); color: var(--text); }
+/* Case « Icône de zoom » décochée (panneau Affichage, tous les modes) : le zoom reste au clic droit. */
+body.tl-hide-zoom-btn .tl-img-zoom-btn { display: none; }
 
-#tl-modal-img-zoom {   /* boutons d'envoi à gauche de l'image */
+/* Cadre du zoom (modèle : fenêtre) autour des boutons d'envoi (à gauche) et de l'image : on voit
+   où cliquer pour fermer (hors du cadre), la page ne transparaît plus derrière les boutons.
+   Padding + bordure (34px) déduits de la taille de l'image dans _tlOpenImgZoom. */
+#tl-img-zoom-box {
+  display: flex;
   align-items: center;
-  justify-content: center;
   gap: var(--space-6);
+  padding: var(--space-6);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
 }
 #tl-img-zoom-frame {
   position: relative;

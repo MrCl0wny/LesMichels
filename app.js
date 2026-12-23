@@ -358,6 +358,10 @@ function setupAuth() {
       _tlLocalUnplacedHidden   = false;
       _tlLocalSingleRow        = false;
       _tlApplySingleRow();
+      _tlLocalHideZoomBtn      = false;
+      _tlApplyZoomBtn();
+      _tlLocalCompareUnplaced  = false;
+      _tlApplyCompareUnplaced();
       _tlLocalSsUnplacedOnly   = false;
       _tlApplySsUnplacedOnlyBtn();
       _tlLocalUnplacedSortByList = {};
@@ -431,6 +435,10 @@ function loadUserPrefs() {
     if (prefs.tlUnplacedHidden    != null) _tlLocalUnplacedHidden   = !!prefs.tlUnplacedHidden;
     _tlLocalSingleRow = !!prefs.tlSingleRow;
     _tlApplySingleRow();
+    _tlLocalHideZoomBtn = !!prefs.tlHideZoomBtn;   // absent = icône affichée (défaut)
+    _tlApplyZoomBtn();
+    _tlLocalCompareUnplaced = !!prefs.tlCompareUnplaced;   // absent = décochée (défaut)
+    _tlApplyCompareUnplaced();
     _tlLocalSsUnplacedOnly = !!prefs.tlSlideshowUnplacedOnly;
     _tlApplySsUnplacedOnlyBtn();
     _tlLocalAutoColor = prefs.tlAutoColor !== false;   // absent = cochée (défaut)
@@ -500,6 +508,8 @@ function _exitCompareTierlistMode() {
   document.getElementById('tl-compare-view')?.classList.add('hidden');
   // Vidée aussi : ses cartes cachées (placées AVANT .tl-layout dans le DOM) étaient trouvées en premier
   // par les document.querySelector(`.tl-img-card[data-img-id=…]`) du mode Classique (sélection, glisser).
+  // Tiers et Non placés de la liste sélectionnée remis à leur place AVANT de vider (sinon détruits).
+  _tlRestoreEditorFromCompare();
   const compareView = document.getElementById('tl-compare-view');
   if (compareView) compareView.innerHTML = '';
   document.getElementById('tl-compare-lists-menu')?.classList.add('hidden');
@@ -7192,6 +7202,8 @@ let _tlLocalImgSize         = null;
 let _tlLocalUnplacedImgSize = null; // taille des images du cadre "Éléments non placés" (indépendante de la tierlist)
 let _tlLocalUnplacedHidden  = false; // true = cadre "Éléments non placés" masqué (préférence locale)
 let _tlLocalSingleRow       = false; // true = chaque tier sur une seule rangée, défilement horizontal (pref perso)
+let _tlLocalHideZoomBtn     = false; // true = icône de zoom des cartes masquée, tous les modes (pref perso, case « Icône de zoom »)
+let _tlLocalCompareUnplaced = false; // Comparaison : cadre Non placés sous la liste sélectionnée (pref perso, décochée par défaut)
 let _tlLocalSsUnplacedOnly  = false; // Diaporama : ne proposer que les non placés (pref perso, bouton "Non placés uniquement")
 let _tlLocalSsPassive       = false; // Diaporama en "Mode Passif" (mode du bouton Mode, cf _TL_MODES) : n'afficher que l'élément encadré non placé (cf _tlSlideshowSync)
 let _tlLocalAutoColor       = true;  // "Ordre des couleurs conservé" (pref perso, cochée par défaut) : déplacer un tier garde l'ordre des couleurs
@@ -8365,7 +8377,8 @@ function _tlSetAutoScroll(target, dir, strength) {
 }
 
 document.addEventListener('dragover', e => {
-  if (tlTiersZone && tlTiersZone.contains(e.target)) {
+  // (Comparaison : le cadre Tiers est dans la colonne de la liste sélectionnée, c'est elle qui défile, ci-dessous.)
+  if (tlTiersZone && tlTiersZone.contains(e.target) && !document.body.classList.contains('compare-tierlist-mode')) {
     const rect = tlTiersZone.getBoundingClientRect();
     const distTop = e.clientY - rect.top;
     const distBottom = rect.bottom - e.clientY;
@@ -8766,7 +8779,8 @@ function _tlRefreshHighlight(tl) {
   _tlFillUnplacedZone(tl, unplacedImgSize);
   if (window.lucide) lucide.createIcons({ root: tlUnplacedZone });
   const hl = _tlHighlightedImgId(tl);
-  tlTiersZone.querySelectorAll('.tl-img-card').forEach(card => {
+  // Tiers, et en Comparaison les colonnes des autres listes du groupe (cadre sur toutes les listes).
+  document.querySelectorAll('#tl-tiers-zone .tl-img-card, #tl-compare-view .tl-compare-column .tl-img-card').forEach(card => {
     card.classList.toggle('tl-img-card--highlight', card.dataset.imgId === hl);
   });
   if (_tlSlideshowTlId === tl.id) _tlRenderSlideshow(tl);
@@ -9474,7 +9488,7 @@ document.addEventListener('keydown', e => {
   _tlSlideshowGo(e.key === 'ArrowLeft' ? -1 : 1);
 });
 
-// Case "Non placés uniquement" (rangée de contrôle, tout à droite, diaporama seulement) : pref perso.
+// Case "Non placés uniquement" (panneau Affichage, diaporama seulement) : pref perso.
 // Mode Passif : "Non placés uniquement" (ignorée) et flèches masquées, inutiles (demandé : cf style.css).
 function _tlApplySsUnplacedOnlyBtn() {
   document.body.classList.toggle('tl-ss-passive', _tlLocalSsPassive);
@@ -9881,6 +9895,13 @@ function _tlPatchImgSizes(zoneEl, size) {
   });
 }
 
+// Taille des images des tiers : celle de la liste, sauf en Comparaison (colonne de la liste sélectionnée)
+// où toutes les colonnes suivent la Taille de la Comparaison.
+function _tlTiersImgSize(tl) {
+  if (_tlCurrentMode() === 'compare') return _tlCompareImgSize;
+  return _tlLocalImgSize !== null ? _tlLocalImgSize : _tlClampImgSize(tl.imgSize);
+}
+
 // Aperçu local du slider "Taille" (tiers) : patch ciblé au lieu d'un tlRender() complet.
 function _tlPreviewImgSize(v) {
   _tlLocalImgSize = v;
@@ -9903,7 +9924,7 @@ function tlRenderTiers(tl) {
   const prevRowLeft = new Map();
   if (keepScroll) tlTiersZone.querySelectorAll('.tl-tier-images[data-dropzone]').forEach(d => { if (d.scrollLeft) prevRowLeft.set(d.dataset.dropzone, d.scrollLeft); });
   tlTiersZone.innerHTML = '';
-  const imgSize = _tlLocalImgSize !== null ? _tlLocalImgSize : _tlClampImgSize(tl.imgSize);
+  const imgSize = _tlTiersImgSize(tl);
 
   tl.tiers.forEach((tier, tierIdx) => {
     const wrap = document.createElement('div');
@@ -10227,7 +10248,9 @@ function _tlOpenImgZoom(img, tl) {
   // Boutons d'envoi à gauche (comme le diaporama), tous les modes, liste seulement (jamais un
   // template) : clic = élément envoyé en fin de cette zone, puis le zoom se ferme (cf _tlZoomPlace).
   const btns = document.getElementById('tl-img-zoom-tier-btns');
-  const loc = tl && !tl.isTemplate && !tl.archived ? _tlLocateImage(tl, img.id) : null;
+  // Comparaison : seule la liste sélectionnée est modifiable → zoom sans boutons depuis les autres (demandé).
+  const loc = tl && !tl.isTemplate && !tl.archived && !(_tlCurrentMode() === 'compare' && tl !== tlActiveTierlist())
+    ? _tlLocateImage(tl, img.id) : null;
   if (btns) {
     btns.classList.toggle('hidden', !loc);
     btns._tlZoom = loc ? { tlId: tl.id, imgId: img.id } : null;
@@ -10235,8 +10258,9 @@ function _tlOpenImgZoom(img, tl) {
   }
   const probe = new Image();
   probe.onload = () => {
-    const maxW = window.innerWidth * 0.9 - (loc ? 166 : 0); // place des boutons (150 + écart 16)
-    const maxH = window.innerHeight * 0.9;
+    // Place des boutons (150 + écart 16) et du cadre #tl-img-zoom-box (padding 2×16 + bordure 2×1).
+    const maxW = window.innerWidth * 0.9 - (loc ? 166 : 0) - 34;
+    const maxH = window.innerHeight * 0.9 - 34;
     // Toutes les images sont compressées à l'import (~400px de long côté, cf. _tlCompressToBase64),
     // donc leur taille native est toujours petite face à 90vw/90vh — sans cette normalisation le
     // zoom paraît minuscule et incohérent d'une image à l'autre selon leur ratio d'origine. On
@@ -10279,11 +10303,6 @@ function _tlZoomPlace(tlId, imgId, zoneId) {
   (tier ? tier.items : tl.unplaced).push(imgId);
   tlTouchFolderChain(_tlEffectiveFolderId(tl));
   tlSaveGroup(_tlGroupRoot(tl).id);
-  if (_tlCurrentMode() === 'compare') {
-    if (!_tlPatchCompareImageMove(tl, from.zone, zoneId)) _tlRefreshCompareView();
-    if (tier) _tlRevealPlacedInCompare(tl.id, imgId); // entièrement visible (cf _tlRevealPlacedCard)
-    return;
-  }
   if (tl !== tlActiveTierlist()) return;
   if (!_tlMoveImageCard(tl, imgId, from.zone, zoneId) && !_tlPatchImageMove(tl, from.zone, zoneId)) tlRender(true);
   if (_tlSlideshowTlId === tl.id) {
@@ -10301,8 +10320,25 @@ document.addEventListener('keydown', e => {
 let _tlCompareTierlists = null; // dernière liste rendue, pour re-render au changement de taille
 let _tlCompareImgSize = 100;
 let _tlCompareHighlightImgId = null; // élément en surbrillance dans toutes les colonnes (clic gauche)
-let _tlCompareDragImgId = null;      // id de l'image en cours de glisser-déposer
-let _tlCompareDragTlId = null;       // tierlist d'origine du drag (jamais de drop inter-liste)
+
+// Liste sélectionnée (affichée) : toujours en Comparaison, tout à gauche, seule modifiable (demandé). Sa
+// colonne accueille le VRAI cadre Tiers du Classique (#tl-tiers-zone ; son .tl-unplaced-section va sous la
+// vue, pleine largeur) :
+// écrous, renommage, clic droit, double-clic, glisser-déposer… identiques au Classique, rendus par
+// tlRender comme d'habitude. Colonne gardée d'un rendu à l'autre (jamais vidée : les cadres déplacés
+// perdraient leur défilement), remis à leur place par _tlRestoreEditorFromCompare en quittant.
+let _tlCompareSelWrap = null;
+function _tlCompareSelectedTl() {
+  const tl = tlActiveTierlist();
+  return tl && !tl.isTemplate && !tl.archived ? tl : null;
+}
+function _tlRestoreEditorFromCompare() {
+  const section = document.querySelector('.tl-unplaced-section');
+  if (!tlTiersZone || tlTiersZone.parentElement === tlEditorBody) return;
+  tlEditorBody.insertBefore(tlTiersZone, tlEditorBody.firstChild);
+  if (section) tlTiersZone.after(section);
+  _tlCompareSelWrap?.remove();
+}
 
 function _tlRenderCompareView(tls) {
   const container = document.getElementById('tl-compare-view');
@@ -10310,16 +10346,35 @@ function _tlRenderCompareView(tls) {
   if (tls) _tlCompareTierlists = tls;
   else tls = _tlCompareTierlists;
   if (!tls) return;
+  const selTl = _tlCompareSelectedTl();
+  if (selTl) tls = tls.filter(t => t.id !== selTl.id);
 
   // Défilements gardés (vue, chaque colonne, chaque tier en rangée unique) : un rendu ne doit jamais
   // ramener l'utilisateur en haut / au début.
   const prevLeft = container.scrollLeft;
   const prevScroll = new Map();
-  container.querySelectorAll('.tl-compare-column').forEach(col => prevScroll.set(col.dataset.tlId, col.scrollTop));
-  container.querySelectorAll('.tl-tier-images').forEach(d => { if (d.scrollLeft) prevScroll.set(d.dataset.tlId + '|' + d.dataset.tierId, d.scrollLeft); });
+  container.querySelectorAll('.tl-compare-column:not(.tl-compare-column--selected)').forEach(col => prevScroll.set(col.dataset.tlId, col.scrollTop));
+  container.querySelectorAll('.tl-compare-tier-row .tl-tier-images').forEach(d => { if (d.scrollLeft) prevScroll.set(d.dataset.tlId + '|' + d.dataset.tierId, d.scrollLeft); });
 
   container.classList.remove('hidden');
-  container.innerHTML = '';
+  [...container.children].forEach(c => { if (c !== _tlCompareSelWrap) c.remove(); });
+  if (selTl) {
+    if (!_tlCompareSelWrap) {
+      _tlCompareSelWrap = document.createElement('div');
+      _tlCompareSelWrap.className = 'tl-compare-selected';
+      _tlCompareSelWrap.innerHTML = '<div class="tl-compare-column tl-compare-column--selected"><h3 class="tl-compare-column-title"></h3></div>';
+    }
+    const selCol = _tlCompareSelWrap.firstChild;
+    selCol.dataset.tlId = selTl.id;
+    selCol.firstChild.textContent = selTl.name;
+    if (tlTiersZone.parentElement !== selCol) selCol.appendChild(tlTiersZone);
+    // Non placés : sous TOUTES les colonnes, sur toute la largeur (demandé), cf style.css #page-tierlist > .tl-unplaced-section
+    const section = document.querySelector('.tl-unplaced-section');
+    if (section && section.previousElementSibling !== container) container.after(section);
+    if (container.firstChild !== _tlCompareSelWrap) container.prepend(_tlCompareSelWrap);
+  } else {
+    _tlRestoreEditorFromCompare();
+  }
   tls.forEach(tl => {
     const col = document.createElement('div');
     col.className = 'tl-compare-column';
@@ -10349,9 +10404,6 @@ function _tlRenderCompareView(tls) {
       imgsDiv.className = 'tl-tier-images';
       imgsDiv.dataset.tierId = tier.id;
       imgsDiv.dataset.tlId = tl.id;
-      imgsDiv.addEventListener('dragover', e => _tlCompareDragOver(e, tl.id));
-      imgsDiv.addEventListener('dragleave', _tlCompareDragLeave);
-      imgsDiv.addEventListener('drop', e => _tlCompareDrop(e, tl, tier.id));
       tier.items.forEach(imgId => {
         const img = tlFindImage(tl, imgId);
         if (img) imgsDiv.appendChild(_tlBuildCompareImgCard(tl, img, imgSize));
@@ -10364,27 +10416,23 @@ function _tlRenderCompareView(tls) {
     container.appendChild(col);
   });
   container.scrollLeft = prevLeft;
-  container.querySelectorAll('.tl-compare-column').forEach(col => {
+  container.querySelectorAll(':scope > .tl-compare-column').forEach(col => {
     if (prevScroll.has(col.dataset.tlId)) col.scrollTop = prevScroll.get(col.dataset.tlId);
   });
-  container.querySelectorAll('.tl-tier-images').forEach(d => {
+  container.querySelectorAll('.tl-compare-tier-row .tl-tier-images').forEach(d => {
     const left = prevScroll.get(d.dataset.tlId + '|' + d.dataset.tierId);
     if (left) d.scrollLeft = left;
   });
-  // root: container (pas document) — sans ça, createIcons() re-scanne TOUTE la page à chaque appel ;
-  // ici c'est particulièrement coûteux car le slider de taille (_tlWireImgSizeControls) rappelle
-  // cette fonction jusqu'à 60x/seconde pendant le glissement (même piège déjà corrigé sur
-  // _tlPatchImageMove, cf commentaire là-bas — container suffit, aucune icône hors de lui ne change ici).
-  if (window.lucide) lucide.createIcons({ root: container });
+  // Icônes des colonnes reconstruites seulement (pas toute la page, ni la colonne sélectionnée : ses
+  // cadres sont rendus par tlRender) — le slider de taille rappelle cette fonction jusqu'à 60x/seconde.
+  if (window.lucide) container.querySelectorAll(':scope > .tl-compare-column').forEach(col => lucide.createIcons({ root: col }));
 }
 
 // Redessine la Comparaison affichée avec l'état actuel (appelé par tlRender : modif locale, annulation,
 // ou modif d'un autre utilisateur reçue de Firebase). Listes re-résolues par id ; nouvelles listes du
-// groupe ajoutées au menu Listes (non cochées). Glisser-déposer en cours : reporté à sa fin.
-let _tlCompareRenderPending = false;
+// groupe ajoutées au menu Listes (non cochées). Glisser-déposer en cours (colonne sélectionnée) : les
+// autres colonnes peuvent être reconstruites sans gêne, la colonne sélectionnée n'est jamais vidée.
 function _tlRefreshCompareView() {
-  if (_tlCompareDragImgId) { _tlCompareRenderPending = true; return; }
-  _tlCompareRenderPending = false;
   const tl = tlActiveTierlist();
   if (tl && !tl.archived) {
     const members = _tlGetGroupMembers(tl).filter(m => !m.isTemplate && !m.archived);
@@ -10394,15 +10442,13 @@ function _tlRefreshCompareView() {
   _tlRenderCompareView(tls);
 }
 
-// Carte en mode comparaison : pas de renommage/suppression (contrairement à l'éditeur normal),
-// mais interactive — clic gauche = surbrillance croisée, double-clic = scroll auto vers l'élément
-// dans les autres colonnes, glisser-déposer = réordonner/changer de tier DANS la même liste.
+// Carte des AUTRES listes de la Comparaison (la sélectionnée a les vraies cartes du Classique) : non
+// modifiable (ni glisser, ni clic droit, ni renommage), cadre blanc de l'élément encadré affiché —
+// clic gauche = surbrillance croisée, double-clic = scroll auto vers l'élément dans les autres colonnes.
 function _tlBuildCompareImgCard(tl, img, size) {
   const card = tlBuildImgCard(tl, img, size, true);
-  card.classList.remove('tl-img-card--highlight'); // pas de cadre blanc "à placer" en Comparaison
   card.classList.toggle('tl-compare-highlight', img.id === _tlCompareHighlightImgId);
-  card.draggable = true;
-  card.title = img.name + '\nClic gauche : surligner dans toutes les listes · Double-clic : localiser · Glisser pour réordonner';
+  card.title = img.name + '\nClic gauche : surligner dans toutes les listes · Double-clic : localiser';
 
   card.addEventListener('click', e => {
     e.stopPropagation();
@@ -10416,21 +10462,6 @@ function _tlBuildCompareImgCard(tl, img, size) {
     _tlCompareHighlightImgId = img.id;
     _tlApplyCompareHighlight();
     _tlCompareScrollToImg(img.id);
-  });
-  card.addEventListener('dragstart', e => {
-    _tlCompareDragImgId = img.id;
-    _tlCompareDragTlId = tl.id;
-    e.dataTransfer.effectAllowed = 'move';
-    setTimeout(() => card.classList.add('dragging'), 0);
-  });
-  card.addEventListener('dragend', () => {
-    card.classList.remove('dragging');
-    _tlCompareDragImgId = null;
-    _tlCompareDragTlId = null;
-    tlClearDropBefore();
-    _tlClearDragSourceHidden();
-    document.querySelectorAll('.tl-compare-view .tl-tier-images.drag-over').forEach(z => z.classList.remove('drag-over'));
-    if (_tlCompareRenderPending) _tlRefreshCompareView(); // modif reçue pendant le glisser
   });
 
   return card;
@@ -10467,101 +10498,6 @@ function _tlCompareScrollToImg(imgId) {
   });
 }
 
-// Glisser-déposer en mode comparaison : réutilise le même calcul de position que l'éditeur normal
-// (_tlComputeDropIndex) mais jamais entre deux tierlists différentes de la comparaison — le drop
-// est ignoré si la zone survolée/déposée n'appartient pas à la tierlist d'origine du drag.
-function _tlCompareDragOver(e, zoneTlId) {
-  if (!_tlCompareDragImgId || zoneTlId !== _tlCompareDragTlId) return;
-  e.preventDefault();
-  e.dataTransfer.dropEffect = 'move';
-  const zone = e.currentTarget;
-  zone.classList.add('drag-over');
-
-  const sourceCard = document.querySelector(`#tl-compare-view .tl-img-card[data-img-id="${_tlCompareDragImgId}"]`);
-  if (sourceCard) sourceCard.classList.add('drag-source-hidden');
-
-  const { idx, cards } = _tlComputeDropIndex(zone, _tlCompareDragImgId, e.clientX, e.clientY);
-  let placeholder = zone.querySelector('.tl-drop-placeholder');
-  if (!placeholder) {
-    placeholder = document.createElement('div');
-    placeholder.className = 'tl-drop-placeholder';
-  } else if (placeholder.parentElement !== zone) {
-    placeholder.remove();
-  }
-  const refCard = cards[0] || zone.querySelector('.tl-img-card');
-  if (refCard) {
-    const size = refCard.getBoundingClientRect();
-    placeholder.style.width = size.width + 'px';
-    placeholder.style.height = size.height + 'px';
-  }
-  const refNode = cards[idx] || null;
-  if (placeholder.nextSibling !== refNode || placeholder.parentElement !== zone) {
-    zone.insertBefore(placeholder, refNode);
-  }
-}
-
-function _tlCompareDragLeave(e) {
-  e.currentTarget.classList.remove('drag-over');
-  if (!e.currentTarget.contains(e.relatedTarget)) tlClearDropBefore();
-}
-
-// Reconstruit uniquement les 2 zones (source + destination) de la colonne comparaison concernée
-// par un déplacement d'image, au lieu de tout _tlRenderCompareView (toutes les tierlists comparées
-// × tous leurs tiers) — même principe que _tlPatchImageMove côté éditeur normal. Retourne false si
-// une des deux zones n'est pas trouvée dans le DOM (l'appelant retombe alors sur le rendu complet).
-function _tlPatchCompareImageMove(tl, fromTierId, toTierId) {
-  const col = document.querySelector(`.tl-compare-column[data-tl-id="${tl.id}"]`);
-  if (!col) return false;
-  const imgSize = _tlCompareImgSize;
-
-  const patchZone = (tierId) => {
-    const tier = tl.tiers.find(t => t.id === tierId);
-    const imgsDiv = col.querySelector(`.tl-tier-images[data-tier-id="${tierId}"]`);
-    if (!tier || !imgsDiv) return false;
-    const left = imgsDiv.scrollLeft; // défilement horizontal gardé (rangée unique)
-    imgsDiv.innerHTML = '';
-    tier.items.forEach(imgId => {
-      const img = tlFindImage(tl, imgId);
-      if (img) imgsDiv.appendChild(_tlBuildCompareImgCard(tl, img, imgSize));
-    });
-    if (left) imgsDiv.scrollLeft = left;
-    return true;
-  };
-
-  if (!patchZone(fromTierId)) return false;
-  if (toTierId !== fromTierId && !patchZone(toTierId)) return false;
-  if (window.lucide) lucide.createIcons({ root: col });
-  return true;
-}
-
-function _tlCompareDrop(e, tl, targetTierId) {
-  e.preventDefault();
-  e.currentTarget.classList.remove('drag-over');
-  tlClearDropBefore();
-  const imgId = _tlCompareDragImgId;
-  if (!imgId || _tlCompareDragTlId !== tl.id) return;
-
-  const from = _tlLocateImage(tl, imgId);
-  if (from) _tlPushUndoOp({ tierlistId: tl.id, type: 'moveImage', imgId, fromZone: from.zone, fromIndex: from.index });
-
-  _tlRemoveImageFromAllZones(tl, imgId);
-  const tier = tl.tiers.find(t => t.id === targetTierId);
-  if (!tier) return;
-  const imgsDiv = e.currentTarget;
-  const { idx: dropIdx, cards: dropCards } = _tlComputeDropIndex(imgsDiv, imgId, e.clientX, e.clientY);
-  tier.items.splice(_tlTierInsertIdx(tier, dropIdx, dropCards), 0, imgId);
-
-  tlTouchFolderChain(_tlEffectiveFolderId(tl));
-  tlSaveGroup(_tlGroupRoot(tl).id); // groupe seul, jamais l'index : cf tlDrop
-  // Modif reçue pendant le glisser (rendu reporté) : tout redessiner maintenant.
-  if (_tlCompareRenderPending) { _tlCompareDragImgId = null; _tlRefreshCompareView(); _tlRevealPlacedInCompare(tl.id, imgId); return; }
-  // Patch ciblé (2 zones de la colonne concernée) au lieu de reconstruire toutes les colonnes
-  // comparées — from peut être '__unplaced__' (image jamais placée avant le drag), zone absente
-  // du DOM en mode comparaison : _tlPatchCompareImageMove retombe alors sur le rendu complet.
-  if (!(from && _tlPatchCompareImageMove(tl, from.zone, targetTierId))) _tlRenderCompareView(null);
-  _tlRevealPlacedInCompare(tl.id, imgId); // entièrement visible (cf _tlRevealPlacedCard)
-}
-
 const tlCompareShowLabelsToggle = document.getElementById('tl-compare-show-labels-toggle');
 if (tlCompareShowLabelsToggle) {
   tlCompareShowLabelsToggle.addEventListener('click', () => {
@@ -10569,7 +10505,7 @@ if (tlCompareShowLabelsToggle) {
     _tlLocalShowLabels = !currentlyShown;
     _tlUpdateShowLabelsBtn(_tlLocalShowLabels);
     saveUserPrefs({ tlShowLabels: _tlLocalShowLabels });
-    _tlRenderCompareView(null);
+    tlRender(); // colonne sélectionnée (vrais tiers/Non placés) comprise, cf _tlRefreshCompareView
   });
 }
 
@@ -10721,6 +10657,8 @@ function tlBuildImgCard(tl, img, size, readOnly = false, isUnplacedZone = false)
   if (!isUnplacedZone && _tlTierSearchText && !card.dataset.searchName.includes(_tlTierSearchText)) card.classList.add('tl-search-hidden');
   // Diaporama : élément affiché à droite, déjà placé → cadre de sélection dans son tier (cf _tlSlideshowMarkCard)
   if (!isUnplacedZone && _tlSlideshowTlId === tl.id && img.id === _tlSlideshowIds[_tlSlideshowIdx]) card.classList.add('tl-compare-highlight');
+  // Comparaison (cartes de la liste sélectionnée) : surbrillance croisée (cf _tlApplyCompareHighlight)
+  if (img.id === _tlCompareHighlightImgId && _tlCurrentMode() === 'compare') card.classList.add('tl-compare-highlight');
   card.title = readOnly ? img.name : img.name + '\nClic gauche : sélectionner (Suppr pour supprimer) · Glisser pour déplacer · Clic droit : renommer / supprimer';
 
   if (!readOnly) {
@@ -10735,6 +10673,12 @@ function tlBuildImgCard(tl, img, size, readOnly = false, isUnplacedZone = false)
       // Toutes les cartes encore sélectionnées (pas seulement la première trouvée par identifiant)
       document.querySelectorAll('.tl-img-card.selected').forEach(c => { if (c !== card) c.classList.remove('selected'); });
       card.classList.toggle('selected', _tlSelectedImgId === img.id);
+      // Comparaison : surligné aussi dans les autres listes, rendu visible dans chacune.
+      if (_tlCurrentMode() === 'compare') {
+        _tlCompareHighlightImgId = _tlSelectedImgId;
+        _tlApplyCompareHighlight();
+        if (_tlCompareHighlightImgId) _tlCompareScrollToImg(img.id);
+      }
       // Diaporama : l'élément affiché en grand suit la sélection (cf _tlRenderSlideshow).
       document.querySelectorAll('#tl-slideshow-stage .tl-slideshow-item:not(.tl-slideshow-item--out)').forEach(el =>
         el.classList.toggle('tl-slideshow-item--selected', !!_tlSelectedImgId && _tlSlideshowIds[_tlSlideshowIdx] === _tlSelectedImgId));
@@ -11477,8 +11421,11 @@ function _tlRevealPlacedCard(scroller, card) {
     if (dx) row.scrollBy({ left: dx, behavior: 'smooth' });
   }
 }
-// Mode Classique : carte de l'élément dans les tiers.
+// Mode Classique : carte de l'élément dans les tiers (Comparaison : les tiers sont dans la colonne de la
+// liste sélectionnée, qui défile à leur place).
 function _tlRevealPlacedInTiers(imgId) {
+  const selTl = _tlCurrentMode() === 'compare' ? _tlCompareSelectedTl() : null;
+  if (selTl) { _tlRevealPlacedInCompare(selTl.id, imgId); return; }
   _tlRevealPlacedCard(tlTiersZone, tlTiersZone.querySelector(`.tl-tier-images > .tl-img-card[data-img-id="${CSS.escape(imgId)}"]`));
 }
 // Mode Comparaison : carte de l'élément dans la colonne de sa liste.
@@ -11616,7 +11563,7 @@ function _tlMoveImageCard(tl, imgId, fromZoneId, toZoneId) {
     if (!img) return false;
     const size = to.unplaced
       ? (_tlLocalUnplacedImgSize !== null ? _tlLocalUnplacedImgSize : _tlClampImgSize(tl.imgSize))
-      : (_tlLocalImgSize !== null ? _tlLocalImgSize : _tlClampImgSize(tl.imgSize));
+      : _tlTiersImgSize(tl);
     newCard = tlBuildImgCard(tl, img, size, false, to.unplaced);
     const nextId = toIds[pos + 1];
     const nextCard = nextId ? cardsOf(to.el).find(c => c.dataset.imgId === nextId) : null;
@@ -11639,7 +11586,7 @@ function _tlMoveImageCard(tl, imgId, fromZoneId, toZoneId) {
 function _tlPatchImageMove(tl, fromZoneId, toZoneId) {
   if (tl.isTemplate) return false; // structure/visibilité spécifique aux templates, non couverte ici
 
-  const imgSize = _tlLocalImgSize !== null ? _tlLocalImgSize : _tlClampImgSize(tl.imgSize);
+  const imgSize = _tlTiersImgSize(tl);
   const unplacedImgSize = _tlLocalUnplacedImgSize !== null ? _tlLocalUnplacedImgSize : _tlClampImgSize(tl.imgSize);
 
   const patchedZoneEls = [];
@@ -13356,10 +13303,12 @@ function _tlRenderCompareListsMenu() {
 
   if (!_tlCompareSelectedIds) _tlCompareSelectedIds = members.map(m => m.id);
   else _tlCompareSelectedIds = _tlCompareSelectedIds.filter(id => members.some(m => m.id === id));
-  if (_tlCompareSelectedIds.length === 0) _tlCompareSelectedIds = members.map(m => m.id);
 
+  // Liste sélectionnée : toujours affichée (tout à gauche), donc absente du menu (demandé) — tout
+  // décocher n'affiche plus qu'elle.
+  const selTl = _tlCompareSelectedTl();
   menu.innerHTML = '';
-  members.forEach(m => {
+  members.filter(m => !selTl || m.id !== selTl.id).forEach(m => {
     const isSelected = _tlCompareSelectedIds.includes(m.id);
     const item = document.createElement('label');
     item.className = 'grid-tab tl-dropdown-item' + (isSelected ? ' active' : '');
@@ -13395,14 +13344,10 @@ function _tlOpenCompareInline() {
   document.body.classList.add('compare-tierlist-mode');
   tlUpdateUndoBtn();
   _tlUpdateModeBtn();
-  if (tls.length === 0) {
-    document.title = 'Comparaison';
-    _tlCompareTierlists = [];
-    const container = document.getElementById('tl-compare-view');
-    if (container) container.innerHTML = '';
-    return;
-  }
-  document.title = 'Comparaison : ' + _tlCommonTitlePath(tls);
+  // Liste sélectionnée toujours affichée (cf _tlRenderCompareView), même si rien n'est coché.
+  const sel = _tlCompareSelectedTl();
+  const shown = sel && !tls.some(t => t.id === sel.id) ? [sel, ...tls] : tls;
+  document.title = shown.length ? 'Comparaison : ' + _tlCommonTitlePath(shown) : 'Comparaison';
   _tlRenderCompareView(tls);
 }
 
@@ -13846,6 +13791,36 @@ document.getElementById('tl-tier-search')?.addEventListener('input', e => {
   });
 });
 
+// "Icône de zoom" (panneau Affichage, Classique et Comparaison) : simple classe CSS sur <body>, tous les
+// modes (cf style.css body.tl-hide-zoom-btn) ; le zoom reste accessible par le clic droit.
+function _tlApplyZoomBtn() {
+  document.body.classList.toggle('tl-hide-zoom-btn', _tlLocalHideZoomBtn);
+  ['tl-zoom-btn-toggle', 'tl-compare-zoom-btn-toggle'].forEach(id => {
+    const box = document.getElementById(id);
+    if (box) box.checked = !_tlLocalHideZoomBtn;
+  });
+}
+['tl-zoom-btn-toggle', 'tl-compare-zoom-btn-toggle'].forEach(id => {
+  document.getElementById(id)?.addEventListener('change', e => {
+    _tlLocalHideZoomBtn = !e.target.checked;
+    _tlApplyZoomBtn();
+    saveUserPrefs({ tlHideZoomBtn: _tlLocalHideZoomBtn });
+  });
+});
+
+// "Non placés" de la Comparaison : cadre Non placés sous la liste sélectionnée (classe CSS sur <body>,
+// cf style.css body.tl-compare-unplaced-on) ; indépendant de la case "Non placés" du Classique.
+function _tlApplyCompareUnplaced() {
+  document.body.classList.toggle('tl-compare-unplaced-on', _tlLocalCompareUnplaced);
+  const box = document.getElementById('tl-compare-unplaced-toggle');
+  if (box) box.checked = _tlLocalCompareUnplaced;
+}
+document.getElementById('tl-compare-unplaced-toggle')?.addEventListener('change', e => {
+  _tlLocalCompareUnplaced = e.target.checked;
+  _tlApplyCompareUnplaced();
+  saveUserPrefs({ tlCompareUnplaced: _tlLocalCompareUnplaced });
+});
+
 // "Ordre des couleurs conservé" (panneau Affichage) : pref perso, cf moveTier dans _tlShowTierCtxMenu.
 document.getElementById('tl-auto-color-toggle')?.addEventListener('change', e => {
   _tlLocalAutoColor = e.target.checked;
@@ -13986,6 +13961,7 @@ if (tlCompareImgSizeSlider) {
   _tlWireImgSizeControls(tlCompareImgSizeSlider, tlCompareImgSizeValueInput, v => {
     _tlCompareImgSize = v;
     _tlRenderCompareView(null);
+    tlTiersZone.querySelectorAll('.tl-tier-images').forEach(imgsDiv => _tlPatchImgSizes(imgsDiv, v)); // colonne sélectionnée
   }, () => {});
 }
 
@@ -14567,7 +14543,7 @@ function _tlCaptureForRemotePatch(groupRootId) {
 // rattrape alors tout changement distant reçu entre-temps.
 function _tlEditingInline() {
   const a = document.activeElement;
-  return !!(a && a.matches && a.matches('.tl-tier-label-input, .tl-img-label-input, .tl-slideshow-name-input') && tlEditor.contains(a));
+  return !!(a && a.matches && a.matches('.tl-tier-label-input, .tl-img-label-input, .tl-slideshow-name-input') && (tlEditor.contains(a) || !!a.closest('.tl-compare-selected, .tl-unplaced-section')));   // Comparaison : cadres de la liste sélectionnée
 }
 
 // Tiers sans leurs items (id/label/couleur…), clés triées : identique ⇔ seuls des placements ont pu changer.
